@@ -106,6 +106,8 @@ PlasmoidItem {
                         anchors.fill: parent
                         anchors.margins: root.useFit ? 4 : 0
                         source: root.activeImage
+                        sourceSize.width: 480
+                        sourceSize.height: 480
                         fillMode: root.useFit ? Image.PreserveAspectFit : Image.PreserveAspectCrop
                         smooth: true
                         asynchronous: true

@@ -349,6 +349,8 @@ PlasmoidItem {
                 Image {
                     anchors.fill: parent
                     source: root.avatarPath
+                    sourceSize.width: 64
+                    sourceSize.height: 64
                     fillMode: Image.PreserveAspectCrop
                     layer.enabled: true
                     layer.effect: OpacityMask { maskSource: avatarMask }
@@ -416,6 +418,8 @@ PlasmoidItem {
                     Image {
                         anchors.fill: parent
                         source: root.avatarPath
+                        sourceSize.width: 96
+                        sourceSize.height: 96
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                         layer.enabled: true

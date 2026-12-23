@@ -103,7 +103,7 @@ for (var i = 0; i < allDesktops.length; i++) {
     d.writeConfig('VideoUrls', ${VIDEO_JSON_JS_STR});
     d.writeConfig('MuteMode', 5);
     d.writeConfig('Volume', 0);
-    d.writeConfig('PauseMode', 0);
+    d.writeConfig('PauseMode', 1);
     d.writeConfig('BlurMode', 0);
     d.writeConfig('FillMode', 2);
 }

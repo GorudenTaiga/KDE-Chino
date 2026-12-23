@@ -217,6 +217,8 @@ PlasmoidItem {
             anchors.fill: parent
             anchors.margins: 2
             source: root.spriteBase + (root.tippyBlinking ? "tippy_2023_op2.png" : "tippy_2023_op1.png")
+            sourceSize.width: 96
+            sourceSize.height: 96
             fillMode: Image.PreserveAspectFit
             smooth: true
             asynchronous: true
@@ -346,6 +348,8 @@ PlasmoidItem {
                 source: root.activeCompanion.f1
                     ? (root.spriteBase + (root.tippyBlinking && root.activeCompanion.f2 ? root.activeCompanion.f2 : root.activeCompanion.f1))
                     : ""
+                sourceSize.width: 192
+                sourceSize.height: 192
                 fillMode: Image.PreserveAspectFit
                 smooth: true
                 asynchronous: true
@@ -373,6 +377,8 @@ PlasmoidItem {
                 anchors.fill: parent
                 anchors.rightMargin: root.activeCompanion.f1 !== "" ? 18 : 0
                 source: root.spriteBase + root.activeCostume.file
+                sourceSize.width: 480
+                sourceSize.height: 480
                 fillMode: Image.PreserveAspectFit
                 smooth: true
                 asynchronous: true
