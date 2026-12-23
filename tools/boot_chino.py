@@ -19,7 +19,9 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 ROOT = Path("/")
 LABEL = "ARCH_202612"
-POOL = Path(f"~{os.environ.get('SUDO_USER', '')}").expanduser() / ".local/share/chino/splash"
+HOME = Path(f"~{os.environ.get('SUDO_USER', '')}").expanduser()
+POOL = HOME / ".local/share/chino/splash"
+SCREENS = HOME / ".config/kwinoutputconfig.json"
 THEME = "usr/share/plymouth/themes/chino-rabbit-house"
 NAMES = {"chino": "Arch Chino", "aman": "Arch Aman"}
 NEED = 280 * 2**20  # kedua berkas boot, ditambah salinan baru saat diperbarui
@@ -27,9 +29,11 @@ LOG = "plymouth.debug=file:/var/log/plymouth-chino.log"
 START, END = "# >>> boot chino\n", "# <<< boot chino\n"
 FILES = ["etc/mkinitcpio-chino.conf", "etc/mkinitcpio-aman.conf", "etc/initcpio/post/chino", "etc/plymouth/plymouthd.conf", "usr/local/lib/chino/uki-aman",
          "usr/local/lib/chino/boot-periksa", "etc/pacman.d/hooks/95-chino-boot.hook",
-         "usr/local/lib/chino/serah-terima", "usr/local/lib/chino/boot-selesai",
+         "usr/local/lib/chino/serah-terima", "usr/local/lib/chino/boot-selesai", "usr/local/lib/chino/login-wayland.conf",
          "etc/systemd/system/plymouth-quit.service.d/chino.conf", "etc/systemd/system/chino-boot-selesai.service"]
 BUILD = "var/lib/chino/boot"
+LOGIN = "var/lib/chino/login"  # pengaturan kwin untuk layar login
+LOGIN_CONF = "etc/sddm.conf.d/90-chino-boot.conf"
 PRESET = f"""PRESETS+=('chino' 'aman')
 chino_config="/etc/mkinitcpio-chino.conf"
 chino_uki="/{BUILD}/arch-chino.efi"
@@ -110,6 +114,8 @@ def install(log: bool = False) -> None:
     subprocess.run([sys.executable, "-B", REPO / "tools/gambar_boot.py", "tokoh", POOL, ROOT / THEME], check=True)
     build.mkdir(parents=True, exist_ok=True)
     subprocess.run([sys.executable, "-B", REPO / "tools/gambar_boot.py", "awal", build / "awal.bmp"], check=True)
+    subprocess.run([sys.executable, "-B", REPO / "tools/gambar_boot.py", "latar", build / "latar.raw"], check=True)
+    login()
     (ROOT / "etc/kernel/cmdline-chino").write_text((ROOT / "etc/kernel/cmdline").read_text().strip() + " quiet loglevel=3 splash plymouth.use-simpledrm" + (f" {LOG}" if log else "") + "\n")
 
     kernel = ROOT / "boot/vmlinuz-linux"
@@ -125,6 +131,19 @@ def install(log: bool = False) -> None:
     missing = set(NAMES.values()) - set(entries())
     if missing:
         raise Failed("firmware tidak menyimpan entri " + ", ".join(sorted(missing)))
+
+
+def login() -> None:
+    """Layar login tanpa X. Tautannya kosong sampai serah-terima mengisi /run, jadi boot lain tidak berubah."""
+    folder, link = ROOT / LOGIN, ROOT / LOGIN_CONF
+    folder.mkdir(parents=True, exist_ok=True)
+    if SCREENS.exists():  # ukuran dan kecepatan layar sama dengan desktop
+        shutil.copyfile(SCREENS, folder / "kwinoutputconfig.json")
+    run("chown", "-R", "sddm:", folder)
+    keep(LOGIN_CONF)
+    link.parent.mkdir(parents=True, exist_ok=True)
+    link.unlink(missing_ok=True)
+    link.symlink_to("/run/chino/sddm.conf")
 
 
 def keep(name: str) -> None:
@@ -184,6 +203,7 @@ def undo() -> None:
         attempt(f.unlink, True)
     if left:
         raise Failed("belum semuanya bersih, jalankan `batal` sekali lagi. " + "; ".join(left))
+    shutil.rmtree(ROOT / LOGIN, ignore_errors=True)
     shutil.rmtree(ROOT / BUILD, ignore_errors=True)
 
 

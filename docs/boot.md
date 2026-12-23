@@ -23,7 +23,11 @@ Berkasnya ada di folder `boot/`, bukan `system/`, jadi `chino system` tidak mema
 
 **Mencari masalah animasi:** `pasang catat` membuat Plymouth mencatat kerjanya di `/var/log/plymouth-chino.log`. Selama itu beberapa baris teks muncul sebelum animasi, karena permintaan catatannya sendiri tercetak di layar. Matikan lagi dengan `pasang`.
 
-**Perpindahan ke layar login:** gambar terakhir animasi ditahan sampai layar login siap (`serah-terima` dan `boot-selesai`). Jika layar login tidak muncul dalam 15 detik, Plymouth ditutup dan SDDM dijalankan ulang sekali.
+**Perpindahan ke layar login:** gambar terakhir animasi ditahan sampai layar login siap (`serah-terima` dan `boot-selesai`). Jika layar login tidak muncul dalam 15 detik atau langsung tertutup, Plymouth ditutup dan SDDM dijalankan ulang sekali dengan X.
+
+**Layar login tanpa server X:** X mengatur ulang layar dari nol, dan itu yang membuatnya hitam beberapa detik. Di boot Chino, layar login yang sama dijalankan oleh KWin. `serah-terima` menaruh pengaturannya di `/run/chino/sddm.conf` pada boot itu saja, jadi boot lama tetap memakai X. Ukuran dan kecepatan layarnya disalin dari pengaturan desktop saat `pasang`.
+
+**Latar di balik layar:** `boot-selesai` menulis latar animasi ke `/dev/fb0`, supaya itu yang terlihat, bukan hitam, ketika tidak ada program yang memegang layar.
 
 **Sesudah `utama`:** laptop langsung masuk ke Arch Chino tanpa menu. Windows dan boot lama dibuka lewat F12. Coba F12 dulu sebelum menjalankannya.
 

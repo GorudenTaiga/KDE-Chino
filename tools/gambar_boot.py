@@ -3,6 +3,7 @@
 
   tools/gambar_boot.py tema                 gambar ulang bagian tetap di repo (butuh rsvg-convert dan font Nunito)
   tools/gambar_boot.py awal BERKAS.bmp      gambar pertama, sebelum animasi mulai
+  tools/gambar_boot.py latar BERKAS.raw     latar polos animasi, siap disalin ke /dev/fb0
   tools/gambar_boot.py tokoh KOLAM KELUAR   ubah gambar splash di laptop menjadi tokoh-0.png, tokoh-1.png, ...
 """
 import subprocess
@@ -76,11 +77,23 @@ def first_frame(out: Path) -> None:
                     "-geometry", "+0-45", "-composite", "-type", "TrueColor", f"BMP3:{out}"], check=True)
 
 
+def background(out: Path) -> None:
+    """Sama dengan latar di chino-rabbit-house.script: gradasi dan empat cahaya."""
+    w, h = 1920, 1200
+    glows = []
+    for i, (x, y) in enumerate(((0.16, 0.22), (0.84, 0.30), (0.72, 0.86), (0.24, 0.84))):
+        r = (230, 300, 260, 200)[i]
+        glows += [THEME / f"cahaya-{i}.png", "-geometry", f"{int(w * x - r):+d}{int(h * y - r):+d}", "-composite"]
+    subprocess.run(["magick", "-size", f"{w}x{h}", "gradient:#141427-#3a2f5c", *glows, "-alpha", "opaque", "-depth", "8", f"BGRA:{out}"], check=True)
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["tema"]:
         theme()
     elif len(sys.argv) == 3 and sys.argv[1] == "awal":
         first_frame(Path(sys.argv[2]))
+    elif len(sys.argv) == 3 and sys.argv[1] == "latar":
+        background(Path(sys.argv[2]))
     elif len(sys.argv) == 4 and sys.argv[1] == "tokoh":
         pictures(Path(sys.argv[2]), Path(sys.argv[3]))
     else:

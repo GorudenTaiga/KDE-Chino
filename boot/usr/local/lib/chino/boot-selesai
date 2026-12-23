@@ -1,13 +1,30 @@
 #!/bin/sh
 # Tunggu layar login (paling lama 15 detik), lalu tutup Plymouth.
+
+# Latar animasi di balik layar: ini yang terlihat, bukan hitam, setiap kali tidak ada program yang memegang layar.
+fb=$CHINO_ROOT/sys/class/graphics/fb0
+latar=$CHINO_ROOT/var/lib/chino/boot/latar.raw
+if [ -r "$latar" ] && [ -r "$fb/stride" ]; then
+    tinggi=$(cut -d, -f2 "$fb/virtual_size")
+    [ "$(stat -c %s "$latar")" -ne $(($(cat "$fb/stride") * tinggi)) ] || cat "$latar" > "$CHINO_ROOT/dev/fb0"
+fi
+
 n=0
 until pgrep -f '^/usr/bin/sddm-greeter' > /dev/null || [ $n -ge 150 ]; do
     sleep 0.1
     n=$((n + 1))
 done
 plymouth quit --retain-splash
-# Layar login tidak muncul: jalankan SDDM sekali lagi, sekarang tanpa Plymouth.
-[ $n -lt 150 ] || systemctl --no-block try-restart sddm.service
+
+# Layar login yang tampil atau pengguna yang sudah masuk selalu punya sddm-helper.
+# Tanpa itu layar login gagal: jalankan SDDM sekali lagi dengan X, tanpa Plymouth.
+[ $n -ge 150 ] || sleep 2
+if [ $n -ge 150 ] || ! pgrep -x sddm-helper > /dev/null; then
+    rm -f "$CHINO_ROOT/run/chino/sddm.conf"
+    systemctl reset-failed sddm.service
+    systemctl --no-block try-restart sddm.service
+fi
+
 # Teks boot di tty1 sempat terlihat saat pindah dari login ke desktop. Jika tty1 sedang dipakai, biarkan terbaca.
 if [ "$(cat "$CHINO_ROOT/sys/class/tty/tty0/active")" != tty1 ]; then
     printf '\033[H\033[2J\033[3J\033[?25l' > "$CHINO_ROOT/dev/tty1"

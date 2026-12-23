@@ -340,14 +340,21 @@ class HandoverTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp)
-        for folder in ("bin", "proc", "sys/class/tty/tty0", "dev"):
+        for folder in ("bin", "proc", "sys/class/tty/tty0", "sys/class/graphics/fb0", "dev", "run", "usr/local/lib/chino", "var/lib/chino/boot"):
             (self.tmp / folder).mkdir(parents=True)
+        self.conf = self.tmp / "run/chino/sddm.conf"
+        shutil.copy(ROOT / "boot/usr/local/lib/chino/login-wayland.conf", self.tmp / "usr/local/lib/chino")
+        self.fb = self.tmp / "dev/fb0"
+        self.fb.write_bytes(b"")
+        (self.tmp / "sys/class/graphics/fb0/virtual_size").write_text("4,2\n")
+        (self.tmp / "sys/class/graphics/fb0/stride").write_text("16\n")
+        (self.tmp / "var/lib/chino/boot/latar.raw").write_bytes(b"c" * 32)
         self.broken = self.tmp / "gagal"
         self.calls = self.tmp / "catatan"
         self.calls.touch()
         for name in ("plymouth", "systemctl", "sleep"):
             self.program(name, f'echo "{name} $*" >> {self.calls}; ! grep -qsx "{name} $1" {self.broken}')
-        self.program("pgrep", f'echo "pgrep $*" >> {self.calls}; [ $(grep -c ^pgrep {self.calls}) -gt 3 ]')
+        self.greeter("[ $(grep -c '^pgrep -f' %s) -gt 3 ]" % self.calls)
         self.program("python3", f'for last; do :; done; echo "teks ${{last##*/}}" >> {self.calls}; ! grep -qsx teks {self.broken}')
         self.active = self.tmp / "sys/class/tty/tty0/active"
         self.active.write_text("tty2\n")
@@ -357,6 +364,9 @@ class HandoverTest(unittest.TestCase):
     def program(self, name, body):
         (self.tmp / "bin" / name).write_text(f"#!/bin/sh\n{body}\n")
         (self.tmp / "bin" / name).chmod(0o755)
+
+    def greeter(self, appears, stays="true"):
+        self.program("pgrep", f'echo "pgrep $*" >> {self.calls}; case "$1" in -f) {appears};; *) {stays};; esac')
 
     def run_tool(self, name, cmdline="rw quiet splash"):
         (self.tmp / "proc/cmdline").write_text(cmdline + "\n")
@@ -370,6 +380,26 @@ class HandoverTest(unittest.TestCase):
 
     def test_other_boots_behave_as_before(self):
         self.assertEqual(self.run_tool("serah-terima", "root=x rw"), ["plymouth quit"])
+        self.assertFalse(self.conf.exists())
+
+    def test_login_without_x_only_after_a_clean_handover(self):
+        self.broken.write_text("plymouth deactivate\n")
+        self.run_tool("serah-terima")
+        self.assertFalse(self.conf.exists())
+        self.broken.unlink()
+        self.run_tool("serah-terima")
+        text = self.conf.read_text()
+        self.assertIn("DisplayServer=wayland", text.splitlines())
+        self.assertIn("XDG_CONFIG_HOME=/var/lib/chino/login", text)  # ukuran dan kecepatan layar sama dengan desktop
+
+    def test_background_waits_behind_the_screen(self):
+        self.run_tool("boot-selesai")
+        self.assertEqual(self.fb.read_bytes(), b"c" * 32)
+
+    def test_background_of_another_size_is_not_used(self):
+        (self.tmp / "sys/class/graphics/fb0/stride").write_text("32\n")
+        self.run_tool("boot-selesai")
+        self.assertEqual(self.fb.read_bytes(), b"")
 
     def test_failure_still_closes_plymouth(self):
         for broken in ("teks", "plymouth deactivate", "systemctl --no-block"):
@@ -384,17 +414,28 @@ class HandoverTest(unittest.TestCase):
 
     def test_waits_for_the_login_screen(self):
         calls = self.run_tool("boot-selesai")
-        self.assertEqual(sum(c.startswith("pgrep") for c in calls), 4)
-        self.assertEqual(calls[-1], "plymouth quit --retain-splash")  # layar login yang sudah tampil tidak diganggu
+        self.assertEqual(sum(c.startswith("pgrep -f") for c in calls), 4)
+        self.assertIn("plymouth quit --retain-splash", calls)
+        self.assertFalse([c for c in calls if c.startswith("systemctl")])  # layar login yang sudah tampil tidak diganggu
         self.assertIn("\033[2J", self.tty.read_text())  # teks boot tidak muncul lagi saat pindah ke desktop
 
     def test_login_screen_that_never_comes(self):
-        self.program("pgrep", f'echo "pgrep $*" >> {self.calls}; false')
+        self.greeter("false")
+        self.conf.parent.mkdir()
+        self.conf.write_text("wayland")
         self.active.write_text("tty1\n")
         calls = self.run_tool("boot-selesai")
         self.assertLessEqual(sum(c.startswith("pgrep") for c in calls), 160)
-        self.assertEqual(calls[-2:], ["plymouth quit --retain-splash", "systemctl --no-block try-restart sddm.service"])
+        self.assertEqual(calls[-3:], ["plymouth quit --retain-splash", "systemctl reset-failed sddm.service", "systemctl --no-block try-restart sddm.service"])
+        self.assertFalse(self.conf.exists())  # percobaan kedua memakai X
         self.assertEqual(self.tty.read_text(), "")  # pesan galatnya tetap terbaca
+
+    def test_login_screen_that_dies_at_once(self):
+        self.greeter("true", stays="false")
+        self.conf.parent.mkdir()
+        self.conf.write_text("wayland")
+        self.assertEqual(self.run_tool("boot-selesai")[-1], "systemctl --no-block try-restart sddm.service")
+        self.assertFalse(self.conf.exists())
 
     def test_units(self):
         base = ROOT / "boot/etc/systemd/system"
@@ -488,7 +529,8 @@ class InstallTest(unittest.TestCase):
             (self.root / name).write_text(text)
         self.pool = self.root / "kolam"
         self.pool.mkdir()
-        self.b.ROOT, self.b.POOL = self.root, self.pool
+        self.b.ROOT, self.b.POOL, self.b.SCREENS = self.root, self.pool, self.root / "layar.json"
+        self.b.SCREENS.write_text("layar")
         self.entries, self.order, self.next, self.calls = {"0001": "Linux Boot Manager", "0003": "Windows Boot Manager", "0004": "Arch Linux"}, list(ORDER), None, []
         self.build_fails, self.mount_fails, self.mounted, self.free = None, False, False, 700 * 2**20
         self.real_partition = self.b.partition
@@ -555,6 +597,11 @@ class InstallTest(unittest.TestCase):
         for name in ("uki-aman", "boot-periksa", "serah-terima", "boot-selesai"):
             self.assertTrue((self.root / "usr/local/lib/chino" / name).stat().st_mode & 0o100, name)
         self.assertTrue((self.root / "etc/systemd/system/plymouth-quit.service.d/chino.conf").exists())
+        # SDDM hanya memakai Wayland jika serah-terima menaruh berkasnya di /run pada boot itu.
+        self.assertEqual((self.root / "etc/sddm.conf.d/90-chino-boot.conf").readlink(), Path("/run/chino/sddm.conf"))
+        self.assertEqual(self.text("var/lib/chino/login/kwinoutputconfig.json"), "layar")
+        self.assertIn(["chown", "-R", "sddm:", str(self.root / "var/lib/chino/login")], self.calls)
+        self.assertEqual((self.root / "var/lib/chino/boot/latar.raw").stat().st_size, 1920 * 1200 * 4)
 
     def test_log_only_when_asked(self):
         log = "plymouth.debug=file:/var/log/plymouth-chino.log"
@@ -577,6 +624,8 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(list((self.root / "boot/chino/EFI/Linux").iterdir()), [])
         self.assertEqual(self.text("boot/chino/EFI/BOOT/BOOTx64.EFI"), "installer")
         self.assertFalse((self.root / "etc/plymouth/plymouthd.conf").exists())
+        self.assertFalse((self.root / "etc/sddm.conf.d/90-chino-boot.conf").is_symlink())
+        self.assertFalse((self.root / "var/lib/chino/login").exists())
         self.b.undo()  # aman diulang
 
     def test_undo_mounts_partition_to_clean_it(self):
