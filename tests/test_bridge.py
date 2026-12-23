@@ -271,6 +271,14 @@ class KRunnerTest(unittest.TestCase):
             runner.Run(None, match, "")
         self.assertEqual(sent, [False, False, True])
 
+    def test_blur_toggle_uses_own_home(self):
+        krunner = load("chino_krunner", "chino-krunner-service.py")
+        calls = []
+        krunner.subprocess = types.SimpleNamespace(Popen=lambda args, **k: calls.append(args))
+        runner = next(c for c in vars(krunner).values() if isinstance(c, type) and hasattr(c, "Run"))
+        runner.Run(None, "cmd:vesktop_blur", "")
+        self.assertEqual(calls, [["python3", str(HOME / ".local/bin/chino-theme"), "vesktop-blur", "toggle"]])
+
 
 class ConfirmBrokerTest(unittest.TestCase):
     def test_timeout_denies(self):

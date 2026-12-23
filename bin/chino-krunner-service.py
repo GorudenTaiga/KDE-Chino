@@ -7,6 +7,7 @@ import subprocess
 import threading
 import urllib.parse
 import urllib.request
+from pathlib import Path
 
 import dbus
 import dbus.mainloop.glib
@@ -214,7 +215,7 @@ class ChinoFallbackRunner(dbus.service.Object):
             ])
             return
         if match_id == "cmd:vesktop_blur":
-            subprocess.Popen(["python3", "/home/gorudentaiga/.local/bin/chino-theme", "vesktop-blur", "toggle"])
+            subprocess.Popen(["python3", str(Path.home() / ".local/bin/chino-theme"), "vesktop-blur", "toggle"])
             return
         if match_id == "cmd:rpc_toggle":
             subprocess.Popen([

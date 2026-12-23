@@ -38,5 +38,9 @@
     <entry name="longBreakMinutes" type="Int">
       <default>15</default>
     </entry>
+    <entry name="scrumEnabled" type="Bool">
+      <label>Tampilkan fitur Daily Scrum (butuh repo chino-dailyscrum)</label>
+      <default>false</default>
+    </entry>
   </group>
 </kcfg>

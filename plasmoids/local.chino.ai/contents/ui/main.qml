@@ -760,7 +760,9 @@ PlasmoidItem {
                 spacing: 5
                 Repeater {
                     model: [
-                        { label: "Git", prompt: "Cek status git dan diff proyek aktif di ~/Projects" },
+                        Plasmoid.configuration.scrumEnabled
+                            ? { label: "Scrum", prompt: "Ringkas Daily Scrum hari ini & yang masih BELUM" }
+                            : { label: "Git", prompt: "Cek status git dan diff proyek aktif di ~/Projects" },
                         { label: "Sistem", prompt: "Cek status CPU, RAM, GPU, dan container Docker" },
                         { label: "Clip", prompt: "Baca isi clipboard saat ini lalu bantu ringkas/jelaskan" },
                         { label: "Area 📷", action: "region" }

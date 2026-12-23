@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Qt.labs.platform as Platform
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasmoid
 import org.kde.plasma.plasma5support as P5Support
@@ -26,6 +27,8 @@ PlasmoidItem {
     property int focusedSecondsToday: 0
     property string dndCookie: ""
     property string toastText: ""
+    readonly property bool scrumEnabled: plasmoid.configuration.scrumEnabled
+    readonly property string scrumScript: Platform.StandardPaths.writableLocation(Platform.StandardPaths.HomeLocation).toString().replace("file://", "") + "/.local/bin/scrum-sync.py"
 
     readonly property color modeColor: mode === "focus" ? root.accentColor : (mode === "deep" ? "#f5c2e7" : "#a6e3a1")
     readonly property real progress: totalSeconds > 0 ? Math.max(0, Math.min(1, 1 - remainingSeconds / totalSeconds)) : 0
@@ -111,7 +114,7 @@ PlasmoidItem {
         if (mode === "focus" || mode === "deep") {
             completedSessions += 1
             toggleMusic(false)
-            execSource.connectSource("notify-send -a 'Rabbit House Timer' 'Sesi Fokus Selesai ☕' 'Waktunya istirahat sejenak!'")
+            execSource.connectSource("notify-send -a 'Rabbit House Timer' 'Sesi Fokus Selesai ☕' 'Waktunya istirahat sejenak" + (scrumEnabled ? " atau catat ke Scrum Draft!'" : "!'"))
             setMode((completedSessions % 4 === 0) ? "long" : "short")
         } else {
             execSource.connectSource("notify-send -a 'Rabbit House Timer' 'Istirahat Selesai' 'Siap lanjut fokus lagi!'")
@@ -120,6 +123,27 @@ PlasmoidItem {
     }
 
     function logFocusSession() {
+        if (scrumEnabled) logToScrumDraft()
+        else logToFile()
+        toastTimer.restart()
+    }
+
+    function logToScrumDraft() {
+        var note = taskNoteInput.text.trim() || "Sesi fokus Rabbit House Timer"
+        var hrs = Math.max(0.25, Math.round((focusedSecondsToday / 3600) * 4) / 4)
+        var payload = JSON.stringify({
+            task: note,
+            duration: String(hrs),
+            status: "DONE",
+            openSheet: false,
+            tryWebhook: false
+        })
+        var b64 = Qt.btoa(unescape(encodeURIComponent(payload)))
+        execSource.connectSource("python3 '" + scrumScript + "' add '" + b64 + "'")
+        toastText = "Disimpan ke Scrum Draft (" + hrs + "j) ✓"
+    }
+
+    function logToFile() {
         var note = taskNoteInput.text.trim() || "Sesi fokus Rabbit House Timer"
         var hrs = Math.max(0.25, Math.round((focusedSecondsToday / 3600) * 4) / 4)
         var payload = JSON.stringify({
@@ -130,7 +154,6 @@ PlasmoidItem {
         var b64 = Qt.btoa(unescape(encodeURIComponent(payload)))
         execSource.connectSource("python3 -c \"import base64,pathlib; p=pathlib.Path.home()/'.local/share/chino-pomodoro/focus-log.jsonl'; p.parent.mkdir(parents=True,exist_ok=True); f=p.open('a',encoding='utf-8'); f.write(base64.b64decode('" + b64 + "').decode('utf-8')+'\\n'); f.close()\"")
         toastText = "Tersimpan (" + hrs + "j) ✓"
-        toastTimer.restart()
     }
 
     Timer {
@@ -427,7 +450,7 @@ PlasmoidItem {
                     id: taskNoteInput
                     Layout.fillWidth: true
                     height: 32
-                    placeholderText: "Catatan sesi fokus..."
+                    placeholderText: root.scrumEnabled ? "Catatan fokus untuk Scrum Draft..." : "Catatan sesi fokus..."
                     placeholderTextColor: "#6c7086"
                     color: root.textColor
                     font.family: "Nunito"; font.pixelSize: 11
@@ -441,7 +464,7 @@ PlasmoidItem {
                     height: 32; radius: 8; implicitWidth: logTxt.implicitWidth + 14
                     color: root.surfaceColor; border.width: 1; border.color: root.accentColor
                     Text {
-                        id: logTxt; anchors.centerIn: parent; text: "+ Catat"
+                        id: logTxt; anchors.centerIn: parent; text: root.scrumEnabled ? "+ Scrum" : "+ Catat"
                         color: root.accentColor; font.family: "Nunito"; font.pixelSize: 11; font.bold: true
                     }
                     MouseArea {
