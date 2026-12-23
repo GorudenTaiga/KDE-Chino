@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""Salin UKI ke partisi boot Chino dengan aman: uki-aman /var/lib/chino/boot/arch-chino.efi
+
+Ditulis dengan nama sementara, dibaca ulang, baru menggantikan yang lama. Gagal di tengah tidak mengubah yang lama.
+"""
+import hashlib
+import os
+import shutil
+import struct
+import sys
+from pathlib import Path
+
+BOOT = Path("/boot/chino")
+NAMES = ("arch-chino.efi", "arch-aman.efi")
+NEEDED = {".osrel", ".cmdline", ".linux", ".initrd"}
+SPARE = 8 * 2**20
+
+
+class Refused(Exception):
+    pass
+
+
+def check(path: Path) -> None:
+    """Pastikan berkasnya UKI yang utuh."""
+    size, found = path.stat().st_size, set()
+    try:
+        with path.open("rb") as f:
+            head = f.read(65536)
+        start = struct.unpack_from("<I", head, 0x3C)[0]
+        if head[:2] != b"MZ" or head[start:start + 4] != b"PE\0\0":
+            raise ValueError
+        count, optional = struct.unpack_from("<H", head, start + 6)[0], struct.unpack_from("<H", head, start + 20)[0]
+        for i in range(count):
+            name, _, _, length, offset = struct.unpack_from("<8sIIII", head, start + 24 + optional + 40 * i)
+            if offset + length > size:
+                raise ValueError
+            found.add(name.rstrip(b"\0").decode("ascii", "replace"))
+    except (struct.error, ValueError):
+        raise Refused(f"{path} bukan UKI yang utuh") from None
+    if not NEEDED <= found:
+        raise Refused(f"{path} bukan UKI yang utuh, tidak ada {', '.join(sorted(NEEDED - found))}")
+
+
+def digest(path: Path) -> str:
+    with open(path, "rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def install(source: Path) -> None:
+    check(source)
+    if not os.path.ismount(BOOT):
+        raise Refused(f"partisi boot tidak terpasang di {BOOT}")
+    folder = BOOT / "EFI/Linux"
+    folder.mkdir(parents=True, exist_ok=True)
+    need = source.stat().st_size + SPARE
+    if shutil.disk_usage(BOOT).free < need:
+        raise Refused(f"ruang di {BOOT} kurang, butuh {need // 2**20} MB")
+    new = folder / f"{source.stem}.baru"
+    try:
+        with source.open("rb") as a, new.open("wb") as b:
+            shutil.copyfileobj(a, b, 2**20)
+            b.flush()
+            os.fsync(b.fileno())
+            if hasattr(os, "posix_fadvise"):
+                os.posix_fadvise(b.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)  # dibaca ulang dari disk, bukan dari RAM
+        if digest(new) != digest(source):
+            raise Refused("hasil salinan tidak sama dengan aslinya")
+        os.replace(new, folder / source.name)
+        fd = os.open(folder, os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+    finally:
+        new.unlink(missing_ok=True)
+
+
+def main(args: list) -> int:
+    if len(args) != 1 or Path(args[0]).name not in NAMES:
+        print(__doc__, file=sys.stderr)
+        return 2
+    try:
+        install(Path(args[0]))
+    except (Refused, OSError) as e:
+        print(f"uki-aman: {e}. Berkas boot yang lama tidak diubah.", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
