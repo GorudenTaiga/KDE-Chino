@@ -20,6 +20,8 @@ export USER="$ORIG_USER"
 
 mkdir -p "$CACHE_DIR"
 
+PROC=${DI_PROC:-/proc}   # diganti oleh tes
+
 # D-Bus from session
 if [[ -z "${DBUS_SESSION_BUS_ADDRESS:-}" && -S "/run/user/$ORIG_UID/bus" ]]; then
     export DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$ORIG_UID/bus"
@@ -30,14 +32,16 @@ json_escape() {
         || printf '"%s"' "${1//\"/\\\"}"
 }
 
+# Files are only replaced when their content changes: this loop runs all day.
+declare -A WRITTEN=()
 write_json() {
-    local path="$1"
-    local body="$2"
-    local tmp
-    tmp=$(mktemp)
+    local path="$1" body="$2" tmp="$1.$$"
+    if [[ "${WRITTEN[$path]:-}" == "$body" && -f "$path" ]]; then
+        return
+    fi
     printf '%s\n' "$body" > "$tmp"
     mv -f "$tmp" "$path"
-    chmod 644 "$path" 2>/dev/null || true
+    WRITTEN[$path]=$body
 }
 
 # Parse DI_USER_NAME from the env file. Grep-parsed, never sourced, so a
@@ -62,7 +66,7 @@ PREV_TOTAL=0
 
 read_cpu() {
     local idle total user nice system iowait irq softirq steal guest guest_nice
-    read -r _ user nice system idle iowait irq softirq steal guest guest_nice < /proc/stat
+    read -r _ user nice system idle iowait irq softirq steal guest guest_nice < "$PROC/stat"
     idle=$((idle + iowait))
     total=$((user + nice + system + idle + irq + softirq + steal))
     local diff_idle=$((idle - PREV_IDLE))
@@ -77,7 +81,32 @@ read_cpu() {
 }
 
 read_ram() {
-    awk '/^MemTotal:/{t=$2} /^MemAvailable:/{a=$2} END{if(t>0) printf "%.1f\n", (1-a/t)*100; else print "0.0"}' /proc/meminfo
+    local key value _ total=0 available=0 tenths
+    while read -r key value _; do
+        case "$key" in
+            MemTotal:) total=$value ;;
+            MemAvailable:) available=$value; break ;;
+        esac
+    done < "$PROC/meminfo"
+    RAM_PERCENT=0.0
+    if (( total > 0 )); then
+        tenths=$(( 1000 * (total - available) / total ))
+        RAM_PERCENT="$((tenths / 10)).$((tenths % 10))"
+    fi
+}
+
+# The greeting name only changes when the env file does.
+USER_NAME_JSON='""'
+USER_NAME_SOURCE=""
+refresh_user_name() {
+    local source=""
+    if [[ -f "$ENV_FILE" ]]; then
+        source=$(<"$ENV_FILE")
+    fi
+    if [[ "$source" != "$USER_NAME_SOURCE" ]]; then
+        USER_NAME_SOURCE=$source
+        USER_NAME_JSON=$(json_escape "$(read_user_name)")
+    fi
 }
 
 GPU_HELPER="${BASH_SOURCE[0]%/*}/di-gpu.py"
@@ -86,11 +115,12 @@ GPU_ROWS='[]'
 GPU_NEXT=0
 
 collect_sys() {
-    local cpu ram output
+    local cpu output
     # Keep counter updates in this shell, not a command substitution.
     read_cpu
     cpu=$CPU_PERCENT
-    ram=$(read_ram)
+    read_ram
+    refresh_user_name
     if (( SECONDS >= GPU_NEXT )); then
         if output=$(python3 "$GPU_HELPER" <<< "$GPU_STATE"); then
             GPU_ROWS=${output%%$'\n'*}
@@ -102,13 +132,22 @@ collect_sys() {
         GPU_NEXT=$((SECONDS + 6))
     fi
     local gpus="$GPU_ROWS"
-    local user_name
-    user_name=$(read_user_name)
-    write_json "$SYS_JSON" "{\"cpu\":$cpu,\"ram\":$ram,\"gpus\":$gpus,\"user_name\":$(json_escape "$user_name")}"
+    write_json "$SYS_JSON" "{\"cpu\":$cpu,\"ram\":$RAM_PERCENT,\"gpus\":$gpus,\"user_name\":$USER_NAME_JSON}"
 }
 
 # ─── Media + speaker ───────────────────────────────────────────────────────
+MEDIA_STATUS="-"
+MEDIA_NEXT=0
+
 collect_media() {
+    local status
+    status=$(playerctl status 2>/dev/null) || status=""
+    # Title only changes during playback; the speaker name is refreshed twice a minute.
+    if [[ "$status" != "Playing" && "$status" == "$MEDIA_STATUS" ]] && (( SECONDS < MEDIA_NEXT )); then
+        return
+    fi
+    MEDIA_STATUS=$status
+    MEDIA_NEXT=$((SECONDS + 30))
     python3 - <<'PY'
 import json, os, subprocess
 from pathlib import Path
@@ -180,9 +219,10 @@ find_terminal_pid() {
 collect_install() {
     local action="none" pkg="" cmd="" pid=0 term=0 completed_at=0
 
-    # Live package tools
-    local line=""
-    if pgrep -x pacman >/dev/null 2>&1; then
+    # Live package tools. One broad search first: each pgrep below reads every process.
+    if ! pgrep -f '(^|[/ ])(pacman|yay|paru|pip3?)( |$)|uv |(pnpm|bun|npm) (add|install|remove|uninstall)|docker.compose|flatpak (install|uninstall)' >/dev/null 2>&1; then
+        :
+    elif pgrep -x pacman >/dev/null 2>&1; then
         pid=$(pgrep -x pacman | head -1)
         cmd=$(ps -o args= -p "$pid" 2>/dev/null | tr '\n' ' ')
         if echo "$cmd" | grep -qE -- '-[Rr]'; then
@@ -577,7 +617,50 @@ print(f"{phase}|{tps if phase == 'generating' else 0.0}")
 PY
 }
 
+# A loaded Ollama model is a child process of the server, so an idle server is never called.
+OLLAMA_PROCS=()
+llm_present() {
+    local file name children line lines
+    # Listing every process is the costly part, so it happens on every third tick (4.5 s).
+    if (( tick % 3 == 0 )); then
+        OLLAMA_PROCS=()
+        for file in "$PROC"/[0-9]*/comm; do
+            name=""
+            read -r name 2>/dev/null < "$file" || continue
+            [[ "$name" == "ollama" ]] && OLLAMA_PROCS+=("${file%/comm}")
+        done
+    fi
+    for file in "${OLLAMA_PROCS[@]/%//task/*/children}"; do
+        for file in $file; do
+            children=""
+            read -r children 2>/dev/null < "$file" || true
+            [[ -n "$children" ]] && return 0
+        done
+    done
+    # LM Studio: its command line tool, or its server on port 1234 (04D2)
+    command -v lms >/dev/null && return 0
+    for file in "$PROC/net/tcp" "$PROC/net/tcp6"; do
+        [[ -r "$file" ]] || continue
+        mapfile -t lines < "$file"  # `read` line by line costs 20 times more here
+        for line in "${lines[@]}"; do
+            [[ "$line" == *:04D2\ *:0000\ 0A\ * ]] && return 0
+        done
+    done
+    return 1
+}
+
+LLM_IDLE=""
+
 collect_llm() {
+    if ! llm_present; then
+        # Stamped once per idle period: the widget ignores samples older than the one it shows.
+        if [[ -z "$LLM_IDLE" ]]; then
+            LLM_IDLE='{"updated_ms":'"$((${EPOCHREALTIME//[.,]/} / 1000))"',"model":"","context":"","runner":"","cpu":0,"ram":0,"ram_mb":0,"size_mb":0,"gpu":0,"phase":"idle","tokens_per_second":0,"loaded":false}'
+        fi
+        write_json "$LLM_JSON" "$LLM_IDLE"
+        return
+    fi
+    LLM_IDLE=""
     local model="" context="" runner="" phase="idle" tps=0 loaded=false
     local cpu=0 ram=0 gpu=0 ram_mb=0 size_mb=0
 
@@ -699,12 +782,12 @@ PY
     fi
 
     # Ollama — only if LM Studio did not claim a loaded model
-    if [[ "$loaded" != "true" ]] && curl -sf --max-time 0.4 http://127.0.0.1:11434/api/ps >/tmp/di-ollama-ps.json 2>/dev/null; then
+    if [[ "$loaded" != "true" ]] && curl -sf --max-time 0.4 http://127.0.0.1:11434/api/ps >"$CACHE_DIR/dynamic-island-ollama.json" 2>/dev/null; then
         local parsed
         parsed=$(python3 - <<'PY'
-import json
+import json, os
 try:
-    data = json.load(open("/tmp/di-ollama-ps.json"))
+    data = json.load(open(os.path.expanduser("~/.cache/dynamic-island-ollama.json")))
     models = data.get("models") or []
     if not models:
         print("||||0")
