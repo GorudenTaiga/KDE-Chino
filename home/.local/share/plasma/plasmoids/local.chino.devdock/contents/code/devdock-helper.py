@@ -8,7 +8,7 @@ Inspects & controls:
 - Work modes that set several of these at once (work_mode.py)
 - Acer laptop mode & fans (acer-control, installed by `chino system`)
 - Laptop & external monitor brightness (brightnessctl / ddcutil)
-- Chino theme state & Krohnkite tiling toggle
+- Chino theme state
 """
 from __future__ import annotations
 
@@ -267,36 +267,12 @@ def probe_ddc() -> dict:
     return res
 
 
-def get_desktop_toggles() -> dict:
-    state_file = HOME / ".config/chino-theme-state"
-    theme_mode = "mocha"
-    if state_file.is_file():
-        v = state_file.read_text(encoding="utf-8").strip().lower()
-        if v in ("mocha", "latte"):
-            theme_mode = v
-
-    krohnkite = False
-    karousel = False
-    tiler_key = "karouselEnabled" if Path("/usr/share/kwin/scripts/karousel").is_dir() else "krohnkiteEnabled"
-    if shutil.which("kreadconfig6"):
-        rc_k, out_k, _ = run_cmd([
-            "kreadconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", "krohnkiteEnabled", "--default", "false",
-        ], timeout=2)
-        if rc_k == 0:
-            krohnkite = out_k.strip().lower() == "true"
-        rc_c, out_c, _ = run_cmd([
-            "kreadconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", "karouselEnabled", "--default", "false",
-        ], timeout=2)
-        if rc_c == 0:
-            karousel = out_c.strip().lower() == "true"
-    if krohnkite:
-        tiler_key = "krohnkiteEnabled"
-
-    return {
-        "themeMode": theme_mode,
-        "krohnkiteEnabled": krohnkite or karousel,
-        "tilerKey": tiler_key,
-    }
+def get_theme_mode() -> str:
+    try:
+        saved = (HOME / ".config/chino-theme-state").read_text(encoding="utf-8").strip().lower()
+    except OSError:
+        saved = ""
+    return saved if saved in ("mocha", "latte") else "mocha"
 
 
 def get_health(fresh: bool = False) -> list[dict]:
@@ -323,7 +299,6 @@ def cmd_status(refresh_ddc: bool = False) -> dict:
     services, docker_err = get_docker_info()
     ollama = get_ollama_info()
     ddc = probe_ddc() if refresh_ddc else load_ddc_cache()
-    toggles = get_desktop_toggles()
     return {
         "ok": True,
         "services": services,
@@ -334,8 +309,7 @@ def cmd_status(refresh_ddc: bool = False) -> dict:
         "workMode": work_mode.current(),
         "laptopBrightness": get_laptop_brightness(),
         "ddc": ddc,
-        "themeMode": toggles["themeMode"],
-        "krohnkiteEnabled": toggles["krohnkiteEnabled"],
+        "themeMode": get_theme_mode(),
     }
 
 
@@ -486,24 +460,6 @@ def main() -> None:
             print(json.dumps({"ok": True, "message": "Toggling Chino Theme..."}))
         else:
             print(json.dumps({"ok": False, "error": "chino-theme not found"}))
-        return
-
-    if action in ("toggle_krohnkite", "toggle_tiling"):
-        info = get_desktop_toggles()
-        cur = info["krohnkiteEnabled"]
-        key = info["tilerKey"]
-        other = "krohnkiteEnabled" if key == "karouselEnabled" else "karouselEnabled"
-        nxt = "false" if cur else "true"
-        if shutil.which("kwriteconfig6"):
-            run_cmd(["kwriteconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", key, nxt], timeout=3)
-            run_cmd(["kwriteconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", other, "false"], timeout=3)
-        if shutil.which("qdbus6"):
-            run_cmd(["qdbus6", "org.kde.KWin", "/KWin", "reconfigure"], timeout=3)
-        res = cmd_status()
-        res["ok"] = True
-        label = "Karousel" if key == "karouselEnabled" else "Krohnkite"
-        res["message"] = f"{label} tiling {'ON' if not cur else 'OFF'}"
-        print(json.dumps(res))
         return
 
     print(json.dumps({"ok": False, "error": f"Unknown action: {action}"}))

@@ -7,7 +7,7 @@
             }
         ],
         "Category": "System Information",
-        "Description": "Unified control center for DevEnv Docker DBs, Ollama VRAM, Power Profiles, External Monitor Brightness (ddcutil), Theme & Krohnkite",
+        "Description": "Unified control center for DevEnv Docker DBs, Ollama VRAM, Power Profiles, External Monitor Brightness (ddcutil), theme",
         "EnabledByDefault": true,
         "Icon": "utilities-terminal",
         "Id": "local.chino.devdock",

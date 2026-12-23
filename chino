@@ -14,7 +14,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO))
 
-from chinolib import doctor, files, kde, layout, manifest, packages, system  # noqa: E402
+from chinolib import doctor, files, kde, layout, manifest, packages, shortcuts, system  # noqa: E402
 from chinolib.errors import ChinoError  # noqa: E402
 
 HOME = Path.home()
@@ -122,6 +122,7 @@ def cmd_apply(args) -> int:
             # Warna panel yang terpasang dipertahankan saat memasang, jadi ditulis ulang sesuai tema yang dipakai.
             subprocess.run([sys.executable, HOME / ".local/bin/chino-theme", "panel"], check=True)
         kde.apply(settings, backup, HOME)
+        shortcuts.push(settings)
         if moved:
             apply_layout(data, backup, reset=False)
     finally:

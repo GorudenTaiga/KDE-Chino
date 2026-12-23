@@ -86,8 +86,6 @@ aur/catppuccin-sddm-theme-mocha
 aur/kdotool
 aur/klassy
 aur/kwin-effects-better-blur-dx
-aur/kwin-scripts-karousel-git
-aur/kwin-scripts-krohnkite
 aur/plasma6-applets-panel-colorizer
 aur/plasma6-wallpapers-smart-video-wallpaper-reborn
 aur/vicinae-bin

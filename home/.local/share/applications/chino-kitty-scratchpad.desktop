@@ -1,7 +1,7 @@
 [Desktop Entry]
-Name=Toggle Kitty Scratchpad
-Comment=Show or hide floating drop-down Kitty terminal
-Exec=@HOME@/.local/bin/toggle-scratchpad.sh
+Name=Terminal Turun
+Comment=Tampilkan atau sembunyikan terminal di atas layar
+Exec=kitten quick-access-terminal
 Icon=kitty
 Terminal=false
 Type=Application

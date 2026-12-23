@@ -25,7 +25,6 @@ QUICK_ACTIONS = {
     "latte": ("cmd:theme_latte", "Switch Tema -> Catppuccin Latte (Day)", "weather-clear", "Jalankan chino-theme latte"),
     "mocha": ("cmd:theme_mocha", "Switch Tema -> Catppuccin Mocha (Night)", "weather-clear-night", "Jalankan chino-theme mocha"),
     "theme": ("cmd:theme_toggle", "Toggle Tema Chino (Latte <-> Mocha)", "preferences-desktop-theme", "Jalankan chino-theme toggle"),
-    "tiling": ("cmd:tiling_toggle", "Toggle Krohnkite Window Tiling", "view-grid", "Aktif/nonaktifkan auto-tiling KWin"),
     "devenv": ("cmd:devenv_status", "Cek Status DevEnv Docker Stack", "utilities-terminal", "Tampilkan notifikasi container aktif"),
     "vesktop": ("cmd:vesktop_focus", "Buka / Fokus Jendela Vesktop", "vesktop", "Fokuskan atau jalankan Vesktop"),
     "vesktop-blur": ("cmd:vesktop_blur", "Toggle Vesktop Better Blur DX Mode", "preferences-desktop-effects", "Aktif/nonaktifkan mode kaca KDE di Vesktop"),
@@ -235,26 +234,6 @@ class ChinoFallbackRunner(dbus.service.Object):
             return
         if match_id == "cmd:theme_toggle":
             subprocess.Popen(["chino-theme", "toggle"])
-            return
-        if match_id == "cmd:tiling_toggle":
-            subprocess.Popen([
-                "bash", "-c",
-                "k=$(kreadconfig6 --file kwinrc --group Plugins --key karouselEnabled --default false); "
-                "r=$(kreadconfig6 --file kwinrc --group Plugins --key krohnkiteEnabled --default false); "
-                "if [ \"$k\" = true ] || [ \"$r\" = true ]; then "
-                "kwriteconfig6 --file kwinrc --group Plugins --key karouselEnabled false; "
-                "kwriteconfig6 --file kwinrc --group Plugins --key krohnkiteEnabled false; "
-                "msg='Tiling: OFF'; "
-                "elif [ -d /usr/share/kwin/scripts/karousel ]; then "
-                "kwriteconfig6 --file kwinrc --group Plugins --key karouselEnabled true; "
-                "kwriteconfig6 --file kwinrc --group Plugins --key krohnkiteEnabled false; "
-                "msg='Karousel Tiling: ON'; "
-                "else "
-                "kwriteconfig6 --file kwinrc --group Plugins --key krohnkiteEnabled true; "
-                "msg='Krohnkite Tiling: ON'; fi; "
-                "qdbus6 org.kde.KWin /KWin reconfigure; "
-                "notify-send -a 'KWin Tiling' 'Window Tiling' \"$msg\"",
-            ])
             return
         if match_id == "cmd:devenv_status":
             subprocess.Popen([

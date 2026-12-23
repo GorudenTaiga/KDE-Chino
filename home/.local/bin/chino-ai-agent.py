@@ -426,10 +426,10 @@ TOOLS = [
         "type": "function",
         "function": {
             "name": "kwin_control",
-            "description": "Control KDE KWin workspace/tiling: toggle Krohnkite tiling, switch virtual desktop, or open Overview.",
+            "description": "Control KDE KWin: switch virtual desktop or open Overview.",
             "parameters": {
                 "type": "object",
-                "properties": {"action": {"type": "string", "enum": ["status", "toggle_tiling", "next_desktop", "prev_desktop", "overview"]}},
+                "properties": {"action": {"type": "string", "enum": ["status", "next_desktop", "prev_desktop", "overview"]}},
                 "required": ["action"],
             },
         },
@@ -963,26 +963,7 @@ def exec_tool(name: str, args: dict, confirm: Callable[[str], bool] | None = Non
     if name == "kwin_control":
         act = str(args.get("action") or "status").lower()
         if act == "status":
-            kar = run_short(["kreadconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", "karouselEnabled", "--default", "false"])
-            kro = run_short(["kreadconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", "krohnkiteEnabled", "--default", "false"])
-            desktop = run_short(["qdbus6", "org.kde.KWin", "/KWin", "currentDesktop"])
-            return f"Karousel: {kar} | Krohnkite: {kro} | Desktop aktif: {desktop}"
-        if act == "toggle_tiling":
-            kar = run_short(["kreadconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", "karouselEnabled", "--default", "false"]).strip().lower() == "true"
-            kro = run_short(["kreadconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", "krohnkiteEnabled", "--default", "false"]).strip().lower() == "true"
-            if kar or kro:
-                run_short(["kwriteconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", "karouselEnabled", "false"])
-                run_short(["kwriteconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", "krohnkiteEnabled", "false"])
-                msg = "Window tiling dimatikan"
-            elif Path("/usr/share/kwin/scripts/karousel").is_dir():
-                run_short(["kwriteconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", "karouselEnabled", "true"])
-                run_short(["kwriteconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", "krohnkiteEnabled", "false"])
-                msg = "Karousel scrolling tiling diaktifkan"
-            else:
-                run_short(["kwriteconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", "krohnkiteEnabled", "true"])
-                msg = "Krohnkite tiling diaktifkan"
-            run_short(["qdbus6", "org.kde.KWin", "/KWin", "reconfigure"])
-            return msg
+            return "Desktop aktif: " + run_short(["qdbus6", "org.kde.KWin", "/KWin", "currentDesktop"])
         if act == "next_desktop":
             return run_short(["qdbus6", "org.kde.KWin", "/KWin", "nextDesktop"])
         if act == "prev_desktop":
@@ -1071,7 +1052,7 @@ def select_active_tools(user_text: str, provider: str) -> list[dict]:
         add("theme_control")
     if any(k in low for k in ("devenv", "docker", "postgres", "mysql", "sqlserver", "redis", "mongo", "adminer", "database", "container")):
         add("devenv_control")
-    if any(k in low for k in ("power", "hemat", "performance", "balanced", "kecerahan", "brightness", "monitor", "ddcutil", "tiling", "krohnkite", "workspace", "desktop")):
+    if any(k in low for k in ("power", "hemat", "performance", "balanced", "kecerahan", "brightness", "monitor", "ddcutil", "workspace", "desktop")):
         add("power_profile", "external_brightness", "kwin_control", "volume_or_brightness")
     if any(k in low for k in ("command", "terminal", "shell", "jalankan", "cek ")):
         add("run_command")
@@ -1246,7 +1227,7 @@ def build_sys_prompt(has_image: bool = False) -> str:
         "- Memori: `save_memory`, `list_memories`, `delete_memory`.\n"
         "- File & Kode: `list_directory`, `read_file`, `write_file`, `search_files`, `search_text_in_files`.\n"
         "- Paket & Sistem: `find_package_or_binary`, `check_updates`, `search_packages`, `get_system_info`, `list_processes`, `service_status`, `read_logs`.\n"
-        "- Desktop, Tiling & Stack: `open_app_or_url`, `media_control`, `volume_or_brightness`, `external_brightness`, `theme_control`, `devenv_control`, `power_profile`, `kwin_control`, `clipboard_tool`, `send_notification`, `network_info`, `git_status`, `git_diff_summary`, `run_command`.\n"
+        "- Desktop & Stack: `open_app_or_url`, `media_control`, `volume_or_brightness`, `external_brightness`, `theme_control`, `devenv_control`, `power_profile`, `kwin_control`, `clipboard_tool`, `send_notification`, `network_info`, `git_status`, `git_diff_summary`, `run_command`.\n"
         "ATURAN:\n"
         "- Lokasi instalasi aplikasi -> pakai `find_package_or_binary`.\n"
         f"- Home folder user adalah `{Path.home()}`. JANGAN pernah mengarang path placeholder seperti `/home/user/...` atau `your_directory`!\n"

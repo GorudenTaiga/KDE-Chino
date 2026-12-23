@@ -64,7 +64,6 @@ CURATED: dict[str, str] = {
     "chino-discord-rpc.py": "Daemon Vesktop Rich Presence (Pomodoro, MPRIS, Coding)",
     "chino-ai-agent.py": "Bridge HTTP lokal AI Agent dengan OS tools & plugin loader",
     "chino-krunner-service.py": "Layanan KRunner untuk query Chino AI & aksi cepat",
-    "toggle-scratchpad.sh": "Tampilkan/sembunyikan terminal drop-down Kitty",
     "clue": "Lihat penjelasan ringkas & contoh penggunaan suatu perintah",
     # Git, HTTP, Data & Modern Dev CLIs
     "git": "Sistem kontrol versi kode sumber (commit, branch, merge)",

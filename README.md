@@ -68,7 +68,7 @@ flowchart LR
 | :--- | :--- |
 | **Desktop & Ricing** | KDE Plasma 6 Wayland dengan gaya jendela **Breeze** (Klassy dan Kvantum ikut terpasang, tetapi tidak aktif), **Better Blur DX**, **Panel Colorizer**, **Smart Video Wallpaper Reborn**, **Tela Circle Blue**, font `Nunito` + `JetBrainsMono Nerd Font`, serta tema SDDM kustom [`chino-rabbit-house`](system/usr/share/sddm/themes/chino-rabbit-house/). |
 | **Theme Switcher** | [`chino-theme`](home/.local/bin/chino-theme) menyinkronkan warna **Mocha ↔ Latte** secara live ke KDE, Kvantum, GTK3/4, Kitty (`SIGUSR1`), Code-OSS, Vesktop (`quickCss.css`), Yazi, `btop`, `git-delta`, Neovim, Fastfetch, Chromium New Tab, Dynamic Island, dan semua plasmoid kustom. |
-| **Terminal & Zsh Clues** | `Kitty` + drop-down scratchpad (`toggle-scratchpad.sh`), `Zellij` ([`dev.kdl`](home/.config/zellij/layouts/dev.kdl)), `Yazi`, `zsh-autocomplete`, `carapace`, `atuin`, `direnv`, `fzf`, `zoxide`, `starship`, `eza`, `bat`, `rg`, `fd`, `delta`, `xh`, `yq`, `just`, plus `clue <cmd>` untuk penjelasan perintah. |
+| **Terminal & Zsh Clues** | `Kitty` + terminal turun (`Ctrl + Alt + T`, [`quick-access-terminal.conf`](home/.config/kitty/quick-access-terminal.conf)), `Zellij` ([`dev.kdl`](home/.config/zellij/layouts/dev.kdl)), `Yazi`, `zsh-autocomplete`, `carapace`, `atuin`, `direnv`, `fzf`, `zoxide`, `starship`, `eza`, `bat`, `rg`, `fd`, `delta`, `xh`, `yq`, `just`, plus `clue <cmd>` untuk penjelasan perintah. |
 | **Editor & IDE** | **Neovim 0.13** modular (`lazy.nvim`, Catppuccin, Treesitter, Telescope, Oil, Conform, Gitsigns, Lualine, Which-Key) di [`home/.config/nvim`](home/.config/nvim/init.lua) + **Code - OSS** ([`settings.json`](<home/.config/Code - OSS/User/settings.json>)). |
 | **Chromium Tuning** | Native Wayland + NVDEC/VA-API flags ([`chromium-flags.conf`](home/.config/chromium-flags.conf)), managed privacy/Memory Saver policy ([`chino-chromium.json`](system/etc/chromium/policies/managed/chino-chromium.json)), unpacked Catppuccin themes, dan ekstensi **Chino Rabbit House Home**. |
 | **DevEnv & AI Lokal** | Stack container *on-demand* (`restart: "no"`, terikat ke `127.0.0.1`) via [`devenv`](home/.local/bin/devenv) (PostgreSQL 18, MySQL 8.4, SQL Server 2022, Redis 7, MongoDB 8, Adminer, **Mailpit**), `ollama-cuda`, `open-webui`, bridge AI [`chino-ai-agent.py`](home/.local/bin/chino-ai-agent.py) (mendukung plugin eksternal di `~/.local/share/chino-ai/plugins/`), dan KRunner service. |
@@ -103,7 +103,7 @@ Aturan tampilannya: Nunito untuk kata dan JetBrains Mono untuk angka, teks minim
 | :--- | :--- |
 | `Meta + Shift + T` | Toggle tema Catppuccin Mocha ↔ Latte (`chino-theme toggle`) |
 | *(belum diatur)* | Toggle Kitty drop-down scratchpad: beri shortcut untuk `chino-kitty-scratchpad` di System Settings > Shortcuts, lalu `chino sync` |
-| `Alt + Space` / `Meta + P` | KRunner (`ai: <tanya>`, `balas: <arahan>`, `ringkas`, `mocha`, `latte`, `tiling`, `devenv`, `vesktop`) |
+| `Alt + Space` / `Meta + P` | KRunner (`ai: <tanya>`, `balas: <arahan>`, `ringkas`, `mocha`, `latte`, `devenv`, `vesktop`) |
 
 ---
 

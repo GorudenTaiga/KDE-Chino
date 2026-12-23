@@ -62,7 +62,23 @@ def load(path: Path, home: Path) -> list[Item]:
                  None if r["value"] is None else r["value"].replace("@HOME@", str(home))) for r in rows]
 
 
+def _expand(item: Item) -> list[Item]:
+    """Kunci berakhiran * mewakili semua kunci yang ada di file dengan awalan itu. Hanya untuk menghapus."""
+    if not item.key.endswith("*"):
+        return [item]
+    path = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / item.file
+    lines = path.read_text(errors="replace").splitlines() if path.is_file() else []
+    header, inside, keys = "".join(f"[{g}]" for g in item.group), False, []
+    for line in lines:
+        if line.startswith("["):
+            inside = line == header
+        elif inside and "=" in line and line.startswith(item.key[:-1]):
+            keys.append(line.split("=", 1)[0])
+    return [Item(item.file, item.group, key, None) for key in keys]
+
+
 def diff(items: list[Item]) -> list[KdeChange]:
+    items = [real for item in items for real in _expand(item)]
     with ThreadPoolExecutor(8) as pool:
         current = list(pool.map(_read, items))
     return [KdeChange(i, c) for i, c in zip(items, current) if i.value != c]
@@ -83,7 +99,7 @@ def apply(changes: list[KdeChange], backup: Path, home: Path) -> None:
 
 def collect(path: Path, home: Path) -> tuple[list[KdeChange], bytes]:
     """Yang berubah di laptop, dan isi baru untuk kde.json."""
-    changes = diff(load(path, home))
+    changes = diff([i for i in load(path, home) if not i.key.endswith("*")])
     live = {(c.item.file, c.item.group, c.item.key): c.current for c in changes}
     rows = json.loads(path.read_text())
     for r in rows:

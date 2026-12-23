@@ -34,7 +34,6 @@ PlasmoidItem {
     property bool ddcAvailable: false
     property int ddcBrightness: -1
     property string themeMode: "mocha"
-    property bool krohnkiteEnabled: false
     property string statusToast: "Siap ☕"
     readonly property bool busy: helper.busy
 
@@ -69,7 +68,6 @@ PlasmoidItem {
             ddcBrightness = Number(data.ddc.brightness)
         }
         if (data.themeMode) themeMode = data.themeMode
-        if (data.krohnkiteEnabled !== undefined) krohnkiteEnabled = !!data.krohnkiteEnabled
         if (data.message) statusToast = data.message
         else if (data.error) statusToast = "⚠ " + data.error
     }
@@ -236,7 +234,7 @@ PlasmoidItem {
                         onRefresh: { root.health = null; helper.run("health baru", true) }
                     }
 
-                    // Quick Workstation Toggles (Theme, Tiling, Power Profile)
+                    // Tema dan mode daya
                     Rectangle {
                         Layout.fillWidth: true
                         implicitHeight: quickCol.implicitHeight + 14
@@ -274,28 +272,6 @@ PlasmoidItem {
                                         anchors.fill: parent
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: root.runHelper("toggle_theme", "toggle_theme")
-                                    }
-                                }
-
-                                Rectangle {
-                                    Layout.fillWidth: true
-                                    height: 28
-                                    radius: 8
-                                    color: root.krohnkiteEnabled ? "#33a6e3a1" : root.inputBgColor
-                                    border.width: 1
-                                    border.color: root.krohnkiteEnabled ? "#a6e3a1" : "#44585b70"
-                                    Text {
-                                        anchors.centerIn: parent
-                                        text: root.krohnkiteEnabled ? "⊞ Tiling: ON" : "⊞ Tiling: OFF"
-                                        color: root.krohnkiteEnabled ? "#a6e3a1" : root.subtextColor
-                                        font.family: "Nunito"
-                                        font.pixelSize: 12
-                                        font.bold: true
-                                    }
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: root.runHelper("toggle_krohnkite", "toggle_krohnkite")
                                     }
                                 }
                             }

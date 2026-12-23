@@ -263,5 +263,45 @@ class CpuTest(unittest.TestCase):
             self.assertGreater(self.cpu(s), self.LIMIT)
 
 
+@unittest.skipUnless(plasma_session.available() and shutil.which("kitten"), "butuh Plasma dan Kitty")
+class DropDownTerminalTest(unittest.TestCase):
+    def test_shows_hides_and_keeps_its_content(self):
+        """Terminal turun: selebar layar, sekitar 45% tinggi, di atas jendela, dan shell-nya tidak diganti."""
+        command = re.search(r"^Exec=(.+)$", (ROOT / "home/.local/share/applications/chino-kitty-scratchpad.desktop").read_text(), re.M)[1].split()
+
+        def prepare(home):
+            shutil.copytree(ROOT / "home/.config/kitty", home / ".config/kitty")
+            (home / ".zshrc").write_text("echo mulai >> ~/mulai\n")
+        with plasma_session.PlasmaSession(prepare=prepare) as s:
+            script = s.tmp / "jendela.js"
+            script.write_text('for (const w of workspace.windowList()) if (w.resourceClass == "kitty") '
+                              'print("TERMINAL " + w.width + " " + w.height + " " + w.y + " " + (w.layer > 2))')
+
+            def shown():
+                seen = len(s.output())
+                for args in (("unloadScript", "uji"), ("loadScript", str(script), "uji"), ("start",)):
+                    subprocess.run(["qdbus6", "org.kde.KWin", "/Scripting", f"org.kde.kwin.Scripting.{args[0]}", *args[1:]],
+                                   env=s.env, capture_output=True, timeout=10)
+                time.sleep(0.5)
+                return re.findall(r"TERMINAL (\d+) (\d+) (\d+) (\w+)", s.output()[seen:])
+
+            def press(expected):
+                s._start(*command)
+                end = time.monotonic() + 15
+                while time.monotonic() < end and len(found := shown()) != expected:
+                    pass
+                self.assertEqual(len(found), expected, s.output()[-1500:])
+                return found
+            s.open_window("Maximized")
+            width, height, top, above = press(1)[0]
+            self.assertGreater(int(width), 1880)
+            self.assertTrue(0.40 < int(height) / 1200 < 0.50, height)
+            self.assertLess(int(top), 60)
+            self.assertEqual(above, "true")
+            press(0)
+            press(1)
+            self.assertEqual((s.home / "mulai").read_text(), "mulai\n")
+
+
 if __name__ == "__main__":
     unittest.main()
