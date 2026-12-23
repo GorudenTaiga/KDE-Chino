@@ -35,6 +35,14 @@ THEME_KEYS = {
 }
 
 
+# Gambar koleksi pribadi: namanya tidak masuk repo, dan pilihan pengguna tidak ditimpa saat memasang.
+COLLECTION = "/Pictures/Koleksi-Chino/"
+
+
+def _pictures(value: str, own: bool) -> str:
+    return ";".join(p for p in value.split(";") if p and (COLLECTION in p) == own)
+
+
 class Ini(dict):
     """{grup: {kunci: nilai}}. Nilai dibiarkan persis seperti di file, termasuk tanda escape."""
 
@@ -71,7 +79,8 @@ def _ignored(plugin: str, group: tuple, key: str) -> bool:
 def _config(ini: Ini, prefix: tuple, plugin: str, home: str) -> dict:
     out = {}
     for group, kv in ini.under(prefix).items():
-        keep = {k: v.replace(home, "@HOME@") for k, v in sorted(kv.items()) if not _ignored(plugin, group, k)}
+        keep = {k: (_pictures(v, own=False) if k == "imagePaths" and COLLECTION in v else v).replace(home, "@HOME@")
+                for k, v in sorted(kv.items()) if not _ignored(plugin, group, k)}
         if keep:
             out["/".join(group)] = keep
     return dict(sorted(out.items()))
@@ -178,6 +187,8 @@ def plan(data: dict, home: Path, reset: bool = False) -> Plan:
                 if k in first and k in target:
                     continue
                 v = v.replace("@HOME@", str(home))
+                if k == "imagePaths" and (own := _pictures(target.get(k, ""), own=True)):
+                    v = f"{own};{v}"
                 changed |= target.get(k) != v
                 target[k] = v
         if reset:
@@ -257,10 +268,15 @@ def plan(data: dict, home: Path, reset: bool = False) -> Plan:
             ini[(ROOT, cid)] = {"activityId": activity, "formfactor": "0", "immutability": "1",
                                 "lastScreen": str(d["screen"]), "location": "0", "plugin": d["plugin"]}
         c, wall = ini[(ROOT, cid)], d["wallpaper"]["plugin"]
-        changed = c.get("wallpaperplugin") != wall or c["plugin"] != d["plugin"]
-        c.update(wallpaperplugin=wall, plugin=d["plugin"])
-        if set_config((ROOT, cid, "Wallpaper", wall), wall, d["wallpaper"]["config"]) or changed:
-            say(f"ubah wallpaper {where}")
+        chosen = ini.get((ROOT, cid, "Wallpaper", "org.kde.image", "General"), {}).get("Image", "")
+        if not (c.get("wallpaperplugin") == "org.kde.image" and COLLECTION in chosen):
+            changed = c.get("wallpaperplugin") != wall
+            c["wallpaperplugin"] = wall
+            if set_config((ROOT, cid, "Wallpaper", wall), wall, d["wallpaper"]["config"]) or changed:
+                say(f"ubah wallpaper {where}")
+        if c["plugin"] != d["plugin"]:
+            c["plugin"] = d["plugin"]
+            say(f"ubah jenis {where}")
         set_widgets(cid, d["widgets"], where)
 
     names = {"top": "atas", "bottom": "bawah", "left": "kiri", "right": "kanan"}

@@ -18,6 +18,8 @@ PlasmoidItem {
         return parts
     }
 
+    onImageListChanged: currentIndex = 0  // gambar yang baru dipasang ada di urutan pertama
+
     Mpris.Mpris2Model {
         id: mprisModel
     }

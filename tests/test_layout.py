@@ -222,6 +222,26 @@ class LayoutTest(unittest.TestCase):
             after = layout.Ini.parse(plan.applets_text)[mascot]
             self.assertEqual((after["costumeIndex"], after["costumeDay"], after["costumeStyle"]), ("5", "20810", "2"))
 
+    def test_collection_pictures_stay_out_of_repo_and_survive_apply(self):
+        data = json.loads(REPO_LAYOUT.read_text())
+        home = self.new_home(APPLETS)
+        layout.apply(data, home, home / "cadangan", reset=True)
+        ini = layout.Ini.parse(self.text(home))
+        own = f"file://{home}/Pictures/Koleksi-Chino/rahasia.png"
+        card = next(g for g, kv in ini.items() if kv.get("plugin") == "local.chino.photocard") + ("Configuration", "General")
+        ini[card]["imagePaths"] = own + ";" + ini[card]["imagePaths"]
+        desk = next(g for g, kv in ini.items() if "wallpaperplugin" in kv)
+        ini[desk]["wallpaperplugin"] = "org.kde.image"
+        ini[desk + ("Wallpaper", "org.kde.image", "General")] = {"Image": own, "FillMode": "1", "Blur": "true"}
+        (home / ".config" / layout.APPLETS).write_text(ini.dump())
+        self.assertNotIn("Koleksi-Chino", json.dumps(layout.export(home)))
+        for reset in (False, True):
+            result = layout.plan(data, home, reset=reset)
+            after = layout.Ini.parse(result.applets_text)
+            self.assertTrue(after[card]["imagePaths"].startswith(own + ";"))
+            self.assertEqual(after[desk]["wallpaperplugin"], "org.kde.image")
+            self.assertEqual([m for m in result.messages if "wallpaper" in m or "photocard" in m], [])
+
     def test_missing_files_give_clear_error(self):
         home = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, home)
