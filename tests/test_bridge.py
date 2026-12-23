@@ -85,7 +85,7 @@ class AccessTest(BridgeCase):
     def test_every_route_needs_token(self):
         agent.save_history([{"role": "user", "content": "rahasia"}])
         routes = [("GET", "/health"), ("GET", "/history"), ("GET", "/memories"), ("DELETE", "/history")]
-        routes += [("POST", p) for p in ("/chat", "/chat_stream", "/screenshot", "/clipboard_image", "/image_file", "/plugin_uji")]
+        routes += [("POST", p) for p in ("/chat", "/chat_stream", "/screenshot", "/clipboard_image", "/image_file", "/plugin_uji", "/confirm")]
         for method, path in routes:
             with self.subTest(route=f"{method} {path}"):
                 status, body = self.request(method, path, "{}" if method == "POST" else None, X_Chino_Token=None)
@@ -108,6 +108,102 @@ class TokenFileTest(unittest.TestCase):
         path = HOME / "kosong-bridge"
         path.write_text("")
         self.assertGreaterEqual(len(auth.load_or_create_token(path)), 32)
+
+
+class RunCommandTest(unittest.TestCase):
+    def setUp(self):
+        self.marker = HOME / f"jalan-{self.id()}"
+        self.args = {"command": f"touch '{self.marker}'"}
+
+    def test_approved_runs(self):
+        asked = []
+        agent.exec_tool("run_command", self.args, confirm=lambda cmd: asked.append(cmd) or True)
+        self.assertTrue(self.marker.exists())
+        self.assertEqual(asked, [self.args["command"]])
+
+    def test_denied_does_not_run(self):
+        out = agent.exec_tool("run_command", self.args, confirm=lambda cmd: False)
+        self.assertFalse(self.marker.exists())
+        self.assertIn("dibatalkan", out)
+
+    def test_no_confirm_ui_denies(self):
+        out = agent.exec_tool("run_command", self.args)
+        self.assertFalse(self.marker.exists())
+        self.assertIn("Buka widget Chino AI", out)
+
+    def test_blocklist_first(self):
+        asked = []
+        out = agent.exec_tool("run_command", {"command": "sudo ls"}, confirm=lambda cmd: asked.append(cmd) or True)
+        self.assertIn("diblokir", out)
+        self.assertEqual(asked, [])
+
+
+class ConfirmBrokerTest(unittest.TestCase):
+    def test_timeout_denies(self):
+        broker = agent.ConfirmBroker()
+        cid = broker.create("ls")
+        self.assertIs(broker.wait(cid, timeout=0.1), False)
+        self.assertIs(broker.resolve(cid, True), False)
+
+    def test_confirm_id_single_use(self):
+        broker = agent.ConfirmBroker()
+        cid = broker.create("ls")
+        self.assertIs(broker.resolve(cid, False), True)
+        self.assertIs(broker.resolve(cid, True), False)
+        self.assertIs(broker.wait(cid, timeout=0.1), False)
+
+    def test_unknown_id(self):
+        self.assertIs(agent.ConfirmBroker().resolve("tidak-ada", True), False)
+
+
+class ConfirmFlowTest(BridgeCase):
+    """Model tiruan meminta run_command; sisanya jalur HTTP yang sebenarnya."""
+
+    def setUp(self):
+        super().setUp()
+        self.marker = HOME / f"alur-{self.id()}"
+        call = {"function": {"name": "run_command", "arguments": {"command": f"touch '{self.marker}'"}}}
+        replies = [{"message": {"tool_calls": [call]}}, {"message": {"content": "selesai"}}]
+        original = agent.http_post_json
+        self.addCleanup(setattr, agent, "http_post_json", original)
+        agent.http_post_json = lambda *a, **k: replies.pop(0)
+        self.body = json.dumps({"messages": [{"role": "user", "content": "jalankan perintah"}]})
+
+    def chat_until_confirm(self):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        self.addCleanup(conn.close)
+        conn.request("POST", "/chat_stream", self.body, {"X-Chino-Token": TOKEN, "Content-Type": "application/json"})
+        resp = conn.getresponse()
+        for line in resp:
+            event = json.loads(line)
+            if event["type"] == "confirm":
+                return resp, event
+        self.fail("event confirm tidak pernah dikirim")
+
+    def answer(self, cid, approve):
+        return self.request("POST", "/confirm", json.dumps({"id": cid, "approve": approve}))[0]
+
+    def test_command_waits_for_approval(self):
+        resp, event = self.chat_until_confirm()
+        self.assertEqual(event["command"], f"touch '{self.marker}'")
+        self.assertFalse(self.marker.exists())
+        self.assertEqual(self.answer(event["id"], True), 200)
+        resp.read()
+        self.assertTrue(self.marker.exists())
+
+    def test_approve_must_be_true(self):
+        resp, event = self.chat_until_confirm()
+        self.assertEqual(self.answer(event["id"], "yes"), 200)
+        resp.read()
+        self.assertFalse(self.marker.exists())
+
+    def test_unknown_confirm_is_404(self):
+        self.assertEqual(self.answer("tidak-ada", True), 404)
+
+    def test_chat_without_ui_never_runs(self):
+        status, _ = self.request("POST", "/chat", self.body)
+        self.assertEqual(status, 200)
+        self.assertFalse(self.marker.exists())
 
 
 if __name__ == "__main__":

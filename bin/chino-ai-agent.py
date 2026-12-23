@@ -16,11 +16,14 @@ import importlib.util
 import json
 import os
 import re
+import secrets
 import shutil
 import subprocess
+import threading
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -432,7 +435,7 @@ TOOLS = [
         "type": "function",
         "function": {
             "name": "run_command",
-            "description": "Run a safe, non-destructive shell command (no sudo, no rm -rf /, etc.).",
+            "description": "Run a safe, non-destructive shell command (no sudo, no rm -rf /, etc.). The user must approve it first.",
             "parameters": {
                 "type": "object",
                 "properties": {"command": {"type": "string"}},
@@ -541,7 +544,44 @@ def resolve_path_smart(raw_path: str) -> tuple[Path, str]:
     return p, ""
 
 
-def exec_tool(name: str, args: dict) -> str:
+class ConfirmBroker:
+    """Menahan perintah sampai pengguna menjawab lewat POST /confirm. Tiap id hanya berlaku sekali."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._pending: dict[str, tuple[threading.Event, list[bool]]] = {}
+
+    def create(self, command: str) -> str:
+        confirm_id = secrets.token_urlsafe(12)
+        with self._lock:
+            self._pending[confirm_id] = (threading.Event(), [])
+        return confirm_id
+
+    def wait(self, confirm_id: str, timeout: float = 60.0) -> bool:
+        with self._lock:
+            entry = self._pending.get(confirm_id)
+        if entry is None:
+            return False
+        event, answer = entry
+        event.wait(timeout)
+        with self._lock:
+            self._pending.pop(confirm_id, None)
+            return answer == [True]
+
+    def resolve(self, confirm_id: str, approved: bool) -> bool:
+        with self._lock:
+            entry = self._pending.get(confirm_id)
+            if entry is None or entry[1]:
+                return False
+            entry[1].append(approved is True)
+        entry[0].set()
+        return True
+
+
+CONFIRMS = ConfirmBroker()
+
+
+def exec_tool(name: str, args: dict, confirm: Callable[[str], bool] | None = None) -> str:
     if not isinstance(args, dict):
         args = {}
 
@@ -822,6 +862,10 @@ def exec_tool(name: str, args: dict) -> str:
         for pat in BLOCKED_CMD_PATTERNS:
             if re.search(pat, cmd):
                 return "Command diblokir demi keamanan (sudo / operasi destruktif). Jalankan manual di Kitty."
+        if confirm is None:
+            return "Perintah tidak dijalankan karena butuh persetujuan pengguna. Buka widget Chino AI untuk menyetujuinya."
+        if not confirm(cmd):
+            return "Perintah dibatalkan: pengguna menolak atau tidak menjawab."
         try:
             r = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=10, cwd=str(Path.home()))
             out = (r.stdout + ("\nSTDERR:\n" + r.stderr if r.stderr else "")).strip()
@@ -1180,7 +1224,7 @@ def inject_image_into_last_user(messages: list[dict], provider: str, image_b64: 
     return out
 
 
-def stream_ndjson(write_event, req_body: dict) -> None:
+def stream_ndjson(write_event, req_body: dict, confirm: Callable[[str], bool] | None = None) -> None:
     env = load_env()
     provider = str(req_body.get("provider") or "ollama")
     model = str(req_body.get("model") or "gemma4:e4b")
@@ -1283,7 +1327,7 @@ def stream_ndjson(write_event, req_body: dict) -> None:
             tool_calls_made.append(badge)
             write_event({"type": "tool", "name": badge})
 
-            result = exec_tool(tname, targs)
+            result = exec_tool(tname, targs, confirm)
             if provider == "ollama" and parsed_from_text:
                 messages.append({
                     "role": "user",
@@ -1385,6 +1429,10 @@ class Handler(BaseHTTPRequestHandler):
             res = read_image_file_payload(str(req_body.get("path") or ""))
             return self.send_json(200 if res.get("has_image") else 400, res)
 
+        if self.path == "/confirm":
+            found = CONFIRMS.resolve(str(req_body.get("id") or ""), req_body.get("approve") is True)
+            return self.send_json(200 if found else 404, {"ok": found})
+
         if self.path in PLUGIN_POST_ROUTES:
             try:
                 code, res = PLUGIN_POST_ROUTES[self.path](req_body)
@@ -1405,8 +1453,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.write(line)
                 self.wfile.flush()
 
+            def confirm(command: str) -> bool:
+                confirm_id = CONFIRMS.create(command)
+                write_event({"type": "confirm", "id": confirm_id, "command": command})
+                return CONFIRMS.wait(confirm_id)
+
             try:
-                stream_ndjson(write_event, req_body)
+                stream_ndjson(write_event, req_body, confirm)
             except urllib.error.HTTPError as e:
                 write_event({"type": "error", "error": f"Provider HTTP {e.code}: {e.read().decode('utf-8', errors='ignore')[:260]}"})
             except Exception as e:
