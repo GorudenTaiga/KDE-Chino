@@ -1,0 +1,19 @@
+{
+  "MetricsReportingEnabled": false,
+  "UrlKeyedAnonymizedDataCollectionEnabled": false,
+  "FeedbackSurveysEnabled": false,
+  "PromotionalTabsEnabled": false,
+  "PrivacySandboxPromptEnabled": false,
+  "PrivacySandboxAdTopicsEnabled": false,
+  "PrivacySandboxSiteEnabledAdsEnabled": false,
+  "PrivacySandboxAdMeasurementEnabled": false,
+  "BackgroundModeEnabled": false,
+  "HardwareAccelerationModeEnabled": true,
+  "HighEfficiencyModeEnabled": true,
+  "DeveloperToolsAvailability": 1,
+  "BuiltInDnsClientEnabled": true,
+  "DnsOverHttpsMode": "automatic",
+  "DefaultBrowserSettingEnabled": false,
+  "ShowHomeButton": true,
+  "HomepageIsNewTabPage": true
+}

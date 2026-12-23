@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Custom Chino Rice"
+            }
+        ],
+        "Category": "Fun and Games",
+        "Description": "Interactive animated Kafuu Chino & Tippy desktop mascot with Rabbit House speech bubbles",
+        "EnabledByDefault": true,
+        "Icon": "face-smile",
+        "Id": "local.chino.mascot",
+        "License": "MIT",
+        "Name": "Chino & Tippy Mascot",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

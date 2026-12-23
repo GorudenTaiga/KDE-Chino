@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="title" type="String">
+      <default>☕ Rabbit House Notes</default>
+    </entry>
+    <entry name="noteText" type="String">
+      <default>• Cek agenda &amp; tugas hari ini
+• Jangan lupa istirahat &amp; ngopi ☕
+• Meta + P → Spotlight Search
+• Meta + A → Chino AI Assistant</default>
+    </entry>
+    <entry name="bgColor" type="String">
+      <default>#d91e1e2e</default>
+    </entry>
+    <entry name="borderColor" type="String">
+      <default>#66b4befe</default>
+    </entry>
+    <entry name="accentColor" type="String">
+      <default>#b4befe</default>
+    </entry>
+    <entry name="textColor" type="String">
+      <default>#cdd6f4</default>
+    </entry>
+  </group>
+</kcfg>

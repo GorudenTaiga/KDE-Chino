@@ -1,0 +1,6 @@
+[Unit]
+Description=Chino Auto Day/Night Theme Switcher (Latte 06-18, Mocha 18-06)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/.local/bin/chino-theme auto

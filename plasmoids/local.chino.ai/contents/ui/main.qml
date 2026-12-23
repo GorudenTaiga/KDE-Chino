@@ -1,0 +1,756 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Qt5Compat.GraphicalEffects
+import Qt.labs.platform as Platform
+import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.plasmoid
+
+PlasmoidItem {
+    id: root
+
+    property string homeDir: Platform.StandardPaths.writableLocation(Platform.StandardPaths.HomeLocation).toString().replace("file://", "")
+    readonly property var avatarChoices: [
+        { label: "Chino Classic", path: "file://" + homeDir + "/.config/fastfetch/chino-logo.png" },
+        { label: "Chino Maid", path: "file://" + homeDir + "/Pictures/Chino-Sprites/chino_2025_maid.png" },
+        { label: "Chino Frame", path: "file://" + homeDir + "/Pictures/Chino-Sprites/chino_2021_avatar.png" },
+        { label: "Tippy Conductor", path: "file://" + homeDir + "/Pictures/Chino-Sprites/tippy_2023.png" },
+        { label: "Mecha-Tippy", path: "file://" + homeDir + "/Pictures/Chino-Sprites/chino_tippy_2024.png" }
+    ]
+    readonly property int safeAvatarIdx: ((Number(Plasmoid.configuration.avatarIndex || 0) % avatarChoices.length) + avatarChoices.length) % avatarChoices.length
+    readonly property string avatarPath: avatarChoices[safeAvatarIdx].path
+    property string bridgeUrl: "http://127.0.0.1:18789"
+
+    property string activeProvider: Plasmoid.configuration.provider || "ollama"
+    readonly property color bgColor: Plasmoid.configuration.bgColor || "#ee1e1e2e"
+    readonly property color surfaceColor: Plasmoid.configuration.surfaceColor || "#313244"
+    readonly property color inputBgColor: Plasmoid.configuration.inputBgColor || "#313244"
+    readonly property color borderColor: Plasmoid.configuration.borderColor || "#7074c7ec"
+    readonly property color accentColor: Plasmoid.configuration.accentColor || "#74c7ec"
+    readonly property color textColor: Plasmoid.configuration.textColor || "#cdd6f4"
+    readonly property color subtextColor: Plasmoid.configuration.subtextColor || "#a6adc8"
+    readonly property color userBubbleTextColor: Plasmoid.configuration.userBubbleTextColor || "#11111b"
+    property var ollamaModels: ["gemma4:e4b"]
+    property string selectedModel: Plasmoid.configuration.ollamaModel || "gemma4:e4b"
+    property bool useTools: true
+    property int toolCount: 23
+    property int memCount: 0
+    property bool bridgeOnline: false
+    property bool busy: false
+    property string pendingImageB64: ""
+    property string pendingImagePath: ""
+    property string pendingImageMime: "image/png"
+    property string pendingImageLabel: "Gambar terlampir"
+    property string statusText: "Siap membantu ☕"
+    property var chatListRef: null
+    property bool historyLoaded: false
+
+    ListModel {
+        id: chatModel
+    }
+
+    function scrollToBottom() {
+        if (root.chatListRef) root.chatListRef.positionViewAtEnd()
+    }
+
+    function checkBridgeHealth() {
+        var xhr = new XMLHttpRequest()
+        xhr.open("GET", root.bridgeUrl + "/health", true)
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState !== 4) return
+            if (xhr.status === 200) {
+                try {
+                    var data = JSON.parse(xhr.responseText)
+                    root.bridgeOnline = !!data.ok
+                    if (data.tools && data.tools.length) root.toolCount = data.tools.length
+                    root.memCount = Number(data.memories_count || 0)
+                    if (data.ollama_models && data.ollama_models.length > 0) {
+                        root.ollamaModels = data.ollama_models
+                        if (root.activeProvider === "ollama" && data.ollama_models.indexOf(root.selectedModel) === -1) {
+                            root.selectedModel = data.ollama_models[0]
+                        }
+                    }
+                    if (!root.busy) {
+                        root.statusText = root.toolCount + " tools · " + root.memCount + " memori ☕"
+                    }
+                    if (!root.historyLoaded) loadHistory()
+                } catch (e) {}
+            } else {
+                root.bridgeOnline = false
+                if (!root.busy) root.statusText = "Bridge offline (chino-ai-agent.service)"
+            }
+        }
+        xhr.send()
+    }
+
+    function loadHistory() {
+        var xhr = new XMLHttpRequest()
+        xhr.open("GET", root.bridgeUrl + "/history", true)
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState !== 4) return
+            root.historyLoaded = true
+            chatModel.clear()
+            if (xhr.status === 200) {
+                try {
+                    var data = JSON.parse(xhr.responseText)
+                    var list = data.messages || []
+                    if (list.length > 0) {
+                        for (var i = 0; i < list.length; i++) {
+                            chatModel.append({
+                                role: list[i].role || "assistant",
+                                content: list[i].content || "",
+                                toolsUsed: list[i].toolsUsed || ""
+                            })
+                        }
+                        root.scrollToBottom()
+                        return
+                    }
+                } catch (e) {}
+            }
+            chatModel.append({
+                role: "assistant",
+                content: "Halo! Aku **Chino AI v2** ☕\nSekarang dilengkapi **23 OS tools**, **memori catatan**, **streaming**, **riwayat persisten**, & **Vision screenshot (📷)**!\n- *\"Ingat bahwa proyek utamaku ada di ~/Projects\"*\n- *\"Di mana folder instalasi dolphin?\"*\n- *\"Klik 📷 lalu tanya error di layar ini\"*",
+                toolsUsed: ""
+            })
+        }
+        xhr.send()
+    }
+
+    function clearHistory() {
+        var xhr = new XMLHttpRequest()
+        xhr.open("DELETE", root.bridgeUrl + "/history", true)
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState !== 4) return
+            chatModel.clear()
+            root.pendingImageB64 = ""
+            root.pendingImagePath = ""
+            root.statusText = "Riwayat dibersihkan"
+        }
+        xhr.send()
+    }
+
+    function captureScreenshot(mode) {
+        if (root.busy) return
+        var shotMode = mode || "fullscreen"
+        root.statusText = shotMode === "region" ? "Pilih area layar..." : "Mengambil screenshot..."
+        var xhr = new XMLHttpRequest()
+        xhr.open("POST", root.bridgeUrl + "/screenshot", true)
+        xhr.setRequestHeader("Content-Type", "application/json")
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState !== 4) return
+            if (xhr.status === 200) {
+                try {
+                    var res = JSON.parse(xhr.responseText)
+                    root.pendingImageB64 = res.image_b64 || ""
+                    root.pendingImageMime = res.mime || "image/png"
+                    root.pendingImagePath = "file://" + (res.path || "") + "?t=" + Date.now()
+                    root.pendingImageLabel = shotMode === "region" ? "Screenshot area" : "Screenshot layar"
+                    root.statusText = "Screenshot siap! Ketik pertanyaanmu 📷"
+                } catch (e) {
+                    root.statusText = "Gagal membaca screenshot"
+                }
+            } else {
+                root.statusText = "Gagal ambil screenshot"
+            }
+        }
+        xhr.send(JSON.stringify({ mode: shotMode }))
+    }
+
+    function pasteFromClipboard(targetInput, fallbackTextPaste) {
+        if (root.busy) return
+        var xhr = new XMLHttpRequest()
+        xhr.open("POST", root.bridgeUrl + "/clipboard_image", true)
+        xhr.setRequestHeader("Content-Type", "application/json")
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState !== 4) return
+            if (xhr.status === 200) {
+                try {
+                    var res = JSON.parse(xhr.responseText)
+                    if (res.has_image && res.image_b64) {
+                        root.pendingImageB64 = res.image_b64
+                        root.pendingImageMime = res.mime || "image/png"
+                        root.pendingImagePath = "file://" + (res.path || "") + "?t=" + Date.now()
+                        root.pendingImageLabel = "Gambar dari clipboard"
+                        root.statusText = "Gambar terpasang! Ketik pertanyaan lalu Enter 📷"
+                        return
+                    }
+                    if (res.error) {
+                        root.statusText = res.error
+                        return
+                    }
+                } catch (e) {}
+            }
+            if (fallbackTextPaste && targetInput) {
+                targetInput.paste()
+            } else {
+                root.statusText = "Tidak ada gambar di clipboard"
+            }
+        }
+        xhr.send("{}")
+    }
+
+    function attachImageFile(fileUrl) {
+        if (root.busy || !fileUrl) return
+        var xhr = new XMLHttpRequest()
+        xhr.open("POST", root.bridgeUrl + "/image_file", true)
+        xhr.setRequestHeader("Content-Type", "application/json")
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState !== 4) return
+            try {
+                var res = JSON.parse(xhr.responseText)
+                if (res.has_image && res.image_b64) {
+                    root.pendingImageB64 = res.image_b64
+                    root.pendingImageMime = res.mime || "image/png"
+                    root.pendingImagePath = "file://" + (res.path || "") + "?t=" + Date.now()
+                    var parts = (res.path || "").split("/")
+                    root.pendingImageLabel = parts[parts.length - 1] || "Gambar terlampir"
+                    root.statusText = "Gambar terpasang! Ketik pertanyaan lalu Enter 📷"
+                } else {
+                    root.statusText = res.error || "File bukan gambar"
+                }
+            } catch (e) {
+                root.statusText = "Gagal membaca file gambar"
+            }
+        }
+        xhr.send(JSON.stringify({ path: String(fileUrl) }))
+    }
+
+    function cycleProvider() {
+        if (root.activeProvider === "ollama") {
+            root.activeProvider = "openrouter"
+            root.selectedModel = Plasmoid.configuration.openrouterModel || "anthropic/claude-sonnet-4"
+        } else if (root.activeProvider === "openrouter") {
+            root.activeProvider = "custom"
+            root.selectedModel = Plasmoid.configuration.customModel || "gpt-4o-mini"
+        } else {
+            root.activeProvider = "ollama"
+            root.selectedModel = root.ollamaModels.length > 0 ? root.ollamaModels[0] : "gemma4:e4b"
+        }
+        Plasmoid.configuration.provider = root.activeProvider
+        root.statusText = "Provider: " + root.activeProvider
+    }
+
+    function sendMessage(text) {
+        var imgB64 = root.pendingImageB64
+        var imgMime = root.pendingImageMime || "image/png"
+        var prompt = (text || "").trim()
+        if (!prompt && imgB64) prompt = "Jelaskan gambar ini secara ringkas."
+        if (!prompt || root.busy) return
+        root.pendingImageB64 = ""
+        root.pendingImagePath = ""
+        root.pendingImageMime = "image/png"
+
+        chatModel.append({ role: "user", content: (imgB64 ? "📷 " : "") + prompt, toolsUsed: "" })
+        var assistantIdx = chatModel.count
+        chatModel.append({ role: "assistant", content: "…", toolsUsed: "" })
+        root.scrollToBottom()
+        root.busy = true
+        root.statusText = imgB64 ? "Menganalisis screenshot..." : (root.useTools ? "Berpikir / memanggil tool..." : "Menulis balasan...")
+
+        // Send last 12 turns (excluding the placeholder we just appended)
+        var msgs = []
+        var end = assistantIdx
+        var start = Math.max(0, end - 12)
+        for (var i = start; i < end; i++) {
+            var item = chatModel.get(i)
+            msgs.push({ role: item.role, content: item.content })
+        }
+
+        var xhr = new XMLHttpRequest()
+        var lastLen = 0
+        var buf = ""
+        var accText = ""
+        var toolsArr = []
+
+        function handleChunk(textAll) {
+            if (!textAll || textAll.length <= lastLen) return
+            buf += textAll.slice(lastLen)
+            lastLen = textAll.length
+            var lines = buf.split("\n")
+            buf = lines.pop()
+            for (var i = 0; i < lines.length; i++) {
+                var ln = lines[i].trim()
+                if (!ln) continue
+                try {
+                    var ev = JSON.parse(ln)
+                    if (ev.type === "tool") {
+                        toolsArr.push(ev.name)
+                        chatModel.setProperty(assistantIdx, "toolsUsed", toolsArr.join("  ·  "))
+                        root.statusText = "Menjalankan " + ev.name
+                    } else if (ev.type === "status") {
+                        root.statusText = ev.text
+                    } else if (ev.type === "delta") {
+                        accText += ev.text
+                        chatModel.setProperty(assistantIdx, "content", accText)
+                        root.scrollToBottom()
+                    } else if (ev.type === "error") {
+                        chatModel.setProperty(assistantIdx, "content", "⚠️ " + ev.error)
+                        root.statusText = "Error"
+                    } else if (ev.type === "done") {
+                        if (ev.reply && !accText) {
+                            chatModel.setProperty(assistantIdx, "content", ev.reply)
+                        }
+                        root.statusText = toolsArr.length > 0
+                            ? ("Selesai (" + toolsArr.length + " tool) ☕")
+                            : "Siap membantu ☕"
+                        checkBridgeHealth()
+                    }
+                } catch (e) {}
+            }
+        }
+
+        xhr.open("POST", root.bridgeUrl + "/chat_stream", true)
+        xhr.setRequestHeader("Content-Type", "application/json")
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState === 3) {
+                handleChunk(xhr.responseText)
+            } else if (xhr.readyState === 4) {
+                handleChunk(xhr.responseText)
+                root.busy = false
+                if (xhr.status === 0 || xhr.status >= 400) {
+                    if (!accText) {
+                        chatModel.setProperty(assistantIdx, "content", "Gagal (" + xhr.status + "): pastikan `chino-ai-agent.service` & Ollama aktif.")
+                        root.statusText = "Koneksi gagal (" + xhr.status + ")"
+                    }
+                }
+                root.scrollToBottom()
+            }
+        }
+        xhr.send(JSON.stringify({
+            provider: root.activeProvider,
+            model: root.selectedModel,
+            messages: msgs,
+            use_tools: root.useTools,
+            image_b64: imgB64,
+            image_mime: imgMime
+        }))
+    }
+
+    Component.onCompleted: checkBridgeHealth()
+
+    onExpandedChanged: {
+        if (root.expanded) checkBridgeHealth()
+    }
+
+    compactRepresentation: Item {
+        Layout.preferredWidth: pillRow.implicitWidth + 14
+        Layout.preferredHeight: 28
+        Layout.minimumWidth: 32
+
+        RowLayout {
+            id: pillRow
+            anchors.centerIn: parent
+            spacing: 6
+
+            Item {
+                width: 22
+                height: 22
+                Rectangle { id: avatarMask; anchors.fill: parent; radius: width / 2; visible: false }
+                Image {
+                    anchors.fill: parent
+                    source: root.avatarPath
+                    fillMode: Image.PreserveAspectCrop
+                    layer.enabled: true
+                    layer.effect: OpacityMask { maskSource: avatarMask }
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    radius: width / 2
+                    color: "transparent"
+                    border.width: 1.5
+                    border.color: root.busy ? "#f5c2e7" : (root.bridgeOnline ? "#74c7ec" : "#f38ba8")
+                }
+            }
+
+            Text {
+                text: "AI"
+                color: root.textColor
+                font.family: "Nunito"
+                font.pixelSize: 12
+                font.bold: true
+            }
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.expanded = !root.expanded
+        }
+    }
+
+    fullRepresentation: Rectangle {
+        id: panelBg
+        Layout.preferredWidth: 430
+        Layout.preferredHeight: 580
+        Layout.minimumWidth: 360
+        Layout.minimumHeight: 420
+        radius: 16
+        color: root.bgColor
+        border.width: 1.5
+        border.color: imgDropArea.containsDrag ? "#a6e3a1" : root.borderColor
+
+        DropArea {
+            id: imgDropArea
+            anchors.fill: parent
+            keys: ["text/uri-list"]
+            onDropped: function(drop) {
+                if (drop.hasUrls && drop.urls.length > 0) {
+                    root.attachImageFile(drop.urls[0])
+                }
+            }
+        }
+
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: 12
+            spacing: 9
+
+            // Header
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 7
+
+                Item {
+                    width: 34; height: 34
+                    Rectangle { id: hdrMask; anchors.fill: parent; radius: width / 2; visible: false }
+                    Image {
+                        anchors.fill: parent
+                        source: root.avatarPath
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        layer.enabled: true
+                        layer.effect: OpacityMask { maskSource: hdrMask }
+                    }
+                    Rectangle {
+                        anchors.fill: parent; radius: width / 2; color: "transparent"
+                        border.width: 1.5; border.color: "#74c7ec"
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            var nxt = (root.safeAvatarIdx + 1) % root.avatarChoices.length
+                            Plasmoid.configuration.avatarIndex = nxt
+                            root.statusText = "Avatar: " + root.avatarChoices[nxt].label
+                        }
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+                    Text {
+                        text: "Chino AI"
+                        color: root.textColor
+                        font.family: "Nunito"
+                        font.pixelSize: 14
+                        font.bold: true
+                    }
+                    Text {
+                        text: root.statusText
+                        color: root.subtextColor
+                        font.family: "Nunito"
+                        font.pixelSize: 10
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
+                    }
+                }
+
+                Rectangle {
+                    radius: 9; color: root.surfaceColor; border.width: 1; border.color: root.accentColor
+                    implicitWidth: provTxt.implicitWidth + 14; implicitHeight: 24
+                    Text {
+                        id: provTxt; anchors.centerIn: parent
+                        text: root.activeProvider === "ollama" ? "Ollama" : (root.activeProvider === "openrouter" ? "OpenRouter" : "Custom")
+                        color: root.accentColor; font.family: "Nunito"; font.pixelSize: 11; font.bold: true
+                    }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.cycleProvider() }
+                }
+
+                Rectangle {
+                    radius: 9; color: root.surfaceColor
+                    implicitWidth: webTxt.implicitWidth + 12; implicitHeight: 24
+                    Text {
+                        id: webTxt; anchors.centerIn: parent; text: "WebUI"
+                        color: "#b4befe"; font.family: "Nunito"; font.pixelSize: 11; font.bold: true
+                    }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Qt.openUrlExternally("http://localhost:3000") }
+                }
+
+                Rectangle {
+                    radius: 9; color: root.surfaceColor; border.width: 1; border.color: "#45475a"
+                    implicitWidth: clrTxt.implicitWidth + 12; implicitHeight: 24
+                    Text {
+                        id: clrTxt; anchors.centerIn: parent; text: "Clear"
+                        color: "#f38ba8"; font.family: "Nunito"; font.pixelSize: 11; font.bold: true
+                    }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.clearHistory() }
+                }
+            }
+
+            // Active model + Tools toggle
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+
+                Rectangle {
+                    Layout.fillWidth: true; height: 24; radius: 7; color: root.surfaceColor
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.left: parent.left; anchors.leftMargin: 8
+                        text: "Model: " + root.selectedModel
+                        color: root.accentColor; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 10
+                        elide: Text.ElideRight
+                    }
+                }
+
+                Rectangle {
+                    height: 24; radius: 7; implicitWidth: toolsLbl.implicitWidth + 14
+                    color: root.useTools ? "#3074c7ec" : root.surfaceColor
+                    border.width: 1; border.color: root.useTools ? root.accentColor : "#45475a"
+                    Text {
+                        id: toolsLbl; anchors.centerIn: parent
+                        text: root.useTools ? "Tools: ON" : "Tools: OFF"
+                        color: root.useTools ? "#a6e3a1" : root.subtextColor
+                        font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 10; font.bold: true
+                    }
+                    MouseArea {
+                        anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            root.useTools = !root.useTools
+                            root.statusText = root.useTools ? (root.toolCount + " tools · " + root.memCount + " memori ☕") : "Chat mode ☕"
+                        }
+                    }
+                }
+            }
+
+            // Chat History
+            ListView {
+                id: chatList
+                Component.onCompleted: root.chatListRef = chatList
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                spacing: 8
+                model: chatModel
+
+                delegate: Column {
+                    width: chatList.width
+                    spacing: 3
+
+                    Rectangle {
+                        visible: model.role === "assistant" && model.toolsUsed !== ""
+                        width: Math.min(toolBadgeTxt.implicitWidth + 14, chatList.width * 0.92)
+                        height: toolBadgeTxt.implicitHeight + 6
+                        radius: 7; color: "#2a45475a"; border.width: 1; border.color: "#5574c7ec"
+                        Text {
+                            id: toolBadgeTxt; x: 7; y: 3
+                            width: Math.min(implicitWidth, chatList.width * 0.92 - 14)
+                            text: "󰒓 " + model.toolsUsed
+                            color: "#89dceb"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 9
+                            wrapMode: Text.Wrap
+                        }
+                    }
+
+                    Item {
+                        width: chatList.width
+                        height: bubble.height
+
+                        Rectangle {
+                            id: bubble
+                            readonly property bool isUser: model.role === "user"
+                            width: Math.min(msgText.implicitWidth + 20, chatList.width * 0.88)
+                            height: msgText.implicitHeight + 14
+                            anchors.right: isUser ? parent.right : undefined
+                            anchors.left: isUser ? undefined : parent.left
+                            radius: 12
+                            color: isUser ? root.accentColor : root.surfaceColor
+                            border.width: isUser ? 0 : 1
+                            border.color: root.borderColor
+
+                            TextEdit {
+                                id: msgText
+                                x: 10; y: 7
+                                width: Math.min(implicitWidth, chatList.width * 0.88 - 20)
+                                text: model.content
+                                textFormat: bubble.isUser ? TextEdit.PlainText : TextEdit.MarkdownText
+                                color: bubble.isUser ? root.userBubbleTextColor : root.textColor
+                                font.family: "Nunito"; font.pixelSize: 12
+                                wrapMode: TextEdit.Wrap
+                                readOnly: true; selectByMouse: true
+                                selectedTextColor: root.userBubbleTextColor; selectionColor: "#f5c2e7"
+                                onLinkActivated: function(link) { Qt.openUrlExternally(link) }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Pending Screenshot Preview chip
+            Rectangle {
+                visible: root.pendingImageB64 !== ""
+                Layout.fillWidth: true
+                Layout.preferredHeight: 46
+                height: 46
+                radius: 10
+                color: "#2a313244"
+                border.width: 1
+                border.color: "#74c7ec"
+                clip: true
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.margins: 6
+                    spacing: 8
+
+                    Rectangle {
+                        Layout.preferredWidth: 56
+                        Layout.preferredHeight: 34
+                        Layout.maximumWidth: 56
+                        Layout.maximumHeight: 34
+                        radius: 6
+                        color: "#11111b"
+                        clip: true
+
+                        Image {
+                            anchors.fill: parent
+                            fillMode: Image.PreserveAspectCrop
+                            source: root.pendingImagePath
+                            sourceSize.width: 112
+                            sourceSize.height: 68
+                            asynchronous: true
+                            cache: false
+                        }
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: root.pendingImageLabel + " — siap dikirim!"
+                        color: "#cdd6f4"; font.family: "Nunito"; font.pixelSize: 11
+                        elide: Text.ElideRight
+                    }
+                    Rectangle {
+                        width: 22; height: 22; radius: 6; color: "#45475a"
+                        Text { anchors.centerIn: parent; text: "×"; color: "#f38ba8"; font.pixelSize: 14; font.bold: true }
+                        MouseArea {
+                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                            onClicked: { root.pendingImageB64 = ""; root.pendingImagePath = ""; root.pendingImageMime = "image/png" }
+                        }
+                    }
+                }
+            }
+
+            // Quick Action Chips
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 5
+                Repeater {
+                    model: [
+                        { label: "Git", prompt: "Cek status git dan diff proyek aktif di ~/Projects" },
+                        { label: "Sistem", prompt: "Cek status CPU, RAM, GPU, dan container Docker" },
+                        { label: "Clip", prompt: "Baca isi clipboard saat ini lalu bantu ringkas/jelaskan" },
+                        { label: "Area 📷", action: "region" }
+                    ]
+                    delegate: Rectangle {
+                        Layout.fillWidth: true
+                        height: 22
+                        radius: 7
+                        color: chipMouse.containsMouse ? "#3374c7ec" : root.surfaceColor
+                        border.width: 1
+                        border.color: chipMouse.containsMouse ? root.accentColor : "#33585b70"
+                        Text {
+                            anchors.centerIn: parent
+                            text: modelData.label
+                            color: root.subtextColor
+                            font.family: "Nunito"
+                            font.pixelSize: 10
+                            font.bold: true
+                        }
+                        MouseArea {
+                            id: chipMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (modelData.action === "region") root.captureScreenshot("region")
+                                else if (!root.busy) root.sendMessage(modelData.prompt)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Input bar
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+
+                // Screenshot button (#8 Vision - left-click fullscreen, right-click region)
+                Rectangle {
+                    radius: 10; width: 34; height: 34
+                    color: root.pendingImageB64 !== "" ? "#4074c7ec" : root.surfaceColor
+                    border.width: 1; border.color: root.pendingImageB64 !== "" ? root.accentColor : "#45475a"
+                    Text { anchors.centerIn: parent; text: "📷"; font.pixelSize: 14 }
+                    MouseArea {
+                        anchors.fill: parent
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: function(mouse) {
+                            root.captureScreenshot(mouse.button === Qt.RightButton ? "region" : "fullscreen")
+                        }
+                    }
+                }
+
+                // Paste image from clipboard button
+                Rectangle {
+                    radius: 10; width: 34; height: 34
+                    color: pasteBtnMouse.containsMouse ? "#4089dceb" : root.surfaceColor
+                    border.width: 1; border.color: pasteBtnMouse.containsMouse ? root.accentColor : "#45475a"
+                    Text { anchors.centerIn: parent; text: "📋"; font.pixelSize: 14 }
+                    MouseArea {
+                        id: pasteBtnMouse
+                        anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: root.pasteFromClipboard(promptInput, false)
+                    }
+                }
+
+                TextField {
+                    id: promptInput
+                    Layout.fillWidth: true
+                    placeholderText: "Tanya / Ctrl+V gambar... (Enter kirim)"
+                    placeholderTextColor: "#6c7086"
+                    color: root.textColor; font.family: "Nunito"; font.pixelSize: 12
+                    background: Rectangle {
+                        radius: 10; color: root.inputBgColor
+                        border.width: 1; border.color: promptInput.activeFocus ? root.accentColor : "#45475a"
+                    }
+                    Keys.priority: Keys.BeforeItem
+                    Keys.onPressed: function(event) {
+                        if (event.matches(StandardKey.Paste)) {
+                            event.accepted = true
+                            root.pasteFromClipboard(promptInput, true)
+                        }
+                    }
+                    onAccepted: {
+                        if ((text.trim().length > 0 || root.pendingImageB64 !== "") && !root.busy) {
+                            var t = text; text = ""; root.sendMessage(t)
+                        }
+                    }
+                }
+
+                Rectangle {
+                    radius: 10; width: 38; height: 34
+                    color: root.busy ? "#45475a" : "#74c7ec"
+                    Text { anchors.centerIn: parent; text: root.busy ? "…" : "➤"; color: "#11111b"; font.pixelSize: 14; font.bold: true }
+                    MouseArea {
+                        anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if ((promptInput.text.trim().length > 0 || root.pendingImageB64 !== "") && !root.busy) {
+                                var t = promptInput.text; promptInput.text = ""; root.sendMessage(t)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

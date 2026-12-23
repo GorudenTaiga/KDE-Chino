@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+STACK_DIR="$HOME/Projects/dev-env"
+COMPOSE_FILE="$STACK_DIR/docker-compose.yml"
+ENV_FILE="$STACK_DIR/.env"
+
+dc() {
+    docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" "$@"
+}
+
+load_env() {
+    if [ ! -f "$ENV_FILE" ]; then
+        echo "File $ENV_FILE tidak ditemukan!" >&2
+        exit 1
+    fi
+    set -a
+    # shellcheck disable=SC1090
+    source "$ENV_FILE"
+    set +a
+}
+
+usage() {
+    cat <<'EOF'
+Penggunaan: devenv <perintah> [argumen...]
+
+Manajemen container:
+  up [service...]       Jalankan semua atau service tertentu (postgres, mysql, sqlserver, redis, mongo, adminer, mailpit)
+  stop [service...]     Hentikan container tanpa menghapusnya
+  down                  Hentikan & hapus container (data volume tetap aman)
+  restart [service...]  Restart service
+  status                Tampilkan status container & penggunaan RAM
+  logs [service]        Lihat log container (follow mode)
+
+Klien database cepat:
+  psql [args...]        Masuk ke PostgreSQL CLI
+  mysql [args...]       Masuk ke MySQL CLI
+  sqlcmd [args...]      Masuk ke SQL Server CLI (di dalam container)
+  redis [args...]       Masuk ke Redis CLI
+  mongosh [args...]     Masuk ke MongoDB Shell
+
+Informasi:
+  info                  Tampilkan daftar host, port, user, dan DB (tanpa password)
+  creds                 Tampilkan isi file kredensial lokal (~/.env)
+EOF
+}
+
+cmd="${1:-help}"
+if [ "$#" -gt 0 ]; then
+    shift
+fi
+
+case "$cmd" in
+    up)
+        dc up -d "$@"
+        ;;
+    stop)
+        dc stop "$@"
+        ;;
+    down)
+        dc down "$@"
+        ;;
+    restart)
+        dc restart "$@"
+        ;;
+    status|ps)
+        dc ps -a
+        echo ""
+        IDS="$(dc ps -q 2>/dev/null || true)"
+        if [ -n "$IDS" ]; then
+            # shellcheck disable=SC2086
+            docker stats --no-stream --format "table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}" $IDS
+        fi
+        ;;
+    logs)
+        dc logs -f --tail=100 "$@"
+        ;;
+    psql)
+        load_env
+        if command -v psql >/dev/null 2>&1; then
+            PGPASSWORD="$POSTGRES_PASSWORD" psql -h 127.0.0.1 -p "${POSTGRES_PORT:-5432}" -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"
+        else
+            dc exec postgres env PGPASSWORD="$POSTGRES_PASSWORD" psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" "$@"
+        fi
+        ;;
+    mysql)
+        load_env
+        if command -v mariadb >/dev/null 2>&1; then
+            MYSQL_PWD="$MYSQL_PASSWORD" mariadb --skip-ssl-verify-server-cert -h 127.0.0.1 -P "${MYSQL_PORT:-3306}" -u "$MYSQL_USER" "$MYSQL_DATABASE" "$@"
+        elif command -v mysql >/dev/null 2>&1; then
+            MYSQL_PWD="$MYSQL_PASSWORD" mysql -h 127.0.0.1 -P "${MYSQL_PORT:-3306}" -u "$MYSQL_USER" "$MYSQL_DATABASE" "$@"
+        else
+            dc exec mysql env MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" "$MYSQL_DATABASE" "$@"
+        fi
+        ;;
+    sqlcmd)
+        load_env
+        dc exec sqlserver /opt/mssql-tools18/bin/sqlcmd -C -S 127.0.0.1 -U sa -P "$MSSQL_SA_PASSWORD" "$@"
+        ;;
+    redis)
+        load_env
+        dc exec redis env REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli "$@"
+        ;;
+    mongosh)
+        load_env
+        dc exec mongo mongosh -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin "$@"
+        ;;
+    info)
+        load_env
+        cat <<EOF
+Dev Environment Stack: $STACK_DIR
+Kredensial tersimpan di: $ENV_FILE (lihat dengan: devenv creds)
+
+Service      Host       Port   User    Database   Docker Hostname
+-----------  ---------  -----  ------  ---------  ---------------
+PostgreSQL   127.0.0.1  ${POSTGRES_PORT:-5432}   ${POSTGRES_USER:-dev}     ${POSTGRES_DB:-devdb}      postgres
+MySQL 8.4    127.0.0.1  ${MYSQL_PORT:-3306}   ${MYSQL_USER:-dev}     ${MYSQL_DATABASE:-devdb}      mysql (root juga tersedia)
+SQL Server   127.0.0.1  ${MSSQL_PORT:-1433}   sa      master     sqlserver
+Redis 7      127.0.0.1  ${REDIS_PORT:-6379}   -       db 0       redis
+MongoDB 8    127.0.0.1  ${MONGO_PORT:-27017}  ${MONGO_INITDB_ROOT_USERNAME:-dev}     ${MONGO_INITDB_DATABASE:-devdb}      mongo
+Adminer UI   http://127.0.0.1:${ADMINER_PORT:-8080}
+Mailpit      127.0.0.1:${MAILPIT_SMTP_PORT:-1025} (SMTP) · http://127.0.0.1:${MAILPIT_WEB_PORT:-8025} (Web UI)
+EOF
+        ;;
+    creds)
+        cat "$ENV_FILE"
+        ;;
+    help|-h|--help)
+        usage
+        ;;
+    *)
+        echo "Perintah tidak dikenal: $cmd" >&2
+        echo "" >&2
+        usage >&2
+        exit 1
+        ;;
+esac

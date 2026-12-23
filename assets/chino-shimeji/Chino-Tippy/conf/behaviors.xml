@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Mascot xmlns="http://www.group-finity.com/Mascot">
+  <BehaviorList>
+    <Behavior Name="ChaseMouse" Frequency="0" Hidden="true" Action="Walk" />
+    <Behavior Name="Fall" Frequency="0" Hidden="true" Action="Falling" />
+    <Behavior Name="Dragged" Frequency="0" Hidden="true" Action="Dragged" />
+    <Behavior Name="Thrown" Frequency="0" Hidden="true" Action="Thrown" />
+
+    <Behavior Name="Stand" Frequency="100" Action="Stand">
+      <NextBehaviorList Add="true">
+        <BehaviorReference Name="Walk" Frequency="120" />
+        <BehaviorReference Name="Sit" Frequency="90" />
+        <BehaviorReference Name="Stand" Frequency="60" />
+      </NextBehaviorList>
+    </Behavior>
+
+    <Behavior Name="Walk" Frequency="120" Action="Walk">
+      <NextBehaviorList Add="true">
+        <BehaviorReference Name="Stand" Frequency="100" />
+        <BehaviorReference Name="Sit" Frequency="80" />
+      </NextBehaviorList>
+    </Behavior>
+
+    <Behavior Name="Sit" Frequency="90" Action="Sit">
+      <NextBehaviorList Add="true">
+        <BehaviorReference Name="Stand" Frequency="100" />
+        <BehaviorReference Name="Walk" Frequency="80" />
+      </NextBehaviorList>
+    </Behavior>
+  </BehaviorList>
+</Mascot>

@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Custom Chino Rice"
+            }
+        ],
+        "Category": "Date and Time",
+        "Description": "Frosted Catppuccin Mocha Sapphire glass monthly calendar widget",
+        "EnabledByDefault": true,
+        "Icon": "office-calendar",
+        "Id": "local.chino.glasscalendar",
+        "License": "MIT",
+        "Name": "Chino Glass Calendar",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

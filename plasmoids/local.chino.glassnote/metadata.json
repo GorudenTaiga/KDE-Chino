@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Custom Chino Rice"
+            }
+        ],
+        "Category": "Utilities",
+        "Description": "Frosted Catppuccin Mocha glass notes widget with auto-save",
+        "EnabledByDefault": true,
+        "Icon": "knotes",
+        "Id": "local.chino.glassnote",
+        "License": "MIT",
+        "Name": "Chino Glass Note",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

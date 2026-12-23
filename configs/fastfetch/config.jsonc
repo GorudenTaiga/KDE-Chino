@@ -1,0 +1,77 @@
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": {
+    "type": "small",
+    "padding": {
+      "top": 1,
+      "left": 1,
+      "right": 3
+    }
+  },
+  "display": {
+    "separator": " \u276f ",
+    "color": {
+      "keys": "#74c7ec",
+      "title": "#b4befe",
+      "separator": "#f5c2e7",
+      "output": "#cdd6f4"
+    }
+  },
+  "modules": [
+    "title",
+    {
+      "type": "separator",
+      "string": "\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500"
+    },
+    {
+      "type": "os",
+      "key": "\uf303 OS"
+    },
+    {
+      "type": "kernel",
+      "key": "\uf013 Kernel"
+    },
+    {
+      "type": "uptime",
+      "key": "\udb80\udd50 Uptime"
+    },
+    {
+      "type": "packages",
+      "key": "\udb80\udfd6 Packages"
+    },
+    {
+      "type": "shell",
+      "key": "\uf489 Shell"
+    },
+    {
+      "type": "de",
+      "key": "\uf488 DE"
+    },
+    {
+      "type": "terminal",
+      "key": "\ue795 Term"
+    },
+    {
+      "type": "cpu",
+      "key": "\uf4bc CPU"
+    },
+    {
+      "type": "gpu",
+      "key": "\udb82\udcae GPU"
+    },
+    {
+      "type": "memory",
+      "key": "\uefc5 RAM"
+    },
+    {
+      "type": "disk",
+      "key": "\udb80\udeca Disk",
+      "folders": "/"
+    },
+    "break",
+    {
+      "type": "colors",
+      "symbol": "circle"
+    }
+  ]
+}

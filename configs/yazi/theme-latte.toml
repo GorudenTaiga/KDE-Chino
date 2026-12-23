@@ -1,0 +1,96 @@
+# Yazi Theme — Catppuccin Latte Sapphire (Rabbit House Day)
+[mgr]
+cwd = { fg = "#209fb5", bold = true }
+
+hovered         = { reversed = true }
+preview_hovered = { underline = true }
+
+find_keyword  = { fg = "#df8e1d", bold = true, italic = true, underline = true }
+find_position = { fg = "#ea76cb", bg = "reset", bold = true, italic = true }
+
+marker_copied   = { fg = "#40a02b", bg = "#40a02b" }
+marker_cut      = { fg = "#d20f39", bg = "#d20f39" }
+marker_marked   = { fg = "#04a5e5", bg = "#04a5e5" }
+marker_selected = { fg = "#df8e1d", bg = "#df8e1d" }
+
+count_copied   = { fg = "#eff1f5", bg = "#40a02b" }
+count_cut      = { fg = "#eff1f5", bg = "#d20f39" }
+count_selected = { fg = "#eff1f5", bg = "#df8e1d" }
+
+border_symbol = "│"
+border_style  = { fg = "#209fb5" }
+
+[tabs]
+active   = { fg = "#eff1f5", bg = "#209fb5", bold = true }
+inactive = { fg = "#209fb5", bg = "#ccd0da" }
+
+[mode]
+normal_main = { fg = "#eff1f5", bg = "#209fb5", bold = true }
+normal_alt  = { fg = "#209fb5", bg = "#ccd0da" }
+select_main = { fg = "#eff1f5", bg = "#40a02b", bold = true }
+select_alt  = { fg = "#40a02b", bg = "#ccd0da" }
+unset_main  = { fg = "#eff1f5", bg = "#ea76cb", bold = true }
+unset_alt   = { fg = "#ea76cb", bg = "#ccd0da" }
+
+[status]
+overall   = { fg = "#4c4f69", bg = "#e6e9ef" }
+sep_left  = { open = "", close = "" }
+sep_right = { open = "", close = "" }
+
+progress_label  = { fg = "#eff1f5", bold = true }
+progress_normal = { fg = "#209fb5", bg = "#bcc0cc" }
+progress_error  = { fg = "#d20f39", bg = "#bcc0cc" }
+
+perm_sep   = { fg = "#7c7f93" }
+perm_type  = { fg = "#209fb5" }
+perm_read  = { fg = "#df8e1d" }
+perm_write = { fg = "#d20f39" }
+perm_exec  = { fg = "#40a02b" }
+
+[select]
+border   = { fg = "#209fb5" }
+active   = { fg = "#ea76cb", bold = true }
+inactive = {}
+
+[input]
+border   = { fg = "#209fb5" }
+title    = {}
+value    = {}
+selected = { reversed = true }
+
+[completion]
+border = { fg = "#209fb5" }
+
+[tasks]
+border  = { fg = "#209fb5" }
+title   = {}
+hovered = { fg = "#ea76cb", underline = true }
+
+[which]
+mask            = { bg = "#ccd0da" }
+cand            = { fg = "#04a5e5" }
+rest            = { fg = "#6c6f85" }
+desc            = { fg = "#ea76cb" }
+separator       = "  "
+separator_style = { fg = "#9ca0b0" }
+
+[help]
+on      = { fg = "#ea76cb" }
+run     = { fg = "#04a5e5" }
+hovered = { reversed = true, bold = true }
+footer  = { fg = "#ccd0da", bg = "#4c4f69" }
+
+[notify]
+title_info  = { fg = "#40a02b" }
+title_warn  = { fg = "#df8e1d" }
+title_error = { fg = "#d20f39" }
+
+[filetype]
+rules = [
+    { mime = "image/*", fg = "#ea76cb" },
+    { mime = "{audio,video}/*", fg = "#df8e1d" },
+    { mime = "application/{zip,rar,7z*,tar,gzip,xz,zstd,bzip*}", fg = "#8839ef" },
+    { name = "*", is = "orphan", fg = "#d20f39" },
+    { name = "*", is = "exec", fg = "#40a02b" },
+    { name = "*/", fg = "#209fb5" },
+]

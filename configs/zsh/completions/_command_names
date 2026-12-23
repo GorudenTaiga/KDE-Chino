@@ -1,0 +1,132 @@
+#autoload
+
+# Enhanced _command_names: attaches _command_descriptions (and alias targets)
+# to builtins, functions, aliases, and reserved words alongside _path_commands.
+
+local args defs ffilt
+
+zstyle -t ":completion:${curcontext}:commands" rehash && rehash
+
+zstyle -t ":completion:${curcontext}:functions" prefix-needed && \
+  [[ $PREFIX != [_.]* ]] && \
+  ffilt='[(I)[^_.]*]'
+
+(( $+functions[_chino_describe_cmd_kind] )) ||
+_chino_describe_cmd_kind() {
+  local kind="$1"
+  shift
+
+  if zstyle -t ":completion:${curcontext}:commands" extra-verbose && (( $+_command_descriptions )); then
+    local -a matches dnames descs plain
+    local name desc sep
+    integer width=20 max_desc
+
+    case "$kind" in
+      aliases)   compadd "$@" -O matches -Qk aliases ;;
+      builtins)  compadd "$@" -O matches -Qk builtins ;;
+      reswords)  compadd "$@" -O matches -Qk reswords ;;
+      functions) compadd "$@" -O matches -k "functions$ffilt" ;;
+    esac
+
+    for name in $matches; do
+      (( ${#name} > width )) && width=${#name}
+    done
+    (( width > 28 )) && width=28
+    zstyle -s ":completion:${curcontext}:" list-separator sep || sep='--'
+    (( max_desc = COLUMNS - width - ${#sep} - 4 ))
+    (( max_desc < 16 )) && max_desc=16
+
+    for name in $matches; do
+      desc="${_command_descriptions[$name]:-}"
+      if [[ -z $desc && $kind == aliases && -n ${aliases[$name]:-} ]]; then
+        desc="Alias -> ${aliases[$name]}"
+      fi
+      if [[ -z $desc ]]; then
+        plain+=$name
+      else
+        (( ${#desc} > max_desc )) && desc="${desc[1,max_desc-3]}..."
+        dnames+=$name
+        descs+="${(r:width:)name} $sep $desc"
+      fi
+    done
+
+    local ret=1
+    if (( $#dnames )); then
+      case "$kind" in
+        aliases|builtins|reswords)
+          compadd "$@" -Q -ld descs -a dnames && ret=0 ;;
+        *)
+          compadd "$@" -ld descs -a dnames && ret=0 ;;
+      esac
+    fi
+    if (( $#plain )); then
+      case "$kind" in
+        aliases|builtins|reswords)
+          compadd "$@" -Q -a plain && ret=0 ;;
+        *)
+          compadd "$@" -a plain && ret=0 ;;
+      esac
+    fi
+    return ret
+  fi
+
+  case "$kind" in
+    aliases)   compadd "$@" -Qk aliases ;;
+    builtins)  compadd "$@" -Qk builtins ;;
+    reswords)  compadd "$@" -Qk reswords ;;
+    functions) compadd "$@" -k "functions$ffilt" ;;
+  esac
+}
+
+(( $+functions[_chino_cmd_aliases] ))   || _chino_cmd_aliases()   { _chino_describe_cmd_kind aliases "$@" }
+(( $+functions[_chino_cmd_builtins] ))  || _chino_cmd_builtins()  { _chino_describe_cmd_kind builtins "$@" }
+(( $+functions[_chino_cmd_functions] )) || _chino_cmd_functions() { _chino_describe_cmd_kind functions "$@" }
+(( $+functions[_chino_cmd_reswords] ))  || _chino_cmd_reswords()  { _chino_describe_cmd_kind reswords "$@" }
+
+defs=(
+  'commands:external command:_path_commands'
+)
+
+if [[ -n "$path[(r).]" || $PREFIX = */* ]]; then
+  defs+=( 'executables:executable file:_files -g \*\(-\*\)' )
+else
+  local expl
+  _description executables expl 'executable file'
+fi
+
+if [[ "$1" = -e ]]; then
+  shift
+elif (( ${#precommands:|builtin_precommands} )); then
+  : # precommand excludes internal options below
+else
+  [[ "$1" = - ]] && shift
+
+  defs=( "$defs[@]"
+    'builtins:builtin command:_chino_cmd_builtins'
+    'functions:shell function:_chino_cmd_functions'
+    'aliases:alias:_chino_cmd_aliases'
+    'suffix-aliases:suffix alias:_suffix_alias_files'
+    'reserved-words:reserved word:_chino_cmd_reswords'
+    'jobs:: _jobs -t'
+    'parameters:: _parameters -g "^*(readonly|association)*" -qS= -r "\n\t\- =[+"'
+    'parameters:: _parameters -g "*association*~*readonly*" -qS\[ -r "\n\t\- =[+"'
+  )
+fi
+
+args=( "$@" )
+
+local -a cmdpath
+zstyle -a ":completion:${curcontext}" command-path cmdpath
+
+if (( ! $#cmdpath && $#_comp_priv_prefix )); then
+  cmdpath=( $path ${path/%\/bin//sbin} )
+  cmdpath=( ${(u)^cmdpath}(/-N) )
+fi
+
+if (( $#cmdpath )); then
+  local -a +h path
+  local -A +h commands
+  path=( $cmdpath:A )
+fi
+
+_alternative -O args "$defs[@]"

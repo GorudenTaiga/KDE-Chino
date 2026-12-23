@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Chino Rabbit House Home",
+  "version": "1.0.0",
+  "description": "Custom Kafuu Chino Catppuccin Mocha/Latte New Tab, Searchbar & Developer Launcher.",
+  "chrome_url_overrides": {
+    "newtab": "newtab.html"
+  },
+  "icons": {
+    "128": "assets/icon128.png"
+  }
+}

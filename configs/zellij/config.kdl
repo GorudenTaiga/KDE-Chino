@@ -1,0 +1,24 @@
+// Zellij Config — Catppuccin Mocha Sapphire
+theme "catppuccin-mocha"
+default_layout "dev"
+pane_frames false
+simplified_ui true
+mouse_mode true
+copy_command "wl-copy"
+scroll_buffer_size 20000
+
+themes {
+    catppuccin-mocha {
+        fg "#cdd6f4"
+        bg "#1e1e2e"
+        black "#181825"
+        red "#f38ba8"
+        green "#a6e3a1"
+        yellow "#f9e2af"
+        blue "#74c7ec"
+        magenta "#cba6f7"
+        cyan "#89dceb"
+        white "#cdd6f4"
+        orange "#fab387"
+    }
+}

@@ -1,0 +1,10 @@
+[Unit]
+Description=Hourly check for Chino Auto Day/Night Theme
+
+[Timer]
+OnBootSec=45s
+OnCalendar=hourly
+Persistent=true
+
+[Install]
+WantedBy=timers.target

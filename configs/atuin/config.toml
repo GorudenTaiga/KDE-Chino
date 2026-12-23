@@ -1,0 +1,17 @@
+# Atuin Config — Compact Local Searchable History (Catppuccin / Kitty Friendly)
+style = "compact"
+inline_height = 20
+enter_accept = false
+filter_mode = "global"
+search_mode = "fuzzy"
+workspaces = true
+show_preview = true
+show_help = true
+update_check = false
+secrets_filter = true
+history_filter = [
+  "^export .*KEY",
+  "^export .*TOKEN",
+  "^export .*SECRET",
+  "^export .*PASSWORD",
+]

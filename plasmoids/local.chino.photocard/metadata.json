@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Custom Chino Rice"
+            }
+        ],
+        "Category": "Graphics",
+        "Description": "Cute rounded Polaroid photo card for Kafuu Chino wallpapers",
+        "EnabledByDefault": true,
+        "Icon": "image-x-generic",
+        "Id": "local.chino.photocard",
+        "License": "MIT",
+        "Name": "Chino Photo Card",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

@@ -1,0 +1,12 @@
+[Unit]
+Description=Chino Vesktop Rich Presence Bridge (Pomodoro / MPRIS / DevEnv)
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 %h/.local/bin/chino-discord-rpc.py
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=default.target

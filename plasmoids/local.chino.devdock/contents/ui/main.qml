@@ -1,0 +1,595 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import org.kde.plasma.core as PlasmaCore
+import org.kde.plasma.plasmoid
+import org.kde.plasma.plasma5support as P5Support
+
+PlasmoidItem {
+    id: root
+
+    preferredRepresentation: compactRepresentation
+    Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
+
+    readonly property color bgColor: plasmoid.configuration.bgColor || "#ee1e1e2e"
+    readonly property color surfaceColor: plasmoid.configuration.surfaceColor || "#cc313244"
+    readonly property color inputBgColor: plasmoid.configuration.inputBgColor || "#6611111b"
+    readonly property color borderColor: plasmoid.configuration.borderColor || "#7074c7ec"
+    readonly property color accentColor: plasmoid.configuration.accentColor || "#74c7ec"
+    readonly property color textColor: plasmoid.configuration.textColor || "#cdd6f4"
+    readonly property color subtextColor: plasmoid.configuration.subtextColor || "#a6adc8"
+
+    readonly property string helperPath: decodeURIComponent(Qt.resolvedUrl("../code/devdock-helper.py").toString().slice(7))
+
+    property var services: []
+    property string dockerError: ""
+    property bool ollamaOnline: false
+    property var ollamaModels: []
+    property var gpuInfo: ({ name: "", used_mb: 0, total_mb: 0, temp: 0, util: 0 })
+    property string powerProfile: "balanced"
+    property int laptopBrightness: -1
+    property bool ddcAvailable: false
+    property int ddcBrightness: -1
+    property string themeMode: "mocha"
+    property bool krohnkiteEnabled: false
+    property string statusToast: "Siap ☕"
+    property bool busy: false
+    property var cmdCallbacks: ({})
+
+    readonly property int runningCount: {
+        var c = 0
+        for (var i = 0; i < services.length; i++) {
+            if (services[i].running) c++
+        }
+        return c
+    }
+
+    function runHelper(args, tag) {
+        var cmd = "python3 '" + helperPath.replace(/'/g, "'\\''") + "' " + args
+        cmdCallbacks[cmd] = tag
+        if (tag !== "status" && tag !== "status_ddc") busy = true
+        execSource.connectSource(cmd)
+    }
+
+    function applyState(data) {
+        if (!data) return
+        if (Array.isArray(data.services)) services = data.services
+        dockerError = data.dockerError || ""
+        if (data.ollama) {
+            ollamaOnline = !!data.ollama.online
+            ollamaModels = Array.isArray(data.ollama.models) ? data.ollama.models : []
+            if (data.ollama.gpu) gpuInfo = data.ollama.gpu
+        }
+        if (data.powerProfile !== undefined) powerProfile = data.powerProfile || ""
+        if (data.laptopBrightness !== undefined) laptopBrightness = Number(data.laptopBrightness)
+        if (data.ddc) {
+            ddcAvailable = !!data.ddc.available
+            ddcBrightness = Number(data.ddc.brightness)
+        }
+        if (data.themeMode) themeMode = data.themeMode
+        if (data.krohnkiteEnabled !== undefined) krohnkiteEnabled = !!data.krohnkiteEnabled
+        if (data.message) statusToast = data.message
+        else if (data.error) statusToast = "⚠ " + data.error
+    }
+
+    P5Support.DataSource {
+        id: execSource
+        engine: "executable"
+        connectedSources: []
+        onNewData: function(sourceName, data) {
+            var tag = root.cmdCallbacks[sourceName] || ""
+            delete root.cmdCallbacks[sourceName]
+            disconnectSource(sourceName)
+            if (tag !== "status" && tag !== "status_ddc") root.busy = false
+            var out = (data["stdout"] || "").trim()
+            if (!out) return
+            try {
+                root.applyState(JSON.parse(out))
+            } catch (e) {}
+        }
+    }
+
+    Timer {
+        interval: 8000
+        running: root.expanded
+        repeat: true
+        onTriggered: root.runHelper("status", "status")
+    }
+
+    Component.onCompleted: runHelper("status ddc", "status_ddc")
+    onExpandedChanged: if (expanded) runHelper("status", "status")
+
+    compactRepresentation: Item {
+        Layout.preferredWidth: pillRow.implicitWidth + 16
+        Layout.preferredHeight: 28
+        Layout.minimumWidth: 54
+
+        RowLayout {
+            id: pillRow
+            anchors.centerIn: parent
+            spacing: 6
+
+            Rectangle {
+                width: 8
+                height: 8
+                radius: 4
+                color: root.runningCount > 0 ? "#a6e3a1" : (root.ollamaModels.length > 0 ? "#f5c2e7" : root.accentColor)
+            }
+
+            Text {
+                text: "Dev" + (root.runningCount > 0 ? " " + root.runningCount : "")
+                color: root.textColor
+                font.family: "Nunito"
+                font.pixelSize: 12
+                font.bold: true
+            }
+
+            Text {
+                visible: root.ollamaModels.length > 0
+                text: "· AI"
+                color: "#f5c2e7"
+                font.family: "JetBrainsMono Nerd Font"
+                font.pixelSize: 10
+                font.bold: true
+            }
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.expanded = !root.expanded
+        }
+    }
+
+    fullRepresentation: Rectangle {
+        Layout.preferredWidth: 420
+        Layout.preferredHeight: 590
+        Layout.minimumWidth: 370
+        Layout.minimumHeight: 480
+        radius: 16
+        color: root.bgColor
+        border.width: 1.5
+        border.color: root.borderColor
+
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: 12
+            spacing: 9
+
+            // Header
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+                    Text {
+                        text: "☕ Chino DevDock"
+                        color: root.textColor
+                        font.family: "Nunito"
+                        font.pixelSize: 15
+                        font.bold: true
+                    }
+                    Text {
+                        text: root.busy ? "Memproses..." : root.statusToast
+                        color: root.subtextColor
+                        font.family: "Nunito"
+                        font.pixelSize: 10
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
+                    }
+                }
+
+                Rectangle {
+                    radius: 8; color: root.surfaceColor
+                    implicitWidth: admTxt.implicitWidth + 12; implicitHeight: 24
+                    Text {
+                        id: admTxt; anchors.centerIn: parent; text: "Adminer"
+                        color: root.accentColor; font.family: "Nunito"; font.pixelSize: 10; font.bold: true
+                    }
+                    MouseArea {
+                        anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                        onClicked: Qt.openUrlExternally("http://127.0.0.1:8080")
+                    }
+                }
+
+                Rectangle {
+                    radius: 8; color: root.surfaceColor
+                    implicitWidth: refTxt.implicitWidth + 12; implicitHeight: 24
+                    Text {
+                        id: refTxt; anchors.centerIn: parent; text: "↻"
+                        color: root.textColor; font.pixelSize: 13; font.bold: true
+                    }
+                    MouseArea {
+                        anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                        onClicked: root.runHelper("status ddc", "status_ddc")
+                    }
+                }
+            }
+
+            // Quick Workstation Toggles (Theme, Tiling, Power Profile)
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: quickCol.implicitHeight + 14
+                radius: 12
+                color: root.surfaceColor
+                border.width: 1
+                border.color: "#33b4befe"
+
+                ColumnLayout {
+                    id: quickCol
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    spacing: 7
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 6
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            height: 28
+                            radius: 8
+                            color: root.inputBgColor
+                            border.width: 1
+                            border.color: root.accentColor
+                            Text {
+                                anchors.centerIn: parent
+                                text: root.themeMode === "latte" ? "☀ Latte (Day)" : "🌙 Mocha (Night)"
+                                color: root.textColor
+                                font.family: "Nunito"
+                                font.pixelSize: 11
+                                font.bold: true
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.runHelper("toggle_theme", "toggle_theme")
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            height: 28
+                            radius: 8
+                            color: root.krohnkiteEnabled ? "#33a6e3a1" : root.inputBgColor
+                            border.width: 1
+                            border.color: root.krohnkiteEnabled ? "#a6e3a1" : "#44585b70"
+                            Text {
+                                anchors.centerIn: parent
+                                text: root.krohnkiteEnabled ? "⊞ Tiling: ON" : "⊞ Tiling: OFF"
+                                color: root.krohnkiteEnabled ? "#a6e3a1" : root.subtextColor
+                                font.family: "Nunito"
+                                font.pixelSize: 11
+                                font.bold: true
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.runHelper("toggle_krohnkite", "toggle_krohnkite")
+                            }
+                        }
+                    }
+
+                    // Power Profile
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 5
+                        Text {
+                            text: "Power:"
+                            color: root.subtextColor
+                            font.family: "Nunito"
+                            font.pixelSize: 10
+                            font.bold: true
+                        }
+                        Repeater {
+                            model: [
+                                { id: "power-saver", label: "Saver", col: "#a6e3a1" },
+                                { id: "balanced", label: "Balanced", col: "#74c7ec" },
+                                { id: "performance", label: "Perf", col: "#fab387" }
+                            ]
+                            delegate: Rectangle {
+                                Layout.fillWidth: true
+                                height: 24
+                                radius: 7
+                                readonly property bool active: root.powerProfile === modelData.id
+                                readonly property color btnCol: modelData.col
+                                color: active ? Qt.alpha(btnCol, 0.25) : root.inputBgColor
+                                border.width: 1
+                                border.color: active ? modelData.col : "#33585b70"
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: modelData.label
+                                    color: active ? modelData.col : root.subtextColor
+                                    font.family: "Nunito"
+                                    font.pixelSize: 10
+                                    font.bold: active
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.runHelper("power_set " + modelData.id, "power")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Brightness Controls (eDP-1 + DP-2 ddcutil)
+            Rectangle {
+                visible: root.laptopBrightness >= 0 || root.ddcAvailable
+                Layout.fillWidth: true
+                implicitHeight: brightCol.implicitHeight + 12
+                radius: 12
+                color: root.surfaceColor
+                border.width: 1
+                border.color: "#33b4befe"
+
+                ColumnLayout {
+                    id: brightCol
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    spacing: 4
+
+                    RowLayout {
+                        visible: root.laptopBrightness >= 0
+                        Layout.fillWidth: true
+                        spacing: 6
+                        Text {
+                            text: "eDP-1"
+                            color: root.subtextColor
+                            font.family: "JetBrainsMono Nerd Font"
+                            font.pixelSize: 10
+                            Layout.preferredWidth: 42
+                        }
+                        Slider {
+                            id: laptopSlider
+                            Layout.fillWidth: true
+                            from: 5; to: 100; stepSize: 5
+                            value: root.laptopBrightness >= 0 ? root.laptopBrightness : 60
+                            onMoved: root.laptopBrightness = Math.round(value)
+                            onPressedChanged: if (!pressed) root.runHelper("brightness_laptop " + Math.round(value), "bright_l")
+                        }
+                        Text {
+                            text: Math.round(laptopSlider.value) + "%"
+                            color: root.textColor
+                            font.family: "JetBrainsMono Nerd Font"
+                            font.pixelSize: 10
+                            Layout.preferredWidth: 34
+                            horizontalAlignment: Text.AlignRight
+                        }
+                    }
+
+                    RowLayout {
+                        visible: root.ddcAvailable
+                        Layout.fillWidth: true
+                        spacing: 6
+                        Text {
+                            text: "DP-2"
+                            color: root.accentColor
+                            font.family: "JetBrainsMono Nerd Font"
+                            font.pixelSize: 10
+                            Layout.preferredWidth: 42
+                        }
+                        Slider {
+                            id: extSlider
+                            Layout.fillWidth: true
+                            from: 0; to: 100; stepSize: 5
+                            value: root.ddcBrightness >= 0 ? root.ddcBrightness : 70
+                            onMoved: root.ddcBrightness = Math.round(value)
+                            onPressedChanged: if (!pressed) root.runHelper("brightness_ext " + Math.round(value), "bright_e")
+                        }
+                        Text {
+                            text: Math.round(extSlider.value) + "%"
+                            color: root.textColor
+                            font.family: "JetBrainsMono Nerd Font"
+                            font.pixelSize: 10
+                            Layout.preferredWidth: 34
+                            horizontalAlignment: Text.AlignRight
+                        }
+                    }
+                }
+            }
+
+            // Ollama & RTX 4050 VRAM Card
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: gpuCol.implicitHeight + 14
+                radius: 12
+                color: root.surfaceColor
+                border.width: 1
+                border.color: root.ollamaModels.length > 0 ? "#66f5c2e7" : "#33b4befe"
+
+                ColumnLayout {
+                    id: gpuCol
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    spacing: 5
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Text {
+                            text: "GPU & Ollama"
+                            color: "#f5c2e7"
+                            font.family: "Nunito"
+                            font.pixelSize: 11
+                            font.bold: true
+                            Layout.fillWidth: true
+                        }
+                        Text {
+                            visible: root.gpuInfo.total_mb > 0
+                            text: root.gpuInfo.used_mb + "/" + root.gpuInfo.total_mb + " MB · " + root.gpuInfo.temp + "°C"
+                            color: root.subtextColor
+                            font.family: "JetBrainsMono Nerd Font"
+                            font.pixelSize: 10
+                        }
+                    }
+
+                    Text {
+                        visible: root.ollamaModels.length === 0
+                        text: root.ollamaOnline ? "Ollama idle (0 MB VRAM dimuat)" : "Ollama offline"
+                        color: root.subtextColor
+                        font.family: "Nunito"
+                        font.pixelSize: 10
+                    }
+
+                    Repeater {
+                        model: root.ollamaModels
+                        delegate: RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+                            Text {
+                                Layout.fillWidth: true
+                                text: "• " + modelData.name + " (" + modelData.vram_mb + " MB)"
+                                color: root.textColor
+                                font.family: "JetBrainsMono Nerd Font"
+                                font.pixelSize: 10
+                                elide: Text.ElideRight
+                            }
+                            Rectangle {
+                                height: 22
+                                radius: 6
+                                implicitWidth: unlTxt.implicitWidth + 12
+                                color: "#33f38ba8"
+                                border.width: 1
+                                border.color: "#77f38ba8"
+                                Text {
+                                    id: unlTxt
+                                    anchors.centerIn: parent
+                                    text: "Unload"
+                                    color: "#f38ba8"
+                                    font.family: "Nunito"
+                                    font.pixelSize: 10
+                                    font.bold: true
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.runHelper("ollama_unload '" + modelData.name + "'", "unload")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // DevEnv Docker Databases
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    text: "DevEnv Stack (" + root.runningCount + "/" + root.services.length + " aktif)"
+                    color: root.accentColor
+                    font.family: "Nunito"
+                    font.pixelSize: 11
+                    font.bold: true
+                    Layout.fillWidth: true
+                }
+                Rectangle {
+                    visible: root.runningCount > 0
+                    height: 20; radius: 6; implicitWidth: stopAllTxt.implicitWidth + 12
+                    color: "#33f38ba8"; border.width: 1; border.color: "#55f38ba8"
+                    Text {
+                        id: stopAllTxt; anchors.centerIn: parent; text: "Stop All"
+                        color: "#f38ba8"; font.family: "Nunito"; font.pixelSize: 9; font.bold: true
+                    }
+                    MouseArea {
+                        anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                        onClicked: root.runHelper("docker_stop", "docker")
+                    }
+                }
+            }
+
+            Text {
+                visible: root.dockerError !== ""
+                Layout.fillWidth: true
+                text: "Docker: " + root.dockerError
+                color: "#f38ba8"
+                font.family: "Nunito"
+                font.pixelSize: 10
+                wrapMode: Text.Wrap
+            }
+
+            ScrollView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+
+                ColumnLayout {
+                    width: parent.width
+                    spacing: 5
+
+                    Repeater {
+                        model: root.services
+                        delegate: Rectangle {
+                            Layout.fillWidth: true
+                            height: 40
+                            radius: 10
+                            color: modelData.running ? "#22a6e3a1" : root.surfaceColor
+                            border.width: 1
+                            border.color: modelData.running ? "#66a6e3a1" : "#33585b70"
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 10
+                                anchors.rightMargin: 8
+                                spacing: 8
+
+                                Rectangle {
+                                    width: 8; height: 8; radius: 4
+                                    color: modelData.running ? "#a6e3a1" : "#6c7086"
+                                }
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 0
+                                    Text {
+                                        text: modelData.label + "  :" + modelData.port
+                                        color: root.textColor
+                                        font.family: "Nunito"
+                                        font.pixelSize: 11
+                                        font.bold: true
+                                    }
+                                    Text {
+                                        text: modelData.running
+                                            ? ("Aktif" + (modelData.mem ? " · RAM " + modelData.mem : ""))
+                                            : "Berhenti"
+                                        color: modelData.running ? "#a6e3a1" : root.subtextColor
+                                        font.family: "JetBrainsMono Nerd Font"
+                                        font.pixelSize: 9
+                                    }
+                                }
+
+                                Rectangle {
+                                    height: 24
+                                    radius: 7
+                                    implicitWidth: actTxt.implicitWidth + 16
+                                    color: modelData.running ? "#33f38ba8" : "#3374c7ec"
+                                    border.width: 1
+                                    border.color: modelData.running ? "#77f38ba8" : "#7774c7ec"
+
+                                    Text {
+                                        id: actTxt
+                                        anchors.centerIn: parent
+                                        text: modelData.running ? "Stop" : "Start"
+                                        color: modelData.running ? "#f38ba8" : "#74c7ec"
+                                        font.family: "Nunito"
+                                        font.pixelSize: 10
+                                        font.bold: true
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.runHelper((modelData.running ? "docker_stop " : "docker_up ") + modelData.name, "docker")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

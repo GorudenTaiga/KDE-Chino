@@ -1,0 +1,370 @@
+#!/usr/bin/env python3
+"""Helper CLI for local.chino.devdock Plasma 6 widget.
+
+Inspects & controls:
+- ~/Projects/dev-env Docker Compose DB containers
+- Ollama loaded models & NVIDIA GPU VRAM/temp
+- Power profiles (powerprofilesctl)
+- Laptop & external monitor brightness (brightnessctl / ddcutil)
+- Chino theme state & Krohnkite tiling toggle
+"""
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+import sys
+import urllib.request
+from pathlib import Path
+
+HOME = Path.home()
+DEV_ENV_DIR = HOME / "Projects/dev-env"
+COMPOSE_FILE = DEV_ENV_DIR / "docker-compose.yml"
+ENV_FILE = DEV_ENV_DIR / ".env"
+SERVICES = [
+    {"name": "postgres", "container": "dev-postgres", "label": "PostgreSQL 18", "port": 5432},
+    {"name": "mysql", "container": "dev-mysql", "label": "MySQL 8.4", "port": 3306},
+    {"name": "sqlserver", "container": "dev-sqlserver", "label": "SQL Server 22", "port": 1433},
+    {"name": "redis", "container": "dev-redis", "label": "Redis 7", "port": 6379},
+    {"name": "mongo", "container": "dev-mongo", "label": "MongoDB 8", "port": 27017},
+    {"name": "adminer", "container": "dev-adminer", "label": "Adminer UI", "port": 8080},
+]
+CONTAINER_TO_SVC = {s["container"]: s["name"] for s in SERVICES}
+CACHE_DDC_FILE = HOME / ".cache/chino-devdock-ddc.json"
+
+
+def run_cmd(cmd: list[str], timeout: int = 8) -> tuple[int, str, str]:
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        return r.returncode, (r.stdout or "").strip(), (r.stderr or "").strip()
+    except Exception as e:
+        return 1, "", str(e)
+
+
+def get_docker_info() -> tuple[list[dict], str]:
+    if not shutil.which("docker"):
+        return [], "docker not found"
+    rc, out, err = run_cmd(["docker", "ps", "-a", "--format", "{{.Names}}\t{{.State}}\t{{.Status}}"], timeout=5)
+    if rc != 0:
+        return [], err or "docker unavailable"
+
+    states: dict[str, dict] = {}
+    for line in out.splitlines():
+        parts = line.split("\t")
+        if len(parts) >= 2 and parts[0] in CONTAINER_TO_SVC:
+            states[parts[0]] = {
+                "running": parts[1].lower() == "running",
+                "state": parts[1],
+                "status": parts[2] if len(parts) > 2 else parts[1],
+            }
+
+    running_names = [c for c, info in states.items() if info["running"]]
+    mem_map: dict[str, str] = {}
+    if running_names:
+        rc_s, out_s, _ = run_cmd(
+            ["docker", "stats", "--no-stream", "--format", "{{.Name}}\t{{.MemUsage}}", *running_names],
+            timeout=6,
+        )
+        if rc_s == 0:
+            for line in out_s.splitlines():
+                parts = line.split("\t")
+                if len(parts) >= 2:
+                    mem_map[parts[0]] = parts[1].split("/")[0].strip()
+
+    rows = []
+    for s in SERVICES:
+        st = states.get(s["container"], {"running": False, "state": "stopped", "status": "not created"})
+        rows.append({
+            "name": s["name"],
+            "container": s["container"],
+            "label": s["label"],
+            "port": s["port"],
+            "running": st["running"],
+            "status": st["status"],
+            "mem": mem_map.get(s["container"], ""),
+        })
+    return rows, ""
+
+
+def get_ollama_info() -> dict:
+    models = []
+    online = False
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:11434/api/ps", timeout=1.5) as resp:
+            online = True
+            data = json.loads(resp.read().decode("utf-8"))
+            for m in data.get("models") or []:
+                vram = int(m.get("size_vram") or m.get("size") or 0)
+                models.append({
+                    "name": m.get("name") or m.get("model") or "",
+                    "vram_mb": round(vram / (1024 * 1024)) if vram else 0,
+                })
+    except Exception:
+        pass
+
+    gpu = {"name": "", "used_mb": 0, "total_mb": 0, "temp": 0, "util": 0}
+    if shutil.which("nvidia-smi"):
+        rc, out, _ = run_cmd([
+            "nvidia-smi",
+            "--query-gpu=name,memory.used,memory.total,temperature.gpu,utilization.gpu",
+            "--format=csv,noheader,nounits",
+        ], timeout=3)
+        if rc == 0 and out:
+            parts = [p.strip() for p in out.splitlines()[0].split(",")]
+            if len(parts) >= 5:
+                try:
+                    gpu = {
+                        "name": parts[0],
+                        "used_mb": int(float(parts[1])),
+                        "total_mb": int(float(parts[2])),
+                        "temp": int(float(parts[3])),
+                        "util": int(float(parts[4])),
+                    }
+                except Exception:
+                    pass
+    return {"online": online, "models": models, "gpu": gpu}
+
+
+def get_power_profile() -> str:
+    if not shutil.which("powerprofilesctl"):
+        return ""
+    rc, out, _ = run_cmd(["powerprofilesctl", "get"], timeout=2)
+    return out.strip() if rc == 0 else ""
+
+
+def get_laptop_brightness() -> int:
+    if not shutil.which("brightnessctl"):
+        return -1
+    rc, out, _ = run_cmd(["brightnessctl", "-m"], timeout=2)
+    if rc == 0 and out:
+        for field in out.split(","):
+            if field.endswith("%"):
+                try:
+                    return int(field[:-1])
+                except ValueError:
+                    pass
+    return -1
+
+
+def load_ddc_cache() -> dict:
+    if CACHE_DDC_FILE.is_file():
+        try:
+            return json.loads(CACHE_DDC_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    return {"available": False, "brightness": -1, "bus": ""}
+
+
+def probe_ddc() -> dict:
+    if not shutil.which("ddcutil"):
+        return {"available": False, "brightness": -1, "bus": ""}
+    rc, out, _ = run_cmd(["ddcutil", "getvcp", "10", "--brief"], timeout=5)
+    val = -1
+    if rc == 0 and out:
+        m = re.search(r"VCP\s+10\s+C\s+(\d+)\s+(\d+)", out)
+        if m:
+            cur, mx = int(m.group(1)), max(1, int(m.group(2)))
+            val = round(cur * 100 / mx)
+    res = {"available": rc == 0 and val >= 0, "brightness": val, "bus": ""}
+    try:
+        CACHE_DDC_FILE.parent.mkdir(parents=True, exist_ok=True)
+        CACHE_DDC_FILE.write_text(json.dumps(res), encoding="utf-8")
+    except Exception:
+        pass
+    return res
+
+
+def get_desktop_toggles() -> dict:
+    state_file = HOME / ".config/chino-theme-state"
+    theme_mode = "mocha"
+    if state_file.is_file():
+        v = state_file.read_text(encoding="utf-8").strip().lower()
+        if v in ("mocha", "latte"):
+            theme_mode = v
+
+    krohnkite = False
+    karousel = False
+    tiler_key = "karouselEnabled" if Path("/usr/share/kwin/scripts/karousel").is_dir() else "krohnkiteEnabled"
+    if shutil.which("kreadconfig6"):
+        rc_k, out_k, _ = run_cmd([
+            "kreadconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", "krohnkiteEnabled", "--default", "false",
+        ], timeout=2)
+        if rc_k == 0:
+            krohnkite = out_k.strip().lower() == "true"
+        rc_c, out_c, _ = run_cmd([
+            "kreadconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", "karouselEnabled", "--default", "false",
+        ], timeout=2)
+        if rc_c == 0:
+            karousel = out_c.strip().lower() == "true"
+    if krohnkite:
+        tiler_key = "krohnkiteEnabled"
+
+    return {
+        "themeMode": theme_mode,
+        "krohnkiteEnabled": krohnkite or karousel,
+        "tilerKey": tiler_key,
+    }
+
+
+def cmd_status(refresh_ddc: bool = False) -> dict:
+    services, docker_err = get_docker_info()
+    ollama = get_ollama_info()
+    ddc = probe_ddc() if refresh_ddc else load_ddc_cache()
+    toggles = get_desktop_toggles()
+    return {
+        "ok": True,
+        "services": services,
+        "dockerError": docker_err,
+        "ollama": ollama,
+        "powerProfile": get_power_profile(),
+        "laptopBrightness": get_laptop_brightness(),
+        "ddc": ddc,
+        "themeMode": toggles["themeMode"],
+        "krohnkiteEnabled": toggles["krohnkiteEnabled"],
+    }
+
+
+def compose_cmd(*args: str) -> tuple[int, str, str]:
+    if not COMPOSE_FILE.is_file():
+        return 1, "", f"{COMPOSE_FILE} not found"
+    cmd = ["docker", "compose"]
+    if ENV_FILE.is_file():
+        cmd += ["--env-file", str(ENV_FILE)]
+    cmd += ["-f", str(COMPOSE_FILE), *args]
+    return run_cmd(cmd, timeout=60)
+
+
+def main() -> None:
+    action = sys.argv[1] if len(sys.argv) > 1 else "status"
+    arg = sys.argv[2] if len(sys.argv) > 2 else ""
+
+    if action == "status":
+        print(json.dumps(cmd_status(refresh_ddc=(arg == "ddc"))))
+        return
+
+    if action == "docker_up":
+        if arg and arg not in CONTAINER_TO_SVC.values():
+            print(json.dumps({"ok": False, "error": f"Unknown service: {arg}"}))
+            return
+        rc, _, err = compose_cmd("up", "-d", *([arg] if arg else []))
+        res = cmd_status()
+        res["ok"] = rc == 0
+        res["message"] = f"Started {arg or 'all'}" if rc == 0 else (err or "Failed to start")
+        print(json.dumps(res))
+        return
+
+    if action == "docker_stop":
+        if arg and arg not in CONTAINER_TO_SVC.values():
+            print(json.dumps({"ok": False, "error": f"Unknown service: {arg}"}))
+            return
+        rc, _, err = compose_cmd("stop", *([arg] if arg else []))
+        res = cmd_status()
+        res["ok"] = rc == 0
+        res["message"] = f"Stopped {arg or 'all'}" if rc == 0 else (err or "Failed to stop")
+        print(json.dumps(res))
+        return
+
+    if action == "ollama_unload":
+        if not arg:
+            print(json.dumps({"ok": False, "error": "Model name required"}))
+            return
+        ok = False
+        err = ""
+        try:
+            payload = json.dumps({"model": arg, "keep_alive": 0}).encode("utf-8")
+            req = urllib.request.Request(
+                "http://127.0.0.1:11434/api/generate",
+                data=payload,
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                ok = resp.status == 200
+        except Exception as e:
+            err = str(e)
+        if not ok and shutil.which("ollama"):
+            rc, _, cli_err = run_cmd(["ollama", "stop", arg], timeout=8)
+            ok = rc == 0
+            err = cli_err
+        res = cmd_status()
+        res["ok"] = ok
+        res["message"] = f"Unloaded {arg}" if ok else (err or "Unload failed")
+        print(json.dumps(res))
+        return
+
+    if action == "power_set":
+        if arg not in ("power-saver", "balanced", "performance"):
+            print(json.dumps({"ok": False, "error": "Invalid profile"}))
+            return
+        rc, _, err = run_cmd(["powerprofilesctl", "set", arg], timeout=4)
+        res = cmd_status()
+        res["ok"] = rc == 0
+        res["message"] = f"Power profile: {arg}" if rc == 0 else err
+        print(json.dumps(res))
+        return
+
+    if action == "brightness_laptop":
+        try:
+            pct = max(5, min(100, int(arg)))
+        except ValueError:
+            print(json.dumps({"ok": False, "error": "Invalid percentage"}))
+            return
+        rc, _, err = run_cmd(["brightnessctl", "set", f"{pct}%"], timeout=3)
+        res = cmd_status()
+        res["ok"] = rc == 0
+        res["message"] = f"Laptop brightness: {pct}%" if rc == 0 else err
+        print(json.dumps(res))
+        return
+
+    if action == "brightness_ext":
+        try:
+            pct = max(0, min(100, int(arg)))
+        except ValueError:
+            print(json.dumps({"ok": False, "error": "Invalid percentage"}))
+            return
+        rc, _, err = run_cmd(["ddcutil", "setvcp", "10", str(pct)], timeout=6)
+        if rc == 0:
+            try:
+                CACHE_DDC_FILE.parent.mkdir(parents=True, exist_ok=True)
+                CACHE_DDC_FILE.write_text(json.dumps({"available": True, "brightness": pct, "bus": ""}), encoding="utf-8")
+            except Exception:
+                pass
+        res = cmd_status()
+        res["ok"] = rc == 0
+        res["message"] = f"Monitor DP-2 brightness: {pct}%" if rc == 0 else (err or "ddcutil failed")
+        print(json.dumps(res))
+        return
+
+    if action == "toggle_theme":
+        script = HOME / ".local/bin/chino-theme"
+        if script.is_file():
+            subprocess.Popen(["python3", str(script), "toggle"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            print(json.dumps({"ok": True, "message": "Toggling Chino Theme..."}))
+        else:
+            print(json.dumps({"ok": False, "error": "chino-theme not found"}))
+        return
+
+    if action in ("toggle_krohnkite", "toggle_tiling"):
+        info = get_desktop_toggles()
+        cur = info["krohnkiteEnabled"]
+        key = info["tilerKey"]
+        other = "krohnkiteEnabled" if key == "karouselEnabled" else "karouselEnabled"
+        nxt = "false" if cur else "true"
+        if shutil.which("kwriteconfig6"):
+            run_cmd(["kwriteconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", key, nxt], timeout=3)
+            run_cmd(["kwriteconfig6", "--file", "kwinrc", "--group", "Plugins", "--key", other, "false"], timeout=3)
+        if shutil.which("qdbus6"):
+            run_cmd(["qdbus6", "org.kde.KWin", "/KWin", "reconfigure"], timeout=3)
+        res = cmd_status()
+        res["ok"] = True
+        label = "Karousel" if key == "karouselEnabled" else "Krohnkite"
+        res["message"] = f"{label} tiling {'ON' if not cur else 'OFF'}"
+        print(json.dumps(res))
+        return
+
+    print(json.dumps({"ok": False, "error": f"Unknown action: {action}"}))
+
+
+if __name__ == "__main__":
+    main()

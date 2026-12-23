@@ -1,0 +1,22 @@
+# Yazi Config — Kitty Image Preview + Dev Friendly
+[mgr]
+ratio          = [1, 4, 3]
+sort_by        = "natural"
+sort_sensitive = false
+sort_reverse   = false
+sort_dir_first = true
+linemode       = "size"
+show_hidden    = true
+show_symlink   = true
+scrolloff      = 5
+
+[preview]
+wrap            = "no"
+tab_size        = 2
+max_width       = 1200
+max_height      = 1200
+image_filter    = "triangle"
+image_quality   = 85
+sixel_fraction  = 15
+ueberzug_scale  = 1
+ueberzug_offset = [0, 0, 0, 0]

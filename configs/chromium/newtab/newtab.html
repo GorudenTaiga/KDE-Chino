@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="mocha">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rabbit House · New Tab</title>
+  <link rel="icon" type="image/png" href="assets/icon128.png" />
+  <link rel="stylesheet" href="newtab.css" />
+</head>
+<body>
+  <div class="bg-layer" aria-hidden="true"></div>
+  <div class="bg-veil" aria-hidden="true"></div>
+
+  <div class="top-controls">
+    <button id="btn-cycle-mascot" class="pill-btn" type="button" title="Ganti Gambar Mascot Kafuu Chino">
+      <span>✨</span>
+      <span id="mascot-name">Witch 2026</span>
+    </button>
+    <button id="btn-mascot" class="pill-btn" type="button" title="Tampilkan / Sembunyikan Kafuu Chino">
+      <span class="dot"></span>
+      <span>Chino Mascot</span>
+    </button>
+    <button id="btn-theme" class="pill-btn" type="button" title="Ganti Tema Mocha / Latte / Auto">
+      <span id="theme-icon">🌙</span>
+      <span id="theme-label">Mocha (Sync)</span>
+    </button>
+  </div>
+
+  <main class="shell">
+    <section class="hero-card">
+      <div class="hero-left">
+        <div class="badge-row">
+          <span class="rabbit-badge">☕ RABBIT HOUSE WORKSTATION</span>
+          <span class="sys-badge">Arch · KDE Wayland</span>
+        </div>
+        <h1 id="clock" class="clock">00:00</h1>
+        <p id="date-line" class="date-line">Memuat tanggal...</p>
+        <p id="greeting" class="greeting">Selamat datang kembali, GorudenTaiga.</p>
+
+        <form id="search-form" class="search-wrap" autocomplete="off">
+          <div class="search-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+            </svg>
+          </div>
+          <input
+            id="search-input"
+            type="text"
+            placeholder="Cari sesuatu atau ketik URL (tekan / untuk fokus)..."
+            autofocus
+          />
+          <button class="search-go" type="submit" aria-label="Cari">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+          </button>
+        </form>
+
+        <div id="engines" class="engines" role="tablist" aria-label="Search Engine">
+          <button type="button" class="engine-pill active" data-engine="google">Google</button>
+          <button type="button" class="engine-pill" data-engine="github">GitHub</button>
+          <button type="button" class="engine-pill" data-engine="archwiki">Arch Wiki</button>
+          <button type="button" class="engine-pill" data-engine="npm">npm</button>
+          <button type="button" class="engine-pill" data-engine="pypi">PyPI</button>
+          <button type="button" class="engine-pill" data-engine="openwebui">Open WebUI</button>
+        </div>
+      </div>
+
+      <div id="mascot-box" class="hero-right">
+        <img id="mascot-img" src="assets/mascot-witch.png" alt="Kafuu Chino" class="chino-cutout" title="Klik untuk ganti kostum Kafuu Chino" />
+      </div>
+    </section>
+
+    <section class="panels-grid">
+      <div class="glass-panel">
+        <div class="panel-head">
+          <h2>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2">
+              <rect x="3" y="3" width="7" height="7" rx="2"></rect>
+              <rect x="14" y="3" width="7" height="7" rx="2"></rect>
+              <rect x="3" y="14" width="7" height="7" rx="2"></rect>
+              <rect x="14" y="14" width="7" height="7" rx="2"></rect>
+            </svg>
+            Quick Launch &amp; Daily
+          </h2>
+          <button id="btn-add-link" class="mini-btn" type="button">+ Tambah</button>
+        </div>
+        <div id="links-grid" class="links-grid"></div>
+      </div>
+
+      <div class="glass-panel dev-panel">
+        <div class="panel-head">
+          <h2>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2">
+              <polyline points="16 18 22 12 16 6"></polyline>
+              <polyline points="8 6 2 12 8 18"></polyline>
+            </svg>
+            Local Dev &amp; AI Stack
+          </h2>
+          <span class="sub-tag">127.0.0.1</span>
+        </div>
+        <div id="dev-grid" class="links-grid compact"></div>
+
+        <div class="scratch-box">
+          <div class="scratch-head">
+            <span>Catatan Cepat Tab</span>
+            <span id="scratch-status" class="scratch-status">Tersimpan</span>
+          </div>
+          <textarea id="scratch-note" rows="3" placeholder="Catat URL endpoint, query SQL, atau todo singkat di sini..."></textarea>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="add-dialog" class="modal">
+    <form id="add-form" method="dialog" class="modal-card">
+      <h3>Tambah Shortcut Baru</h3>
+      <label>
+        Nama
+        <input id="inp-title" type="text" required placeholder="Misal: Laravel Docs" />
+      </label>
+      <label>
+        URL
+        <input id="inp-url" type="url" required placeholder="https://laravel.com/docs" />
+      </label>
+      <label>
+        Kategori Icon
+        <select id="inp-icon">
+          <option value="globe">Web / Globe</option>
+          <option value="code">Code / Dev</option>
+          <option value="db">Database</option>
+          <option value="ai">AI / Bot</option>
+          <option value="doc">Docs / Notes</option>
+          <option value="media">Media / Video</option>
+        </select>
+      </label>
+      <div class="modal-actions">
+        <button id="btn-cancel-add" type="button" class="pill-btn">Batal</button>
+        <button type="submit" class="pill-btn primary">Simpan</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="newtab.js"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Custom Chino Rice"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Unified control center for DevEnv Docker DBs, Ollama VRAM, Power Profiles, External Monitor Brightness (ddcutil), Theme & Krohnkite",
+        "EnabledByDefault": true,
+        "Icon": "utilities-terminal",
+        "Id": "local.chino.devdock",
+        "License": "MIT",
+        "Name": "Chino DevDock",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

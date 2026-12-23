@@ -1,0 +1,283 @@
+#!/usr/bin/env python3
+"""Custom KRunner DBus runner: Chino AI instant query + quick workstation commands + fallback search."""
+from __future__ import annotations
+
+import json
+import subprocess
+import threading
+import urllib.parse
+import urllib.request
+
+import dbus
+import dbus.mainloop.glib
+import dbus.service
+from gi.repository import GLib
+
+BUS_NAME = "local.chino.krunner"
+OBJ_PATH = "/runner"
+IFACE = "org.kde.krunner1"
+AGENT_CHAT_URL = "http://127.0.0.1:18789/chat"
+
+QUICK_ACTIONS = {
+    "latte": ("cmd:theme_latte", "Switch Tema -> Catppuccin Latte (Day)", "weather-clear", "Jalankan chino-theme latte"),
+    "mocha": ("cmd:theme_mocha", "Switch Tema -> Catppuccin Mocha (Night)", "weather-clear-night", "Jalankan chino-theme mocha"),
+    "theme": ("cmd:theme_toggle", "Toggle Tema Chino (Latte <-> Mocha)", "preferences-desktop-theme", "Jalankan chino-theme toggle"),
+    "tiling": ("cmd:tiling_toggle", "Toggle Krohnkite Window Tiling", "view-grid", "Aktif/nonaktifkan auto-tiling KWin"),
+    "devenv": ("cmd:devenv_status", "Cek Status DevEnv Docker Stack", "utilities-terminal", "Tampilkan notifikasi container aktif"),
+    "vesktop": ("cmd:vesktop_focus", "Buka / Fokus Jendela Vesktop", "vesktop", "Fokuskan atau jalankan Vesktop"),
+    "vesktop-blur": ("cmd:vesktop_blur", "Toggle Vesktop Better Blur DX Mode", "preferences-desktop-effects", "Aktif/nonaktifkan mode kaca KDE di Vesktop"),
+    "rpc": ("cmd:rpc_toggle", "Toggle Vesktop Rich Presence Daemon", "media-playback-start", "Aktif/nonaktifkan chino-discord-rpc.service"),
+    "ringkas": ("cmd:clip_summarize", "Ringkas Teks Clipboard via Chino AI", "edit-copy", "Ringkas chat/artikel yang disalin & salin balik ke clipboard"),
+}
+
+
+def ask_chino_async(question: str) -> None:
+    def worker() -> None:
+        try:
+            payload = json.dumps({
+                "provider": "ollama",
+                "model": "gemma4:e4b",
+                "use_tools": True,
+                "messages": [{"role": "user", "content": question}],
+            }).encode("utf-8")
+            req = urllib.request.Request(
+                AGENT_CHAT_URL,
+                data=payload,
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            reply = (data.get("reply") or "").strip()
+            if reply:
+                subprocess.run(["wl-copy"], input=reply.encode("utf-8"), check=False, timeout=4)
+                short = reply[:260] + ("…" if len(reply) > 260 else "")
+                subprocess.Popen(["notify-send", "-a", "Chino AI", "Chino AI (disalin ke clipboard)", short])
+                return
+        except Exception as e:
+            subprocess.Popen(["notify-send", "-a", "Chino AI", "Chino AI Error", str(e)[:180]])
+
+    threading.Thread(target=worker, daemon=True).start()
+
+
+class ChinoFallbackRunner(dbus.service.Object):
+    def __init__(self, bus):
+        super().__init__(bus, OBJ_PATH)
+
+    @dbus.service.method(IFACE, in_signature="s", out_signature="a(sssida{sv})")
+    def Match(self, query: str):
+        q = query.strip()
+        if len(q) < 2:
+            return []
+        if q.startswith(("=", "/", "~", "!")):
+            return []
+        low = q.lower()
+
+        results = []
+
+        # Direct quick actions
+        for key, (mid, title, icon, sub) in QUICK_ACTIONS.items():
+            if low == key or low.startswith(f"chino {key}"):
+                results.append((
+                    mid,
+                    title,
+                    icon,
+                    100,  # ExactMatch
+                    0.95,
+                    {"subtext": sub, "category": "Chino Workstation"},
+                ))
+
+        # Direct Chino AI query prefix (`ai: ...` / `chino: ...` / `ask: ...` / `balas: ...`)
+        for pfx in ("balas:", "reply:"):
+            if low.startswith(pfx):
+                instr = q[len(pfx):].strip() or "buatkan balasan yang ramah dan ringkas"
+                results.append((
+                    f"reply:{instr}",
+                    f'Draft Balasan Clipboard (Chino AI): "{instr}"',
+                    "mail-reply-sender",
+                    100,
+                    0.96,
+                    {"subtext": "Baca pesan di clipboard -> buat draft balasan & salin ulang", "category": "Chino AI"},
+                ))
+                return results
+
+        for pfx in ("ai:", "chino:", "ask:"):
+            if low.startswith(pfx):
+                prompt = q[len(pfx):].strip()
+                if prompt:
+                    enc = urllib.parse.quote_plus(prompt)
+                    results.append((
+                        f"direct:{prompt}",
+                        f'Tanya Chino AI (33 Tools): "{prompt}"',
+                        "dialog-messages",
+                        100,
+                        0.96,
+                        {"subtext": "Jawab via Chino AI Bridge + salin ke clipboard", "category": "Chino AI"},
+                    ))
+                    results.append((
+                        f"ai:{enc}",
+                        f'Buka di Open WebUI: "{prompt}"',
+                        "internet-web-browser",
+                        50,
+                        0.50,
+                        {"subtext": "http://localhost:3000", "category": "Chino AI"},
+                    ))
+                return results
+
+        for prefix in ("gg:", "g:", "google:", "yt:", "archwiki:", "arch:"):
+            if low.startswith(prefix):
+                return results
+
+        enc = urllib.parse.quote_plus(q)
+        results.extend([
+            (
+                f"direct:{q}",
+                f'Tanya Langsung Chino AI: "{q}"',
+                "dialog-messages",
+                30,
+                0.15,
+                {"subtext": "Kirim ke Chino AI Agent (jawaban di notifikasi + clipboard)", "category": "Web & AI"},
+            ),
+            (
+                f"ai:{enc}",
+                f'Buka di Open WebUI: "{q}"',
+                "dialog-messages",
+                30,
+                0.14,
+                {"subtext": "Buka di Open WebUI (localhost:3000)", "category": "Web & AI"},
+            ),
+            (
+                f"google:{enc}",
+                f'Cari di Google: "{q}"',
+                "im-google",
+                30,
+                0.13,
+                {"subtext": "Buka pencarian Google di browser", "category": "Web & AI"},
+            ),
+            (
+                f"wiki:{enc}",
+                f'Cari di Arch Wiki: "{q}"',
+                "help-browser",
+                30,
+                0.12,
+                {"subtext": "Cari dokumentasi resmi Arch Linux", "category": "Web & AI"},
+            ),
+        ])
+        return results
+
+    @dbus.service.method(IFACE, out_signature="a(sss)")
+    def Actions(self):
+        return []
+
+    @dbus.service.method(IFACE, in_signature="ss", out_signature="")
+    def Run(self, match_id: str, action_id: str):
+        if match_id.startswith("direct:"):
+            prompt = match_id[7:]
+            subprocess.Popen(["notify-send", "-a", "Chino AI", "Memproses…", prompt[:120]])
+            ask_chino_async(prompt)
+            return
+        if match_id.startswith("reply:"):
+            instr = match_id[6:]
+            try:
+                clip = subprocess.check_output(["wl-paste", "--no-newline"], text=True, timeout=2).strip()
+            except Exception:
+                clip = ""
+            if not clip:
+                subprocess.Popen(["notify-send", "-a", "Chino AI", "Clipboard Kosong", "Salin pesan Discord terlebih dahulu."])
+                return
+            prompt = (
+                f"Buatkan draf balasan singkat, natural, dan siap kirim untuk pesan berikut sesuai arahan: {instr}\n\n"
+                f"Pesan:\n{clip[:3000]}\n\nBerikan HANYA teks balasannya saja."
+            )
+            subprocess.Popen(["notify-send", "-a", "Chino AI", "Menyusun Balasan…", instr[:100]])
+            ask_chino_async(prompt)
+            return
+        if match_id == "cmd:clip_summarize":
+            try:
+                clip = subprocess.check_output(["wl-paste", "--no-newline"], text=True, timeout=2).strip()
+            except Exception:
+                clip = ""
+            if not clip:
+                subprocess.Popen(["notify-send", "-a", "Chino AI", "Clipboard Kosong", "Salin percakapan Discord terlebih dahulu."])
+                return
+            prompt = f"Ringkas poin-poin utama dari teks/percakapan berikut secara padat dalam bahasa Indonesia:\n\n{clip[:4000]}"
+            subprocess.Popen(["notify-send", "-a", "Chino AI", "Meringkas Clipboard…", f"{len(clip)} karakter"])
+            ask_chino_async(prompt)
+            return
+        if match_id == "cmd:vesktop_focus":
+            subprocess.Popen([
+                "bash", "-c",
+                "wid=$(kdotool search --class vesktop 2>/dev/null | head -n1); "
+                "if [ -n \"$wid\" ]; then kdotool windowactivate \"$wid\"; else nohup vesktop >/dev/null 2>&1 & fi",
+            ])
+            return
+        if match_id == "cmd:vesktop_blur":
+            subprocess.Popen(["python3", "/home/gorudentaiga/.local/bin/chino-theme", "vesktop-blur", "toggle"])
+            return
+        if match_id == "cmd:rpc_toggle":
+            subprocess.Popen([
+                "bash", "-c",
+                "if systemctl --user is-active --quiet chino-discord-rpc.service; then "
+                "systemctl --user stop chino-discord-rpc.service; "
+                "notify-send -a 'Chino RPC' 'Vesktop Rich Presence' 'Dimatikan (OFF)'; "
+                "else systemctl --user start chino-discord-rpc.service; "
+                "notify-send -a 'Chino RPC' 'Vesktop Rich Presence' 'Aktif (ON)'; fi",
+            ])
+            return
+        if match_id == "cmd:theme_latte":
+            subprocess.Popen(["chino-theme", "latte"])
+            return
+        if match_id == "cmd:theme_mocha":
+            subprocess.Popen(["chino-theme", "mocha"])
+            return
+        if match_id == "cmd:theme_toggle":
+            subprocess.Popen(["chino-theme", "toggle"])
+            return
+        if match_id == "cmd:tiling_toggle":
+            subprocess.Popen([
+                "bash", "-c",
+                "k=$(kreadconfig6 --file kwinrc --group Plugins --key karouselEnabled --default false); "
+                "r=$(kreadconfig6 --file kwinrc --group Plugins --key krohnkiteEnabled --default false); "
+                "if [ \"$k\" = true ] || [ \"$r\" = true ]; then "
+                "kwriteconfig6 --file kwinrc --group Plugins --key karouselEnabled false; "
+                "kwriteconfig6 --file kwinrc --group Plugins --key krohnkiteEnabled false; "
+                "msg='Tiling: OFF'; "
+                "elif [ -d /usr/share/kwin/scripts/karousel ]; then "
+                "kwriteconfig6 --file kwinrc --group Plugins --key karouselEnabled true; "
+                "kwriteconfig6 --file kwinrc --group Plugins --key krohnkiteEnabled false; "
+                "msg='Karousel Tiling: ON'; "
+                "else "
+                "kwriteconfig6 --file kwinrc --group Plugins --key krohnkiteEnabled true; "
+                "msg='Krohnkite Tiling: ON'; fi; "
+                "qdbus6 org.kde.KWin /KWin reconfigure; "
+                "notify-send -a 'KWin Tiling' 'Window Tiling' \"$msg\"",
+            ])
+            return
+        if match_id == "cmd:devenv_status":
+            subprocess.Popen([
+                "bash", "-c",
+                "out=$(docker ps --filter name=dev- --format '{{.Names}}: {{.Status}}' | tr '\\n' '; '); "
+                "notify-send -a 'DevEnv' 'Container Aktif' \"${out:-Semua container berhenti}\"",
+            ])
+            return
+        if match_id.startswith("ai:"):
+            url = f"http://localhost:3000/?q={match_id[3:]}"
+        elif match_id.startswith("google:"):
+            url = f"https://www.google.com/search?q={match_id[7:]}"
+        elif match_id.startswith("wiki:"):
+            url = f"https://wiki.archlinux.org/index.php?search={match_id[5:]}"
+        else:
+            return
+        subprocess.Popen(["xdg-open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def main():
+    dbus.mainloop.glib.DBusGMainLoop(set_as_default=True)
+    session_bus = dbus.SessionBus()
+    _bus_name = dbus.service.BusName(BUS_NAME, session_bus)
+    _runner = ChinoFallbackRunner(session_bus)
+    GLib.MainLoop().run()
+
+
+if __name__ == "__main__":
+    main()

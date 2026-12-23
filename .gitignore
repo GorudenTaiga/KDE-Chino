@@ -1,0 +1,21 @@
+__pycache__/
+*.pyc
+repos/
+*.bak
+.DS_Store
+
+# Secrets, environment files & runtime states
+.env
+.env.*
+!.env.example
+providers.env
+*secret*
+*token*
+*credentials*
+*.key
+*.pem
+*.log
+Cached Theme.pak
+history.json
+cache.json
+drafts.json

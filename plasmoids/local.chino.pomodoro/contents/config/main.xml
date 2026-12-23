@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="bgColor" type="String">
+      <default>#ee1e1e2e</default>
+    </entry>
+    <entry name="surfaceColor" type="String">
+      <default>#cc313244</default>
+    </entry>
+    <entry name="borderColor" type="String">
+      <default>#70b4befe</default>
+    </entry>
+    <entry name="accentColor" type="String">
+      <default>#b4befe</default>
+    </entry>
+    <entry name="textColor" type="String">
+      <default>#cdd6f4</default>
+    </entry>
+    <entry name="subtextColor" type="String">
+      <default>#a6adc8</default>
+    </entry>
+    <entry name="autoDnd" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="autoMusic" type="Bool">
+      <default>false</default>
+    </entry>
+    <entry name="focusMinutes" type="Int">
+      <default>25</default>
+    </entry>
+    <entry name="shortBreakMinutes" type="Int">
+      <default>5</default>
+    </entry>
+    <entry name="longBreakMinutes" type="Int">
+      <default>15</default>
+    </entry>
+  </group>
+</kcfg>

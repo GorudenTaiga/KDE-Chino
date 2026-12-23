@@ -1,0 +1,23 @@
+[general]
+fullscreen = false
+early-exit = true
+initial-tool = "arrow"
+copy-command = "wl-copy"
+output-filename = "~/Pictures/Screenshots/satty-%Y%m%d-%H%M%S.png"
+annotation-size-factor = 1.0
+save-after-copy = true
+disable-notifications = false
+
+[font]
+family = "Nunito"
+style = "Bold"
+
+[color-palette]
+palette = [
+  "#74c7ec",
+  "#b4befe",
+  "#f38ba8",
+  "#a6e3a1",
+  "#f9e2af",
+  "#fab387",
+]

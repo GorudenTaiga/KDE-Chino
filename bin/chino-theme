@@ -1,0 +1,553 @@
+#!/usr/bin/env python3
+"""1-Click Catppuccin Latte (Rabbit House Day) <-> Mocha (Night) Full Ecosystem Switcher."""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+HOME = Path.home()
+STATE_FILE = HOME / ".config/chino-theme-state"
+KV_CONF = HOME / ".config/Kvantum/kvantum.kvconfig"
+CODE_SETTINGS = HOME / ".config/Code - OSS/User/settings.json"
+KITTY_CONF = HOME / ".config/kitty/kitty.conf"
+TOP_PRESET = HOME / ".config/panel-colorizer/presets/Catppuccin-Chino-TopBar/settings.json"
+DOCK_PRESET = HOME / ".config/panel-colorizer/presets/Catppuccin-Chino-Dock/settings.json"
+GTK3_INI = HOME / ".config/gtk-3.0/settings.ini"
+GTK4_INI = HOME / ".config/gtk-4.0/settings.ini"
+BTOP_CONF = HOME / ".config/btop/btop.conf"
+YAZI_THEME = HOME / ".config/yazi/theme.toml"
+YAZI_SRC_DIR = HOME / "Projects/arch-setup/configs/yazi"
+DELTA_CURRENT = HOME / ".config/delta/current.gitconfig"
+NVIM_THEME_LUA = HOME / ".config/nvim/lua/chino_theme.lua"
+CHROMIUM_DIR = HOME / ".config/chromium"
+CHROMIUM_NEWTAB_STATE = HOME / ".local/share/chino-chromium-newtab/theme-state.json"
+FASTFETCH_CONF = HOME / ".config/fastfetch/config.jsonc"
+WP_DIR = HOME / "Pictures/Wallpapers"
+VESKTOP_DIR = HOME / ".config/vesktop"
+VESKTOP_APP_SETTINGS = VESKTOP_DIR / "settings.json"
+VESKTOP_VENCORD_SETTINGS = VESKTOP_DIR / "settings/settings.json"
+VESKTOP_QUICK_CSS = VESKTOP_DIR / "settings/quickCss.css"
+VESKTOP_LATTE_LIVE = VESKTOP_DIR / "themes/.chino-latte-live.css"
+VESKTOP_BLUR_LIVE = VESKTOP_DIR / "themes/.chino-blur-live.css"
+VESKTOP_BLUR_STATE = HOME / ".config/chino-vesktop-blur"
+CHINO_MARKER_START = "/* === CHINO-THEME:START === */"
+CHINO_MARKER_END = "/* === CHINO-THEME:END === */"
+
+THEMES = {
+    "mocha": {
+        "kde_scheme": "CatppuccinMochaSapphire",
+        "kvantum": "catppuccin-mocha-sapphire",
+        "icons": "Tela-circle-blue-dark",
+        "code_theme": "Catppuccin Mocha",
+        "code_icons": "catppuccin-mocha",
+        "gtk_dark": "1",
+        "gtk_theme": "catppuccin-mocha-sapphire-standard+default",
+        "gtk_cursor": "catppuccin-mocha-sapphire-cursors",
+        "panel_bg": "#1e1e2e",
+        "panel_alpha": 0.68,
+        "widget_bg": "#313244",
+        "widget_alpha": 0.56,
+        "top_border": "#74c7ec",
+        "widget_border": "#f5c2e7",
+        "dock_border": "#b4befe",
+        "kitty_bg": "#1e1e2e",
+        "kitty_fg": "#cdd6f4",
+        "kitty_cursor": "#74c7ec",
+        "di_theme": "chino",
+        "glass_bg": "#de1e1e2e",
+        "glass_bg_strong": "#ee1e1e2e",
+        "glass_surface": "#cc313244",
+        "glass_input": "#5511111b",
+        "glass_border_sapphire": "#6674c7ec",
+        "glass_border_lavender": "#66b4befe",
+        "glass_accent": "#74c7ec",
+        "glass_accent_lavender": "#b4befe",
+        "glass_text": "#cdd6f4",
+        "glass_subtext": "#a6adc8",
+        "glass_dim": "#585b70",
+        "glass_weekend": "#f38ba8",
+        "user_bubble_text": "#11111b",
+        "card_bg": "#e61e1e2e",
+        "card_caption": "#cdd6f4",
+        "wp_m2": f"file://{WP_DIR / 'chino-kafuu-mocha-16x10.png'}",
+        "btop_theme": "/usr/share/btop/themes/catppuccin_mocha.theme",
+        "label": "Catppuccin Mocha (Night)",
+    },
+    "latte": {
+        "kde_scheme": "CatppuccinLatteSapphire",
+        "kvantum": "catppuccin-latte-sapphire",
+        "icons": "Tela-circle-blue",
+        "code_theme": "Catppuccin Latte",
+        "code_icons": "catppuccin-latte",
+        "gtk_dark": "0",
+        "gtk_theme": "Breeze",
+        "gtk_cursor": "catppuccin-mocha-sapphire-cursors",
+        "panel_bg": "#eff1f5",
+        "panel_alpha": 0.76,
+        "widget_bg": "#dce0e8",
+        "widget_alpha": 0.62,
+        "top_border": "#209fb5",
+        "widget_border": "#ea76cb",
+        "dock_border": "#7287fd",
+        "kitty_bg": "#eff1f5",
+        "kitty_fg": "#4c4f69",
+        "kitty_cursor": "#209fb5",
+        "di_theme": "chino-latte",
+        "glass_bg": "#e6eff1f5",
+        "glass_bg_strong": "#f0eff1f5",
+        "glass_surface": "#d9dce0e8",
+        "glass_input": "#ccf5f7fa",
+        "glass_border_sapphire": "#88209fb5",
+        "glass_border_lavender": "#887287fd",
+        "glass_accent": "#209fb5",
+        "glass_accent_lavender": "#7287fd",
+        "glass_text": "#4c4f69",
+        "glass_subtext": "#6c6f85",
+        "glass_dim": "#9ca0b0",
+        "glass_weekend": "#d20f39",
+        "user_bubble_text": "#eff1f5",
+        "card_bg": "#eef6fb",
+        "card_caption": "#313244",
+        "wp_m2": f"file://{WP_DIR / 'chino-kafuu-2k.png'}",
+        "btop_theme": "/usr/share/btop/themes/catppuccin_latte.theme",
+        "label": "Catppuccin Latte (Rabbit House Day)",
+    },
+}
+
+
+def current_mode() -> str:
+    if STATE_FILE.is_file():
+        v = STATE_FILE.read_text(encoding="utf-8").strip().lower()
+        if v in THEMES:
+            return v
+    return "mocha"
+
+
+def update_gtk_settings(path: Path, dark_val: str, gtk_theme: str, cursor_name: str) -> None:
+    if not path.parent.is_dir():
+        path.parent.mkdir(parents=True, exist_ok=True)
+    has_gtk_theme = (
+        (HOME / ".local/share/themes" / gtk_theme).is_dir()
+        or Path(f"/usr/share/themes/{gtk_theme}").is_dir()
+    )
+    resolved_theme = gtk_theme if has_gtk_theme else "Breeze"
+    updates = {
+        "gtk-application-prefer-dark-theme": dark_val,
+        "gtk-cursor-theme-name": cursor_name,
+        "gtk-font-name": "Nunito 10",
+    }
+    if path.parent.name == "gtk-3.0":
+        updates["gtk-theme-name"] = resolved_theme
+    txt = path.read_text(encoding="utf-8", errors="ignore") if path.is_file() else "[Settings]\n"
+    if "[Settings]" not in txt:
+        txt = "[Settings]\n" + txt
+    for key, val in updates.items():
+        if re.search(rf"^{re.escape(key)}\s*=", txt, flags=re.M):
+            txt = re.sub(rf"^{re.escape(key)}\s*=.*$", f"{key}={val}", txt, flags=re.M)
+        else:
+            txt = txt.replace("[Settings]", f"[Settings]\n{key}={val}", 1)
+    path.write_text(txt, encoding="utf-8")
+
+
+def apply_mode(mode: str, quiet: bool = False) -> None:
+    t = THEMES[mode]
+
+    # 1. KDE Color scheme & icons
+    subprocess.run(["plasma-apply-colorscheme", t["kde_scheme"]], check=False)
+    icon_theme = t["icons"]
+    if not Path(f"/usr/share/icons/{icon_theme}").is_dir():
+        icon_theme = "Tela-circle-blue-dark"
+    subprocess.run(
+        ["kwriteconfig6", "--file", "kdeglobals", "--group", "Icons", "--key", "Theme", icon_theme],
+        check=False,
+    )
+
+    # 2. Kvantum & GTK
+    KV_CONF.parent.mkdir(parents=True, exist_ok=True)
+    KV_CONF.write_text(f"[General]\ntheme={t['kvantum']}\n", encoding="utf-8")
+    update_gtk_settings(GTK3_INI, t["gtk_dark"], t["gtk_theme"], t["gtk_cursor"])
+    update_gtk_settings(GTK4_INI, t["gtk_dark"], t["gtk_theme"], t["gtk_cursor"])
+
+    # 2b. Yazi flavor theme
+    yazi_src = YAZI_SRC_DIR / ("theme-latte.toml" if mode == "latte" else "theme-mocha.toml")
+    if yazi_src.is_file():
+        YAZI_THEME.parent.mkdir(parents=True, exist_ok=True)
+        YAZI_THEME.write_text(yazi_src.read_text(encoding="utf-8"), encoding="utf-8")
+
+    # 3. Code-OSS settings
+    if CODE_SETTINGS.is_file():
+        try:
+            cs = json.loads(CODE_SETTINGS.read_text(encoding="utf-8"))
+            cs["workbench.colorTheme"] = t["code_theme"]
+            cs["workbench.iconTheme"] = t["code_icons"]
+            CODE_SETTINGS.write_text(json.dumps(cs, indent=2) + "\n", encoding="utf-8")
+        except Exception:
+            pass
+
+    # 4. Kitty colors (reload live via SIGUSR1!)
+    if KITTY_CONF.is_file():
+        txt = KITTY_CONF.read_text(encoding="utf-8")
+        txt = re.sub(r"^foreground\s+#[0-9a-fA-F]+", f"foreground              {t['kitty_fg']}", txt, flags=re.M)
+        txt = re.sub(r"^background\s+#[0-9a-fA-F]+", f"background              {t['kitty_bg']}", txt, flags=re.M)
+        txt = re.sub(r"^cursor\s+#[0-9a-fA-F]+", f"cursor                  {t['kitty_cursor']}", txt, flags=re.M)
+        txt = re.sub(
+            r"^cursor_trail_color\s+#[0-9a-fA-F]+",
+            f"cursor_trail_color           {t['kitty_cursor']}",
+            txt,
+            flags=re.M,
+        )
+        KITTY_CONF.write_text(txt, encoding="utf-8")
+        subprocess.run(["pkill", "-USR1", "-x", "kitty"], check=False)
+
+    # 5. btop theme (if theme file exists)
+    if BTOP_CONF.is_file() and Path(t["btop_theme"]).is_file():
+        try:
+            bt = BTOP_CONF.read_text(encoding="utf-8")
+            bt = re.sub(r'^color_theme\s*=.*$', f'color_theme = "{t["btop_theme"]}"', bt, flags=re.M)
+            BTOP_CONF.write_text(bt, encoding="utf-8")
+        except Exception:
+            pass
+
+    # 5b. Vesktop live theme sync (Mocha <-> Latte via quickCss.css hot-reload + splash colors)
+    sync_vesktop(mode)
+
+    # 5c. Git Delta, Neovim, Fastfetch, and Chromium theme sync
+    sync_delta(mode)
+    sync_nvim(mode)
+    sync_fastfetch(mode)
+    sync_chromium(mode)
+
+    # 6. Panel Colorizer presets (Chino Frosted Glass + Sakura/Sapphire pastel border)
+    top_cfg = dock_cfg = None
+    if TOP_PRESET.is_file():
+        top_cfg = json.loads(TOP_PRESET.read_text(encoding="utf-8"))
+        gs = top_cfg["globalSettings"]
+        pn = gs["panel"]["normal"]
+        pn["blurBehind"] = True
+        pn["backgroundColor"]["custom"] = t["panel_bg"]
+        pn["backgroundColor"]["alpha"] = t["panel_alpha"]
+        pn["border"]["color"]["custom"] = t["top_border"]
+        wn = gs["widgets"]["normal"]
+        wn["blurBehind"] = True
+        wn["backgroundColor"]["custom"] = t["widget_bg"]
+        wn["backgroundColor"]["alpha"] = t["widget_alpha"]
+        wn["border"]["color"]["custom"] = t["widget_border"]
+        wn["border"]["color"]["alpha"] = 0.34
+        TOP_PRESET.write_text(json.dumps(top_cfg, indent=2), encoding="utf-8")
+    if DOCK_PRESET.is_file():
+        dock_cfg = json.loads(DOCK_PRESET.read_text(encoding="utf-8"))
+        pn = dock_cfg["globalSettings"]["panel"]["normal"]
+        pn["blurBehind"] = True
+        pn["backgroundColor"]["custom"] = t["panel_bg"]
+        pn["backgroundColor"]["alpha"] = t["panel_alpha"]
+        pn["border"]["color"]["custom"] = t["dock_border"]
+        DOCK_PRESET.write_text(json.dumps(dock_cfg, indent=2), encoding="utf-8")
+
+    # 7. Sync Panels + All Custom Chino Plasmoids + Dynamic Island live via Plasma JS
+    top_js = json.dumps(json.dumps(top_cfg["globalSettings"])) if top_cfg else "null"
+    dock_js = json.dumps(json.dumps(dock_cfg["globalSettings"])) if dock_cfg else "null"
+    t_js = json.dumps(t)
+
+    js = f"""
+var T = {t_js};
+var topSettings = {top_js};
+var dockSettings = {dock_js};
+
+function styleWidget(w) {{
+    var tp = w.type;
+    if (tp === 'luisbocanegra.panel.colorizer') {{
+        if (topSettings && dockSettings) {{
+            w.currentConfigGroup = ['General'];
+            var isTop = (typeof w.containment === 'function' ? false : false);
+        }}
+    }} else if (tp === 'com.arvin.dynamicisland') {{
+        w.currentConfigGroup = ['General'];
+        w.writeConfig('theme', T.di_theme);
+    }} else if (tp === 'local.chino.glasscalendar') {{
+        w.currentConfigGroup = ['General'];
+        w.writeConfig('bgColor', T.glass_bg);
+        w.writeConfig('borderColor', T.glass_border_sapphire);
+        w.writeConfig('accentColor', T.glass_accent);
+        w.writeConfig('textColor', T.glass_text);
+        w.writeConfig('dimColor', T.glass_dim);
+        w.writeConfig('weekendColor', T.glass_weekend);
+    }} else if (tp === 'local.chino.glassnote') {{
+        w.currentConfigGroup = ['General'];
+        w.writeConfig('bgColor', T.glass_bg);
+        w.writeConfig('borderColor', T.glass_border_lavender);
+        w.writeConfig('accentColor', T.glass_accent_lavender);
+        w.writeConfig('textColor', T.glass_text);
+    }} else if (tp === 'local.chino.ai') {{
+        w.currentConfigGroup = ['General'];
+        w.writeConfig('bgColor', T.glass_bg_strong);
+        w.writeConfig('surfaceColor', T.glass_surface);
+        w.writeConfig('inputBgColor', T.glass_input);
+        w.writeConfig('borderColor', T.glass_border_sapphire);
+        w.writeConfig('accentColor', T.glass_accent);
+        w.writeConfig('textColor', T.glass_text);
+        w.writeConfig('subtextColor', T.glass_subtext);
+        w.writeConfig('userBubbleTextColor', T.user_bubble_text);
+    }} else if (tp === 'local.chino.devdock') {{
+        w.currentConfigGroup = ['General'];
+        w.writeConfig('bgColor', T.glass_bg_strong);
+        w.writeConfig('surfaceColor', T.glass_surface);
+        w.writeConfig('inputBgColor', T.glass_input);
+        w.writeConfig('borderColor', T.glass_border_sapphire);
+        w.writeConfig('accentColor', T.glass_accent);
+        w.writeConfig('textColor', T.glass_text);
+        w.writeConfig('subtextColor', T.glass_subtext);
+    }} else if (tp === 'local.chino.pomodoro') {{
+        w.currentConfigGroup = ['General'];
+        w.writeConfig('bgColor', T.glass_bg_strong);
+        w.writeConfig('surfaceColor', T.glass_surface);
+        w.writeConfig('borderColor', T.glass_border_lavender);
+        w.writeConfig('accentColor', T.glass_accent_lavender);
+        w.writeConfig('textColor', T.glass_text);
+        w.writeConfig('subtextColor', T.glass_subtext);
+    }} else if (tp === 'local.chino.dailyscrum') {{
+        w.currentConfigGroup = ['General'];
+        w.writeConfig('bgColor', T.glass_bg);
+        w.writeConfig('surfaceColor', T.glass_surface);
+        w.writeConfig('inputBgColor', T.glass_input);
+        w.writeConfig('borderColor', T.glass_border_sapphire);
+        w.writeConfig('accentColor', T.glass_accent);
+        w.writeConfig('textColor', T.glass_text);
+        w.writeConfig('subtextColor', T.glass_subtext);
+    }} else if (tp === 'local.chino.photocard') {{
+        w.currentConfigGroup = ['General'];
+        w.writeConfig('cardBgColor', T.card_bg);
+        w.writeConfig('captionColor', T.card_caption);
+    }} else if (tp === 'local.chino.mascot') {{
+        w.currentConfigGroup = ['General'];
+        w.writeConfig('bgColor', T.glass_bg_strong);
+        w.writeConfig('surfaceColor', T.glass_surface);
+        w.writeConfig('borderColor', T.glass_border_sapphire);
+        w.writeConfig('accentColor', T.glass_accent);
+        w.writeConfig('textColor', T.glass_text);
+        w.writeConfig('subtextColor', T.glass_subtext);
+    }}
+}}
+
+var ps = panels();
+for (var i = 0; i < ps.length; i++) {{
+    var p = ps[i];
+    var ws = p.widgets();
+    for (var j = 0; j < ws.length; j++) {{
+        var w = ws[j];
+        if (w.type === 'luisbocanegra.panel.colorizer' && topSettings && dockSettings) {{
+            w.currentConfigGroup = ['General'];
+            w.writeConfig('globalSettings', p.location === 'top' ? topSettings : dockSettings);
+            w.writeConfig('isEnabled', true);
+        }} else {{
+            styleWidget(w);
+        }}
+    }}
+}}
+
+var ds = desktops();
+for (var i = 0; i < ds.length; i++) {{
+    var d = ds[i];
+    if (d.wallpaperPlugin === 'org.kde.image' && T.wp_m2) {{
+        d.currentConfigGroup = ['Wallpaper', 'org.kde.image', 'General'];
+        d.writeConfig('Image', T.wp_m2);
+    }}
+    var dw = d.widgets();
+    for (var j = 0; j < dw.length; j++) {{
+        styleWidget(dw[j]);
+    }}
+}}
+"""
+    subprocess.run(
+        ["qdbus6", "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.evaluateScript", js],
+        check=False,
+    )
+
+    STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    STATE_FILE.write_text(mode + "\n", encoding="utf-8")
+    if not quiet:
+        subprocess.run(["notify-send", "-a", "Chino Theme", "Tema Diubah", t["label"]], check=False)
+    print(f"Applied: {t['label']}")
+
+
+def vesktop_blur_enabled() -> bool:
+    if VESKTOP_BLUR_STATE.is_file():
+        return VESKTOP_BLUR_STATE.read_text(encoding="utf-8").strip().lower() in ("1", "true", "on")
+    if VESKTOP_APP_SETTINGS.is_file():
+        try:
+            return bool(json.loads(VESKTOP_APP_SETTINGS.read_text(encoding="utf-8")).get("transparent"))
+        except Exception:
+            pass
+    return False
+
+
+def sync_vesktop(mode: str, blur_enabled: bool | None = None) -> None:
+    """Hot-reload Vesktop theme colors via quickCss.css without restarting Vesktop."""
+    if not VESKTOP_DIR.is_dir():
+        return
+    if blur_enabled is None:
+        blur_enabled = vesktop_blur_enabled()
+
+    chunks: list[str] = []
+    if mode == "latte" and VESKTOP_LATTE_LIVE.is_file():
+        chunks.append(VESKTOP_LATTE_LIVE.read_text(encoding="utf-8").strip())
+    if blur_enabled and VESKTOP_BLUR_LIVE.is_file():
+        chunks.append(VESKTOP_BLUR_LIVE.read_text(encoding="utf-8").strip())
+
+    existing = VESKTOP_QUICK_CSS.read_text(encoding="utf-8") if VESKTOP_QUICK_CSS.is_file() else ""
+    stripped = re.sub(
+        rf"{re.escape(CHINO_MARKER_START)}.*?{re.escape(CHINO_MARKER_END)}\n*",
+        "",
+        existing,
+        flags=re.S,
+    ).strip()
+
+    parts = []
+    if stripped:
+        parts.append(stripped)
+    if chunks:
+        managed = CHINO_MARKER_START + "\n" + "\n\n".join(chunks) + "\n" + CHINO_MARKER_END
+        parts.append(managed)
+
+    VESKTOP_QUICK_CSS.parent.mkdir(parents=True, exist_ok=True)
+    VESKTOP_QUICK_CSS.write_text(("\n\n".join(parts) + "\n") if parts else "", encoding="utf-8")
+
+    # Ensure Vencord uses quickCss & splash colors stay synced for next launch
+    if VESKTOP_VENCORD_SETTINGS.is_file():
+        try:
+            vs = json.loads(VESKTOP_VENCORD_SETTINGS.read_text(encoding="utf-8"))
+            if not vs.get("useQuickCss"):
+                vs["useQuickCss"] = True
+                VESKTOP_VENCORD_SETTINGS.write_text(json.dumps(vs, indent=4), encoding="utf-8")
+        except Exception:
+            pass
+
+    if VESKTOP_APP_SETTINGS.is_file():
+        try:
+            app_s = json.loads(VESKTOP_APP_SETTINGS.read_text(encoding="utf-8"))
+            app_s["splashColor"] = "rgb(76, 79, 105)" if mode == "latte" else "rgb(205, 214, 244)"
+            app_s["splashBackground"] = "rgb(239, 241, 245)" if mode == "latte" else "rgb(17, 17, 27)"
+            app_s["transparent"] = bool(blur_enabled)
+            VESKTOP_APP_SETTINGS.write_text(json.dumps(app_s, indent=4), encoding="utf-8")
+        except Exception:
+            pass
+
+
+def sync_delta(mode: str) -> None:
+    DELTA_CURRENT.parent.mkdir(parents=True, exist_ok=True)
+    feature = "catppuccin-latte" if mode == "latte" else "catppuccin-mocha"
+    DELTA_CURRENT.write_text(f"[delta]\n\tfeatures = {feature}\n", encoding="utf-8")
+
+
+def sync_nvim(mode: str) -> None:
+    if not (HOME / ".config/nvim").is_dir():
+        return
+    NVIM_THEME_LUA.parent.mkdir(parents=True, exist_ok=True)
+    flavour = "latte" if mode == "latte" else "mocha"
+    NVIM_THEME_LUA.write_text(
+        f'-- Managed by chino-theme (catppuccin flavour: "mocha" or "latte")\n'
+        f'return {{\n  flavour = "{flavour}",\n}}\n',
+        encoding="utf-8",
+    )
+
+
+def sync_fastfetch(mode: str) -> None:
+    if not FASTFETCH_CONF.is_file():
+        return
+    t = THEMES[mode]
+    try:
+        cfg = json.loads(FASTFETCH_CONF.read_text(encoding="utf-8"))
+        color = cfg.setdefault("display", {}).setdefault("color", {})
+        color["keys"] = t["glass_accent"]
+        color["title"] = t["glass_accent_lavender"]
+        color["separator"] = t["widget_border"]
+        color["output"] = t["glass_text"]
+        FASTFETCH_CONF.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+    except Exception:
+        pass
+
+
+def sync_chromium(mode: str) -> None:
+    """Sync Chino New Tab live state + Chromium theme preferences when Chromium is closed."""
+    if CHROMIUM_NEWTAB_STATE.parent.is_dir():
+        CHROMIUM_NEWTAB_STATE.write_text(
+            json.dumps({"mode": "latte" if mode == "latte" else "mocha"}, indent=2) + "\n",
+            encoding="utf-8",
+        )
+    if not CHROMIUM_DIR.is_dir():
+        return
+    if subprocess.run(["pgrep", "-x", "chromium"], capture_output=True).returncode == 0:
+        return
+    color_scheme = 1 if mode == "latte" else 2
+    # Signed 32-bit ARGB: #209fb5 (-14639179) for Latte Sapphire, #74c7ec (-9123860) for Mocha Sapphire
+    user_color = -14639179 if mode == "latte" else -9123860
+    for pref_path in CHROMIUM_DIR.glob("*/Preferences"):
+        if not pref_path.is_file():
+            continue
+        try:
+            prefs = json.loads(pref_path.read_text(encoding="utf-8"))
+            theme = prefs.setdefault("browser", {}).setdefault("theme", {})
+            theme["color_scheme2"] = color_scheme
+            theme["user_color2"] = user_color
+            theme["follows_system_colors"] = False
+            prefs.setdefault("background_mode", {})["enabled"] = False
+            perf = prefs.setdefault("performance_tuning", {}).setdefault("high_efficiency_mode", {})
+            perf.setdefault("state", 1)
+            pref_path.write_text(json.dumps(prefs, separators=(",", ":")), encoding="utf-8")
+        except Exception:
+            pass
+
+
+def set_vesktop_blur(action: str) -> None:
+    cur = vesktop_blur_enabled()
+    if action == "status":
+        print(f"vesktop-blur: {'on' if cur else 'off'}")
+        return
+    if action == "toggle":
+        target = not cur
+    elif action in ("on", "true", "1"):
+        target = True
+    elif action in ("off", "false", "0"):
+        target = False
+    else:
+        print("Usage: chino-theme vesktop-blur [on|off|toggle|status]")
+        sys.exit(1)
+
+    VESKTOP_BLUR_STATE.parent.mkdir(parents=True, exist_ok=True)
+    VESKTOP_BLUR_STATE.write_text(("on" if target else "off") + "\n", encoding="utf-8")
+    sync_vesktop(current_mode(), blur_enabled=target)
+    msg = (
+        "Glass Blur DX: ON (restart Vesktop jika baru diaktifkan agar window transparent aktif)"
+        if target
+        else "Glass Blur DX: OFF (wallpaper statis penuh aktif)"
+    )
+    subprocess.run(["notify-send", "-a", "Chino Theme", "Vesktop Glass Mode", msg], check=False)
+    print(msg)
+
+
+def main() -> None:
+    arg = sys.argv[1].lower() if len(sys.argv) > 1 else "toggle"
+    if arg == "vesktop-blur":
+        sub = sys.argv[2].lower() if len(sys.argv) > 2 else "toggle"
+        set_vesktop_blur(sub)
+        return
+    if arg == "toggle":
+        mode = "latte" if current_mode() == "mocha" else "mocha"
+    elif arg == "auto":
+        mode = "mocha"
+        if mode == current_mode():
+            print("Already in mocha (default dark) mode")
+            return
+    elif arg in THEMES:
+        mode = arg
+    else:
+        print("Usage: chino-theme [latte|mocha|toggle|auto|vesktop-blur <on|off|toggle|status>]")
+        sys.exit(1)
+    apply_mode(mode, quiet=(arg == "auto"))
+
+
+if __name__ == "__main__":
+    main()

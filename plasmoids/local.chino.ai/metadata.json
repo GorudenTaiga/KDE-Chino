@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Custom Chino Rice"
+            }
+        ],
+        "Category": "Utilities",
+        "Description": "Built-in Chino AI assistant (Ollama local + BYOK OpenRouter/Custom API)",
+        "EnabledByDefault": true,
+        "Icon": "dialog-messages",
+        "Id": "local.chino.ai",
+        "License": "MIT",
+        "Name": "Chino AI",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}
