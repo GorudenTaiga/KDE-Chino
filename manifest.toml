@@ -24,6 +24,60 @@ template = true
 path = ".local/share/dbus-1/services/*.service"
 template = true
 
+# --- Ditulis ulang oleh chino-theme saat tema terang/gelap berganti ---
+[[rule]]
+path = ".config/kitty/theme.conf"
+mode = "once"
+
+[[rule]]
+path = ".config/Kvantum/kvantum.kvconfig"
+mode = "once"
+
+[[rule]]
+path = ".config/nvim/lua/chino_theme.lua"
+mode = "once"
+
+[[rule]]
+path = ".local/share/chino-chromium-newtab/theme-state.json"
+mode = "once"
+
+[[rule]]
+path = ".config/Code - OSS/User/settings.json"
+keep = [["workbench.colorTheme"]]
+
+[[rule]]
+path = ".config/fastfetch/config.jsonc"
+keep = [
+    ["display", "color", "keys"],
+    ["display", "color", "title"],
+    ["display", "color", "separator"],
+    ["display", "color", "output"],
+]
+
+[[rule]]
+path = ".config/panel-colorizer/presets/Catppuccin-Chino-TopBar/settings.json"
+keep = [
+    ["globalSettings", "panel", "normal", "backgroundColor", "custom"],
+    ["globalSettings", "panel", "normal", "backgroundColor", "alpha"],
+    ["globalSettings", "panel", "normal", "border", "color", "custom"],
+    ["globalSettings", "widgets", "normal", "backgroundColor", "custom"],
+    ["globalSettings", "widgets", "normal", "backgroundColor", "alpha"],
+    ["globalSettings", "widgets", "normal", "border", "color", "custom"],
+    ["globalSettings", "widgets", "normal", "border", "color", "alpha"],
+]
+
+[[rule]]
+path = ".config/panel-colorizer/presets/Catppuccin-Chino-Dock/settings.json"
+keep = [
+    ["globalSettings", "panel", "normal", "backgroundColor", "custom"],
+    ["globalSettings", "panel", "normal", "backgroundColor", "alpha"],
+    ["globalSettings", "panel", "normal", "border", "color", "custom"],
+]
+
+[[link]]
+src = "theme/palette.json"
+dst = ".local/share/chino/palette.json"
+
 [[link]]
 src = "assets/wallpapers"
 dst = "Pictures/Wallpapers"
@@ -80,6 +134,11 @@ dst = ".config/vesktop/userAssets/tray"
 [[link]]
 src = "assets/icons/vesktop-tray-unread.png"
 dst = ".config/vesktop/userAssets/trayUnread"
+
+[[link]]
+src = "home/.config/fastfetch/chino-cutout.png"
+dst = ".config/fastfetch/chino-logo.png"
+mode = "oneway"
 
 # --- Layar login (SDDM) ---
 [[link]]

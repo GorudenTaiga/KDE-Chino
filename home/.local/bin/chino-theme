@@ -10,10 +10,11 @@ import sys
 from pathlib import Path
 
 HOME = Path.home()
+PALETTE = HOME / ".local/share/chino/palette.json"
 STATE_FILE = HOME / ".config/chino-theme-state"
 KV_CONF = HOME / ".config/Kvantum/kvantum.kvconfig"
 CODE_SETTINGS = HOME / ".config/Code - OSS/User/settings.json"
-KITTY_CONF = HOME / ".config/kitty/kitty.conf"
+KITTY_THEME = HOME / ".config/kitty/theme.conf"
 TOP_PRESET = HOME / ".config/panel-colorizer/presets/Catppuccin-Chino-TopBar/settings.json"
 DOCK_PRESET = HOME / ".config/panel-colorizer/presets/Catppuccin-Chino-Dock/settings.json"
 GTK3_INI = HOME / ".config/gtk-3.0/settings.ini"
@@ -37,86 +38,19 @@ VESKTOP_BLUR_STATE = HOME / ".config/chino-vesktop-blur"
 CHINO_MARKER_START = "/* === CHINO-THEME:START === */"
 CHINO_MARKER_END = "/* === CHINO-THEME:END === */"
 
-THEMES = {
-    "mocha": {
-        "kde_scheme": "CatppuccinMochaSapphire",
-        "kvantum": "catppuccin-mocha-sapphire",
-        "icons": "Tela-circle-blue-dark",
-        "code_theme": "Catppuccin Mocha",
-        "code_icons": "catppuccin-mocha",
-        "gtk_dark": "1",
-        "gtk_theme": "catppuccin-mocha-sapphire-standard+default",
-        "gtk_cursor": "catppuccin-mocha-sapphire-cursors",
-        "panel_bg": "#1e1e2e",
-        "panel_alpha": 0.68,
-        "widget_bg": "#313244",
-        "widget_alpha": 0.56,
-        "top_border": "#74c7ec",
-        "widget_border": "#f5c2e7",
-        "dock_border": "#b4befe",
-        "kitty_bg": "#1e1e2e",
-        "kitty_fg": "#cdd6f4",
-        "kitty_cursor": "#74c7ec",
-        "di_theme": "chino",
-        "glass_bg": "#de1e1e2e",
-        "glass_bg_strong": "#ee1e1e2e",
-        "glass_surface": "#cc313244",
-        "glass_input": "#5511111b",
-        "glass_border_sapphire": "#6674c7ec",
-        "glass_border_lavender": "#66b4befe",
-        "glass_accent": "#74c7ec",
-        "glass_accent_lavender": "#b4befe",
-        "glass_text": "#cdd6f4",
-        "glass_subtext": "#a6adc8",
-        "glass_dim": "#585b70",
-        "glass_weekend": "#f38ba8",
-        "user_bubble_text": "#11111b",
-        "card_bg": "#e61e1e2e",
-        "card_caption": "#cdd6f4",
-        "wp_m2": f"file://{WP_DIR / 'chino-kafuu-mocha-16x10.png'}",
-        "btop_theme": "/usr/share/btop/themes/catppuccin_mocha.theme",
-        "label": "Catppuccin Mocha (Night)",
-    },
-    "latte": {
-        "kde_scheme": "CatppuccinLatteSapphire",
-        "kvantum": "catppuccin-latte-sapphire",
-        "icons": "Tela-circle-blue",
-        "code_theme": "Catppuccin Latte",
-        "code_icons": "catppuccin-latte",
-        "gtk_dark": "0",
-        "gtk_theme": "Breeze",
-        "gtk_cursor": "catppuccin-mocha-sapphire-cursors",
-        "panel_bg": "#eff1f5",
-        "panel_alpha": 0.76,
-        "widget_bg": "#dce0e8",
-        "widget_alpha": 0.62,
-        "top_border": "#209fb5",
-        "widget_border": "#ea76cb",
-        "dock_border": "#7287fd",
-        "kitty_bg": "#eff1f5",
-        "kitty_fg": "#4c4f69",
-        "kitty_cursor": "#209fb5",
-        "di_theme": "chino-latte",
-        "glass_bg": "#e6eff1f5",
-        "glass_bg_strong": "#f0eff1f5",
-        "glass_surface": "#d9dce0e8",
-        "glass_input": "#ccf5f7fa",
-        "glass_border_sapphire": "#88209fb5",
-        "glass_border_lavender": "#887287fd",
-        "glass_accent": "#209fb5",
-        "glass_accent_lavender": "#7287fd",
-        "glass_text": "#4c4f69",
-        "glass_subtext": "#6c6f85",
-        "glass_dim": "#9ca0b0",
-        "glass_weekend": "#d20f39",
-        "user_bubble_text": "#eff1f5",
-        "card_bg": "#eef6fb",
-        "card_caption": "#313244",
-        "wp_m2": f"file://{WP_DIR / 'chino-kafuu-2k.png'}",
-        "btop_theme": "/usr/share/btop/themes/catppuccin_latte.theme",
-        "label": "Catppuccin Latte (Rabbit House Day)",
-    },
-}
+
+
+def load_themes() -> dict:
+    try:
+        themes = json.loads(PALETTE.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        sys.exit(f"Palet warna tidak bisa dibaca ({PALETTE}): {e}\nPasang dengan: chino apply")
+    for t in themes.values():
+        t["wp_m2"] = f"file://{WP_DIR / t['wallpaper']}"
+    return themes
+
+
+THEMES = load_themes()
 
 
 def current_mode() -> str:
@@ -169,8 +103,12 @@ def apply_mode(mode: str, quiet: bool = False) -> None:
     # 2. Kvantum & GTK
     KV_CONF.parent.mkdir(parents=True, exist_ok=True)
     KV_CONF.write_text(f"[General]\ntheme={t['kvantum']}\n", encoding="utf-8")
-    update_gtk_settings(GTK3_INI, t["gtk_dark"], t["gtk_theme"], t["gtk_cursor"])
-    update_gtk_settings(GTK4_INI, t["gtk_dark"], t["gtk_theme"], t["gtk_cursor"])
+    cursor = subprocess.run(
+        ["kreadconfig6", "--file", "kcminputrc", "--group", "Mouse", "--key", "cursorTheme", "--default", "breeze_cursors"],
+        capture_output=True, text=True, check=False,
+    ).stdout.strip() or "breeze_cursors"
+    update_gtk_settings(GTK3_INI, t["gtk_dark"], t["gtk_theme"], cursor)
+    update_gtk_settings(GTK4_INI, t["gtk_dark"], t["gtk_theme"], cursor)
 
     # 2b. Yazi flavor theme
     yazi_src = YAZI_SRC_DIR / ("theme-latte.toml" if mode == "latte" else "theme-mocha.toml")
@@ -179,28 +117,23 @@ def apply_mode(mode: str, quiet: bool = False) -> None:
         YAZI_THEME.write_text(yazi_src.read_text(encoding="utf-8"), encoding="utf-8")
 
     # 3. Code-OSS settings
+    # Hanya nilai itu yang diganti, karena file ini boleh memuat komentar dan koma di akhir.
     if CODE_SETTINGS.is_file():
-        try:
-            cs = json.loads(CODE_SETTINGS.read_text(encoding="utf-8"))
-            cs["workbench.colorTheme"] = t["code_theme"]
-            cs["workbench.iconTheme"] = t["code_icons"]
-            CODE_SETTINGS.write_text(json.dumps(cs, indent=2) + "\n", encoding="utf-8")
-        except Exception:
-            pass
+        txt = CODE_SETTINGS.read_text(encoding="utf-8")
+        new = re.sub(r'("workbench\.colorTheme"\s*:\s*)"[^"]*"', rf'\g<1>"{t["code_theme"]}"', txt)
+        if new != txt:
+            CODE_SETTINGS.write_text(new, encoding="utf-8")
 
     # 4. Kitty colors (reload live via SIGUSR1!)
-    if KITTY_CONF.is_file():
-        txt = KITTY_CONF.read_text(encoding="utf-8")
-        txt = re.sub(r"^foreground\s+#[0-9a-fA-F]+", f"foreground              {t['kitty_fg']}", txt, flags=re.M)
-        txt = re.sub(r"^background\s+#[0-9a-fA-F]+", f"background              {t['kitty_bg']}", txt, flags=re.M)
-        txt = re.sub(r"^cursor\s+#[0-9a-fA-F]+", f"cursor                  {t['kitty_cursor']}", txt, flags=re.M)
-        txt = re.sub(
-            r"^cursor_trail_color\s+#[0-9a-fA-F]+",
-            f"cursor_trail_color           {t['kitty_cursor']}",
-            txt,
-            flags=re.M,
+    if KITTY_THEME.parent.is_dir():
+        KITTY_THEME.write_text(
+            "# Ditulis oleh chino-theme\n"
+            f"foreground              {t['kitty_fg']}\n"
+            f"background              {t['kitty_bg']}\n"
+            f"cursor                  {t['kitty_cursor']}\n"
+            f"cursor_trail_color      {t['kitty_cursor']}\n",
+            encoding="utf-8",
         )
-        KITTY_CONF.write_text(txt, encoding="utf-8")
         subprocess.run(["pkill", "-USR1", "-x", "kitty"], check=False)
 
     # 5. btop theme (if theme file exists)
