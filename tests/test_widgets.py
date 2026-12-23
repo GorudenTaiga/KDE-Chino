@@ -121,6 +121,16 @@ class WidgetTest(unittest.TestCase):
         self.assertEqual(errors, set())
 
 
+class PanelButtonTest(unittest.TestCase):
+    def test_lights_up_under_the_cursor(self):
+        for name in ("devdock", "pomodoro", "ai"):
+            text = (ROOT / f"home/.local/share/plasma/plasmoids/local.chino.{name}/contents/ui/main.qml").read_text()
+            compact = text[text.index("compactRepresentation:"):text.index("fullRepresentation:")]
+            self.assertRegex(compact, r"opacity: \w+\.containsMouse && !root\.expanded \? 0\.12 : 0", name)
+            self.assertIn("Behavior on opacity", compact, name)
+            self.assertIn("hoverEnabled: true", compact, name)
+
+
 @unittest.skipUnless(shutil.which("qml6"), "butuh qml6")
 class BrightnessSliderTest(unittest.TestCase):
     def test_moves_by_five_without_tick_marks(self):

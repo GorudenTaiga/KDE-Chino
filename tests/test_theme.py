@@ -182,8 +182,9 @@ Item { Component.onCompleted: {
         self.install()
         for mode in ("latte", "mocha"):
             self.theme(mode)
-            for part in ("widgets", "trayWidgets"):
-                for state, filled in (("normal", False), ("hovered", True), ("expanded", True)):
+            for part, states in (("widgets", (("normal", False), ("expanded", True))),
+                                 ("trayWidgets", (("normal", False), ("hovered", True), ("expanded", True)))):
+                for state, filled in states:
                     style = self.preset("TopBar", self.home)["globalSettings"][part][state]
                     self.assertTrue(style["enabled"], (part, state))
                     self.assertEqual(style["backgroundColor"]["enabled"], filled, (part, state))
@@ -191,8 +192,19 @@ Item { Component.onCompleted: {
             styles = self.preset("TopBar", self.home)["globalSettings"]["widgets"]
             # Sorotan tidak mepet dengan teks jam, dan isi panel tidak bergeser saat disorot.
             self.assertGreaterEqual(styles["normal"]["margin"]["side"]["left"], 4)
-            for state in ("hovered", "expanded"):
-                self.assertEqual(styles[state]["margin"], styles["normal"]["margin"], state)
+            self.assertEqual(styles["expanded"]["margin"], styles["normal"]["margin"])
+
+    def test_tray_does_not_blink_when_the_cursor_moves(self):
+        """Tiap kursor pindah ikon, seluruh area tray dianggap ditinggalkan lalu disentuh lagi.
+        Jadi hanya ikonnya yang disorot, dengan transisi."""
+        for name in ("TopBar", "TopBar-Menempel"):
+            settings = self.preset(name)["globalSettings"]
+            self.assertFalse(settings["widgets"]["hovered"]["enabled"], name)
+        layout = json.loads((ROOT / "layout/plasma.json").read_text())
+        tools = [w["config"]["General"] for p in layout["panels"] if p["location"] == "top"
+                 for w in p["widgets"] if w["plugin"] == "luisbocanegra.panel.colorizer"]
+        self.assertTrue(tools)
+        self.assertEqual({t.get("animatePropertyChanges") for t in tools}, {"true"})
 
     def test_dock_theme_draws_every_task_state(self):
         """Potongan yang hilang membuat Plasma menggambar penanda yang bolong."""

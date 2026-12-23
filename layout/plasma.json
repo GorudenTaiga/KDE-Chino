@@ -452,6 +452,8 @@
           "plugin": "luisbocanegra.panel.colorizer",
           "config": {
             "General": {
+              "animatePropertyChanges": "true",
+              "animationDuration": "120",
               "configurationOverrides": "{\"overrides\":{},\"associations\":[]}",
               "hideWidget": "true",
               "isEnabled": "true",
@@ -576,6 +578,8 @@
           "plugin": "luisbocanegra.panel.colorizer",
           "config": {
             "General": {
+              "animatePropertyChanges": "true",
+              "animationDuration": "120",
               "configurationOverrides": "{\"overrides\":{},\"associations\":[]}",
               "hideWidget": "true",
               "isEnabled": "true",

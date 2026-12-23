@@ -2118,7 +2118,7 @@
         }
       },
       "hovered": {
-        "enabled": true,
+        "enabled": false,
         "blurBehind": false,
         "backgroundColor": {
           "enabled": true,
@@ -3140,8 +3140,8 @@
           "side": {
             "right": 2,
             "left": 2,
-            "top": 4,
-            "bottom": 4
+            "top": 1,
+            "bottom": 1
           }
         },
         "border": {
@@ -3722,8 +3722,8 @@
           "side": {
             "right": 2,
             "left": 2,
-            "top": 4,
-            "bottom": 4
+            "top": 1,
+            "bottom": 1
           }
         },
         "border": {
@@ -4304,8 +4304,8 @@
           "side": {
             "right": 2,
             "left": 2,
-            "top": 4,
-            "bottom": 4
+            "top": 1,
+            "bottom": 1
           }
         },
         "border": {

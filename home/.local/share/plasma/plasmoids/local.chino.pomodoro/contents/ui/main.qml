@@ -201,6 +201,14 @@ PlasmoidItem {
         Layout.preferredHeight: 28
         Layout.minimumWidth: 68
 
+        Rectangle {
+            anchors { fill: parent; leftMargin: -5; rightMargin: -5 }
+            radius: 8
+            color: root.textColor
+            opacity: hoverArea.containsMouse && !root.expanded ? 0.12 : 0
+            Behavior on opacity { NumberAnimation { duration: 120 } }
+        }
+
         RowLayout {
             id: pillRow
             anchors.centerIn: parent
@@ -221,7 +229,9 @@ PlasmoidItem {
         }
 
         MouseArea {
+            id: hoverArea
             anchors.fill: parent
+            hoverEnabled: true
             acceptedButtons: Qt.LeftButton | Qt.MiddleButton
             cursorShape: Qt.PointingHandCursor
             onClicked: function(mouse) {
