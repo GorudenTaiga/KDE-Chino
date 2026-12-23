@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -47,6 +48,15 @@ class FakeLaptop(unittest.TestCase):
 
     def env(self):
         return {"PATH": f"{self.bin}:/usr/bin", "LOG": str(self.log), "LEVEL": str(self.level), "LANG": "C.UTF-8"}
+
+    def load_helper(self):
+        loader = SourceFileLoader("devdock_helper", str(DEVDOCK / "code/devdock-helper.py"))
+        self.helper = importlib.util.module_from_spec(importlib.util.spec_from_loader("devdock_helper", loader))
+        sys.modules["devdock_helper"] = self.helper
+        loader.exec_module(self.helper)
+        self.helper.SYS, self.helper.FAN_LEVEL = self.sys, self.level
+        self.helper.ACER_CHOICE, self.helper.BOOT_ID = self.tmp / "state/acer-mode.json", self.tmp / "boot"
+        self.helper.BOOT_ID.write_text("satu\n")
 
     def temp(self, celsius):
         for d in (self.core, self.fan):
@@ -220,12 +230,7 @@ class HelperTest(FakeLaptop):
 
     def setUp(self):
         super().setUp()
-        loader = SourceFileLoader("devdock_helper", str(DEVDOCK / "code/devdock-helper.py"))
-        self.helper = importlib.util.module_from_spec(importlib.util.spec_from_loader("devdock_helper", loader))
-        loader.exec_module(self.helper)
-        self.helper.SYS, self.helper.FAN_LEVEL = self.sys, self.level
-        self.helper.ACER_CHOICE, self.helper.BOOT_ID = self.tmp / "state/acer-mode.json", self.tmp / "boot"
-        self.helper.BOOT_ID.write_text("satu\n")
+        self.load_helper()
         for name in ("powerprofilesctl", "pkexec"):
             self.fake(name, f'#!/bin/sh\necho "{name} $*" >> "$LOG"\n')
         env = mock.patch.dict(os.environ, self.env())

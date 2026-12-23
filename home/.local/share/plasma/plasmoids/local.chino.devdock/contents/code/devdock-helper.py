@@ -5,6 +5,7 @@ Inspects & controls:
 - ~/Projects/dev-env Docker Compose DB containers
 - Ollama loaded models & NVIDIA GPU VRAM/temp
 - Power profiles (powerprofilesctl)
+- Work modes that set several of these at once (work_mode.py)
 - Acer laptop mode & fans (acer-control, installed by `chino system`)
 - Laptop & external monitor brightness (brightnessctl / ddcutil)
 - Chino theme state & Krohnkite tiling toggle
@@ -19,6 +20,11 @@ import sys
 import urllib.request
 from pathlib import Path
 
+# Folder widget dicerminkan dari repo, jadi jangan tinggalkan __pycache__ di sana.
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).parent))
+import work_mode  # noqa: E402
+
 HOME = Path.home()
 DEV_ENV_DIR = HOME / "Projects/dev-env"
 COMPOSE_FILE = DEV_ENV_DIR / "docker-compose.yml"
@@ -32,6 +38,7 @@ SERVICES = [
     {"name": "adminer", "container": "dev-adminer", "label": "Adminer UI", "port": 8080},
 ]
 CONTAINER_TO_SVC = {s["container"]: s["name"] for s in SERVICES}
+OLLAMA = "http://127.0.0.1:11434"
 CACHE_DDC_FILE = HOME / ".cache/chino-devdock-ddc.json"
 
 SYS = Path("/sys")
@@ -103,22 +110,39 @@ def get_docker_info() -> tuple[list[dict], str]:
     return rows, ""
 
 
-def get_ollama_info() -> dict:
-    models = []
-    online = False
+def get_ollama_models() -> list[dict] | None:
+    """Model yang sedang dimuat, atau None jika Ollama mati."""
     try:
-        with urllib.request.urlopen("http://127.0.0.1:11434/api/ps", timeout=1.5) as resp:
-            online = True
-            data = json.loads(resp.read().decode("utf-8"))
-            for m in data.get("models") or []:
-                vram = int(m.get("size_vram") or m.get("size") or 0)
-                models.append({
-                    "name": m.get("name") or m.get("model") or "",
-                    "vram_mb": round(vram / (1024 * 1024)) if vram else 0,
-                })
+        with urllib.request.urlopen(f"{OLLAMA}/api/ps", timeout=1.5) as resp:
+            rows = json.loads(resp.read().decode("utf-8")).get("models") or []
+        return [{"name": m.get("name") or m.get("model") or "",
+                 "vram_mb": round(int(m.get("size_vram") or m.get("size") or 0) / (1024 * 1024))} for m in rows]
     except Exception:
-        pass
+        return None
 
+
+def unload_model(name: str) -> tuple[bool, str]:
+    try:
+        req = urllib.request.Request(
+            f"{OLLAMA}/api/generate",
+            data=json.dumps({"model": name, "keep_alive": 0}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            if resp.status == 200:
+                return True, ""
+        err = "Unload failed"
+    except Exception as e:
+        err = str(e)
+    if shutil.which("ollama"):
+        rc, _, err = run_cmd(["ollama", "stop", name], timeout=8)
+        return rc == 0, err
+    return False, err
+
+
+def get_ollama_info() -> dict:
+    models = get_ollama_models()
     gpu = {"name": "", "used_mb": 0, "total_mb": 0, "temp": 0, "util": 0}
     if shutil.which("nvidia-smi"):
         rc, out, _ = run_cmd([
@@ -139,7 +163,7 @@ def get_ollama_info() -> dict:
                     }
                 except Exception:
                     pass
-    return {"online": online, "models": models, "gpu": gpu}
+    return {"online": models is not None, "models": models or [], "gpu": gpu}
 
 
 def get_power_profile() -> str:
@@ -171,6 +195,16 @@ def get_acer() -> dict:
 def save_acer_choice(mode: str) -> None:
     ACER_CHOICE.parent.mkdir(parents=True, exist_ok=True)
     ACER_CHOICE.write_text(json.dumps({"mode": mode, "boot": BOOT_ID.read_text().strip()}), encoding="utf-8")
+
+
+def set_acer_mode(mode: str) -> tuple[int, str, str]:
+    # KDE dulu: ia ikut memilih mode Acer, lalu pilihan yang tepat ditulis sesudahnya.
+    result = run_cmd(["powerprofilesctl", "set", ACER_MODES[mode][1]], timeout=4)
+    if result[0] == 0:
+        result = run_cmd(["pkexec", ACER_CONTROL, "mode", mode], timeout=15)
+    if result[0] == 0:
+        save_acer_choice(mode)
+    return result
 
 
 def restore_acer_mode() -> tuple[int, str, str]:
@@ -275,6 +309,7 @@ def cmd_status(refresh_ddc: bool = False) -> dict:
         "ollama": ollama,
         "powerProfile": get_power_profile(),
         "acer": get_acer(),
+        "workMode": work_mode.current(),
         "laptopBrightness": get_laptop_brightness(),
         "ddc": ddc,
         "themeMode": toggles["themeMode"],
@@ -326,24 +361,7 @@ def main() -> None:
         if not arg:
             print(json.dumps({"ok": False, "error": "Model name required"}))
             return
-        ok = False
-        err = ""
-        try:
-            payload = json.dumps({"model": arg, "keep_alive": 0}).encode("utf-8")
-            req = urllib.request.Request(
-                "http://127.0.0.1:11434/api/generate",
-                data=payload,
-                headers={"Content-Type": "application/json"},
-                method="POST",
-            )
-            with urllib.request.urlopen(req, timeout=8) as resp:
-                ok = resp.status == 200
-        except Exception as e:
-            err = str(e)
-        if not ok and shutil.which("ollama"):
-            rc, _, cli_err = run_cmd(["ollama", "stop", arg], timeout=8)
-            ok = rc == 0
-            err = cli_err
+        ok, err = unload_model(arg)
         res = cmd_status()
         res["ok"] = ok
         res["message"] = f"Unloaded {arg}" if ok else (err or "Unload failed")
@@ -361,6 +379,18 @@ def main() -> None:
         print(json.dumps(res))
         return
 
+    if action == "mode_set":
+        if arg not in work_mode.LABELS:
+            print(json.dumps({"ok": False, "error": "Mode tidak dikenal"}))
+            return
+        done = work_mode.set_mode(sys.modules[__name__], arg)
+        print(json.dumps({**cmd_status(), **done}))
+        return
+
+    if action == "mode_restore":
+        print(json.dumps(work_mode.restore(sys.modules[__name__])))
+        return
+
     if action == "acer_restore":
         rc, _, err = restore_acer_mode()
         print(json.dumps({"ok": rc == 0, **({"error": err or "Mode Acer gagal dikembalikan"} if rc else {})}))
@@ -372,16 +402,11 @@ def main() -> None:
             print(json.dumps({"ok": False, "error": "Pilihan tidak dikenal"}))
             return
         if action == "acer_mode":
-            label, kde = choices[arg]
-            message = f"Mode: {label}"
-            # KDE dulu: ia ikut memilih mode Acer, lalu pilihan yang tepat ditulis sesudahnya.
-            rc, _, err = run_cmd(["powerprofilesctl", "set", kde], timeout=4)
+            message = f"Mode: {choices[arg][0]}"
+            rc, _, err = set_acer_mode(arg)
         else:
-            message, rc, err = f"Kipas: {choices[arg]}", 0, ""
-        if rc == 0:
-            rc, _, err = run_cmd(["pkexec", ACER_CONTROL, action.removeprefix("acer_"), arg], timeout=15)
-        if rc == 0 and action == "acer_mode":
-            save_acer_choice(arg)
+            message = f"Kipas: {choices[arg]}"
+            rc, _, err = run_cmd(["pkexec", ACER_CONTROL, "fan", arg], timeout=15)
         res = cmd_status()
         res["ok"] = rc == 0
         res["message"] = message if rc == 0 else f"⚠ {err or 'Gagal mengatur laptop'}"

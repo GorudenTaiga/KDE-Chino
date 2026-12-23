@@ -17,6 +17,10 @@ mirror = [".local/share/plasma/plasmoids/*"]
 path = ".config/chino-rpc-config.json"
 mode = "once"
 
+[[rule]] # daftar container untuk mode Ngoding
+path = ".config/chino/modes.json"
+mode = "once"
+
 [[rule]]
 path = ".local/share/applications/*.desktop"
 template = true
