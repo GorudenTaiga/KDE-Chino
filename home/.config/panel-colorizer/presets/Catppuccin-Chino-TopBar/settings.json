@@ -1601,8 +1601,8 @@
         "margin": {
           "enabled": true,
           "side": {
-            "right": 0,
-            "left": 0,
+            "right": 5,
+            "left": 5,
             "top": 4,
             "bottom": 4
           }
@@ -2215,8 +2215,8 @@
         "margin": {
           "enabled": true,
           "side": {
-            "right": 0,
-            "left": 0,
+            "right": 5,
+            "left": 5,
             "top": 4,
             "bottom": 4
           }
@@ -2829,8 +2829,8 @@
         "margin": {
           "enabled": true,
           "side": {
-            "right": 0,
-            "left": 0,
+            "right": 5,
+            "left": 5,
             "top": 4,
             "bottom": 4
           }

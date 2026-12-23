@@ -188,6 +188,11 @@ Item { Component.onCompleted: {
                     self.assertTrue(style["enabled"], (part, state))
                     self.assertEqual(style["backgroundColor"]["enabled"], filled, (part, state))
                     self.assertEqual(style["foregroundColor"]["custom"], palette[mode]["glass_text"], (mode, part, state))
+            styles = self.preset("TopBar", self.home)["globalSettings"]["widgets"]
+            # Sorotan tidak mepet dengan teks jam, dan isi panel tidak bergeser saat disorot.
+            self.assertGreaterEqual(styles["normal"]["margin"]["side"]["left"], 4)
+            for state in ("hovered", "expanded"):
+                self.assertEqual(styles[state]["margin"], styles["normal"]["margin"], state)
 
     def test_dock_theme_draws_every_task_state(self):
         """Potongan yang hilang membuat Plasma menggambar penanda yang bolong."""
