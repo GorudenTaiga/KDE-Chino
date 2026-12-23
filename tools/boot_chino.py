@@ -2,6 +2,7 @@
 """Boot Chino di partisi terpisah. Boot lama dan urutan boot tidak berubah sampai perintah `utama`.
 
   sudo python3 tools/boot_chino.py pasang       buat boot baru dan cadangannya
+  sudo python3 tools/boot_chino.py pasang catat sama, dan Plymouth mencatat kerjanya di /var/log/plymouth-chino.log
   sudo python3 tools/boot_chino.py uji aman     nyalakan cadangan sekali, pada boot berikutnya saja
   sudo python3 tools/boot_chino.py uji chino    nyalakan boot beranimasi sekali
   sudo python3 tools/boot_chino.py utama        jadikan pilihan pertama
@@ -21,7 +22,8 @@ LABEL = "ARCH_202612"
 POOL = Path(f"~{os.environ.get('SUDO_USER', '')}").expanduser() / ".local/share/chino/splash"
 THEME = "usr/share/plymouth/themes/chino-rabbit-house"
 NAMES = {"chino": "Arch Chino", "aman": "Arch Aman"}
-NEED = 120 * 2**20
+NEED = 280 * 2**20  # kedua berkas boot, ditambah salinan baru saat diperbarui
+LOG = "plymouth.debug=file:/var/log/plymouth-chino.log"
 START, END = "# >>> boot chino\n", "# <<< boot chino\n"
 FILES = ["etc/mkinitcpio-chino.conf", "etc/mkinitcpio-aman.conf", "etc/initcpio/post/chino", "etc/plymouth/plymouthd.conf", "usr/local/lib/chino/uki-aman",
          "usr/local/lib/chino/boot-periksa", "etc/pacman.d/hooks/95-chino-boot.hook"]
@@ -80,7 +82,7 @@ def entries() -> dict:
     return {name: number for number, name in re.findall(r"^Boot([0-9A-F]{4})\*? (.*?)\t", run("efibootmgr"), flags=re.M)}
 
 
-def install() -> None:
+def install(log: bool = False) -> None:
     target, preset, fstab, build = ROOT / "boot/chino", ROOT / "etc/mkinitcpio.d/linux.preset", ROOT / "etc/fstab", ROOT / BUILD
     if not (ROOT / "usr/bin/plymouthd").exists():
         raise Failed("plymouth belum terpasang: sudo pacman -S plymouth")
@@ -95,7 +97,7 @@ def install() -> None:
     if free(target) + have < NEED:
         if fresh:
             run("umount", target)
-        raise Failed(f"ruang di {LABEL} kurang dari 120 MB")
+        raise Failed(f"ruang di {LABEL} kurang dari {NEED // 2**20} MB")
     block(fstab, f"UUID={part['uuid']} /boot/chino vfat rw,relatime,fmask=0177,dmask=0077,nofail 0 2\n")
 
     for name in FILES + [str(p.relative_to(REPO / "boot")) for p in (REPO / "boot" / THEME).iterdir()]:
@@ -106,7 +108,7 @@ def install() -> None:
     subprocess.run([sys.executable, "-B", REPO / "tools/gambar_boot.py", "tokoh", POOL, ROOT / THEME], check=True)
     build.mkdir(parents=True, exist_ok=True)
     subprocess.run([sys.executable, "-B", REPO / "tools/gambar_boot.py", "awal", build / "awal.bmp"], check=True)
-    (ROOT / "etc/kernel/cmdline-chino").write_text((ROOT / "etc/kernel/cmdline").read_text().strip() + " quiet splash plymouth.use-simpledrm\n")
+    (ROOT / "etc/kernel/cmdline-chino").write_text((ROOT / "etc/kernel/cmdline").read_text().strip() + " quiet splash plymouth.use-simpledrm" + (f" {LOG}" if log else "") + "\n")
 
     kernel = ROOT / "boot/vmlinuz-linux"
     for name, extra in (("aman", ["--cmdline", ROOT / "etc/kernel/cmdline"]), ("chino", ["--cmdline", ROOT / "etc/kernel/cmdline-chino", "--splash", build / "awal.bmp"])):
@@ -206,7 +208,7 @@ def first(ask=input) -> None:
 
 
 def main(args: list) -> int:
-    actions = {("pasang",): install, ("uji", "aman"): lambda: trial("aman"), ("uji", "chino"): lambda: trial("chino"), ("utama",): first, ("batal",): undo}
+    actions = {("pasang",): install, ("pasang", "catat"): lambda: install(log=True), ("uji", "aman"): lambda: trial("aman"), ("uji", "chino"): lambda: trial("chino"), ("utama",): first, ("batal",): undo}
     if tuple(args) not in actions:
         sys.exit(__doc__)
     if os.geteuid():

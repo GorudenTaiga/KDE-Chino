@@ -19,6 +19,10 @@ sudo python3 tools/boot_chino.py utama
 
 Berkasnya ada di folder `boot/`, bukan `system/`, jadi `chino system` tidak memasangnya.
 
+**NVIDIA** ikut dimuat di boot beranimasi sebelum animasinya mulai (berkasnya jadi sekitar 110 MB). Boot cadangan tetap tanpa NVIDIA.
+
+**Mencari masalah animasi:** `pasang catat` membuat Plymouth mencatat kerjanya di `/var/log/plymouth-chino.log`. Matikan lagi dengan `pasang`.
+
 **Sesudah `utama`:** laptop langsung masuk ke Arch Chino tanpa menu. Windows dan boot lama dibuka lewat F12. Coba F12 dulu sebelum menjalankannya.
 
 **Sesudah pembaruan kernel:** jika boot Chino gagal dibuat, urutannya otomatis turun ke belakang boot lama dan `chino doctor` memberi tahu. Perbaiki dengan:

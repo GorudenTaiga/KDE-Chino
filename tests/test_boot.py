@@ -137,6 +137,14 @@ class ThemeTest(unittest.TestCase):
                      "ScriptFile=/usr/share/plymouth/themes/chino-rabbit-house/chino-rabbit-house.script"):
             self.assertIn(line, text.splitlines())
 
+    def test_screen_driver_is_ready_before_the_animation(self):
+        """NVIDIA butuh 2 detik untuk menyalakan layar. Jika baru dimuat di tengah boot, animasinya terputus."""
+        def modules(name):
+            text = (ROOT / f"boot/etc/mkinitcpio-{name}.conf").read_text()
+            return re.search(r"^MODULES=\((.*)\)$", text, flags=re.M)[1].split()
+        self.assertEqual(modules("chino"), ["nvidia", "nvidia_modeset", "nvidia_drm"])
+        self.assertEqual(modules("aman"), [])  # cadangan tidak bergantung pada NVIDIA
+
     def test_every_picture_exists(self):
         text = self.script()
         names = set(re.findall(r'Image\("([\w-]+\.png)"\)', text))
@@ -461,6 +469,14 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(self.text("etc/kernel/cmdline-chino").split(), ["root=PARTUUID=ab", "rw", "quiet", "splash", "plymouth.use-simpledrm"])
         self.assertTrue((self.root / "usr/local/lib/chino/uki-aman").stat().st_mode & 0o100)
 
+    def test_log_only_when_asked(self):
+        log = "plymouth.debug=file:/var/log/plymouth-chino.log"
+        self.b.install(log=True)
+        self.assertIn(log, self.text("etc/kernel/cmdline-chino").split())
+        self.assertNotIn(log, self.text("etc/kernel/cmdline"))
+        self.b.install()
+        self.assertNotIn(log, self.text("etc/kernel/cmdline-chino"))
+
     def test_undo_restores_everything(self):
         before = {str(p.relative_to(self.root)): p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
         self.b.install()
@@ -541,7 +557,7 @@ class InstallTest(unittest.TestCase):
 
     def test_refuses_when_too_small(self):
         self.free = 90 * 2**20
-        self.refused("120 MB")
+        self.refused("280 MB")
         self.assertFalse(self.mounted)
 
     def test_trial_boots_once(self):
