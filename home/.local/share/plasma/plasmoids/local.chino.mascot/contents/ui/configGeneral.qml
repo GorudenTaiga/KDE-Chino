@@ -7,6 +7,8 @@ Kirigami.FormLayout {
     id: page
 
     property alias cfg_costumeIndex: costumeCombo.currentIndex
+    property alias cfg_costumeStyle: styleCombo.currentIndex
+    property int cfg_costumeDay
     property alias cfg_companionIndex: companionCombo.currentIndex
     property alias cfg_animateFloat: floatCheck.checked
     property alias cfg_autoQuoteMinutes: quoteSpin.value
@@ -27,6 +29,25 @@ Kirigami.FormLayout {
             "Chronicle Mage (2017)",
             "Magical Chino (2015)"
         ]
+        onActivated: page.cfg_costumeDay = clock.dayOf(Date.now() / 1000)  // pilihan ini berlaku mulai hari ini
+    }
+
+    Costume { id: clock }
+
+    ComboBox {
+        id: styleCombo
+        Kirigami.FormData.label: "Ganti kostum"
+        model: ["Tetap", "Tiap hari", "Ikut mode kerja"]
+    }
+
+    Label {
+        Layout.fillWidth: true
+        text: ["Selalu memakai kostum di atas.",
+               "Kostum di atas dipakai hari ini, besok berganti ke berikutnya.",
+               "Fokus, Ngoding, Gaming, dan Hemat punya kostum sendiri. Biasa kembali ke kostum di atas."][styleCombo.currentIndex] ?? ""
+        opacity: 0.72
+        wrapMode: Text.WordWrap
+        font: Kirigami.Theme.smallFont
     }
 
     ComboBox {

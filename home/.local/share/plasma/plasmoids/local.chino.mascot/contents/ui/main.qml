@@ -48,16 +48,25 @@ PlasmoidItem {
         { name: "Off", f1: "", f2: "" }
     ]
 
-    readonly property int safeCostumeIdx: {
-        var idx = Number(plasmoid.configuration.costumeIndex || 0)
-        return ((idx % costumes.length) + costumes.length) % costumes.length
+    Costume {
+        id: costume
+        count: root.costumes.length
+        style: plasmoid.configuration.costumeStyle
+        base: plasmoid.configuration.costumeIndex
+        pickedDay: plasmoid.configuration.costumeDay
+        day: dayOf(reminders.now || Date.now() / 1000)
+        workMode: reminders.mode
+        onSave: (index, day) => {
+            plasmoid.configuration.costumeDay = day
+            plasmoid.configuration.costumeIndex = index
+        }
     }
     readonly property int safeCompanionIdx: {
         var idx = Number(plasmoid.configuration.companionIndex || 0)
         return ((idx % companions.length) + companions.length) % companions.length
     }
 
-    readonly property var activeCostume: costumes[safeCostumeIdx]
+    readonly property var activeCostume: costumes[costume.index]
     readonly property var activeCompanion: companions[safeCompanionIdx]
 
     property bool tippyBlinking: false
@@ -132,10 +141,8 @@ PlasmoidItem {
     }
 
     function nextCostume(delta) {
-        var n = costumes.length
-        var nxt = ((safeCostumeIdx + delta) % n + n) % n
-        plasmoid.configuration.costumeIndex = nxt
-        triggerReaction("✨", costumes[nxt].name + ": " + costumes[nxt].line)
+        costume.choose(costume.index + delta)
+        triggerReaction("✨", activeCostume.name + ": " + activeCostume.line)
     }
 
     function cycleCompanion() {

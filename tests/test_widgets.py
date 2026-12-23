@@ -43,7 +43,7 @@ class WidgetTest(unittest.TestCase):
 
     def lines(self, pattern, skip=()):
         """(widget, file:baris, angka) untuk setiap angka yang ditulis langsung di QML widget Chino."""
-        for f in tracked("*local.chino.*/*.qml"):
+        for f in tracked("*plasmoids/local.chino.*/*.qml"):
             widget = f.relative_to(ROOT / "home/.local/share/plasma/plasmoids").parts[0].removeprefix("local.chino.")
             if widget not in skip and not f.name.startswith("config"):
                 # radius milik DropShadow adalah tingkat kabur, bukan sudut
@@ -56,7 +56,7 @@ class WidgetTest(unittest.TestCase):
     def test_hover_buttons_ask_the_right_property(self):
         """HoverHandler memakai `hovered`; `containsMouse` milik MouseArea selalu kosong di sini, jadi tombolnya tidak pernah tampil."""
         bad = []
-        for f in tracked("*local.chino.*/*.qml"):
+        for f in tracked("*plasmoids/local.chino.*/*.qml"):
             text = f.read_text()
             for name in re.findall(r"HoverHandler \{\s*id: (\w+)", text):
                 bad += [f"{f.name}: {name}"] * text.count(f"{name}.containsMouse")
@@ -118,7 +118,7 @@ TestCase {{ name: "Lebar"
 
     def test_scrolled_lists_fill_their_width(self):
         """parent.width di dalam ScrollView adalah lebar isinya, sehingga tombol di kanan tidak sejajar."""
-        for f in tracked("*local.chino.*/*.qml"):
+        for f in tracked("*plasmoids/local.chino.*/*.qml"):
             for body in re.findall(r"ScrollView \{(.*?)(?:Repeater|ListView)", f.read_text(), re.S):
                 self.assertNotIn("width: parent.width", body, f)
 

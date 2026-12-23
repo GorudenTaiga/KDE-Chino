@@ -8,6 +8,12 @@
     <entry name="costumeIndex" type="Int">
       <default>0</default>
     </entry>
+    <entry name="costumeStyle" type="Int">
+      <default>1</default>
+    </entry>
+    <entry name="costumeDay" type="Int">
+      <default>0</default>
+    </entry>
     <entry name="companionIndex" type="Int">
       <default>0</default>
     </entry>
