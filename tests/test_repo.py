@@ -12,7 +12,7 @@ HOME = ROOT / "home"
 
 def tracked():
     out = subprocess.run(["git", "-C", ROOT, "ls-files", "-z"], check=True, capture_output=True, text=True)
-    return [ROOT / f for f in out.stdout.split("\0") if f and (ROOT / f).is_file()]
+    return [ROOT / f for f in out.stdout.split("\0") if f and (ROOT / f).is_file() and not (ROOT / f).is_symlink()]
 
 
 class RepoTest(unittest.TestCase):
