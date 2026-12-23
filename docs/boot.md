@@ -25,7 +25,9 @@ Berkasnya ada di folder `boot/`, bukan `system/`, jadi `chino system` tidak mema
 
 **Perpindahan ke layar login:** gambar terakhir animasi ditahan sampai layar login siap (`serah-terima` dan `boot-selesai`). Jika layar login tidak muncul dalam 15 detik atau langsung tertutup, Plymouth ditutup dan SDDM dijalankan ulang sekali tanpa pengaturan mode layar.
 
-**Satu mode layar dari awal sampai desktop:** mode bawaan panel 60 Hz, sedangkan desktop 165 Hz. Setiap kali berpindah mode, layar hitam sekitar 2 detik. Karena itu `pasang` membaca mode desktop dari pengaturan KWin, lalu memberikannya ke kernel dan animasi (`video=` di `/etc/kernel/cmdline-chino`) dan ke layar login (`/var/lib/chino/boot/xorg.conf`). Setelah mengganti kecepatan layar di desktop, jalankan `pasang` lagi. Boot lama tidak berubah.
+**Satu mode layar dari awal sampai desktop:** mode bawaan panel 60 Hz, sedangkan desktop 165 Hz. Saat laptop dimatikan, perpindahan dari 165 ke 60 Hz membuat layar hitam sekitar 2 detik. Karena itu `pasang` membaca mode desktop dari pengaturan KWin, lalu memberikannya ke kernel dan animasi (`video=` di `/etc/kernel/cmdline-chino`) dan ke layar login (`/var/lib/chino/boot/xorg.conf`). Setelah mengganti kecepatan layar di desktop, jalankan `pasang` lagi. Boot lama tidak berubah.
+
+Hasil ukur 24 Desember 2026: jeda saat dimatikan turun dari 2,1 detik menjadi 0. Jeda lain tidak berubah: sekitar 5,3 detik dari animasi selesai sampai layar login tampil (server X di NVIDIA lama siap), dan 3,2 detik dari login sampai desktop siap.
 
 Layar login pernah dicoba tanpa server X (KWin, 24 Desember 2026). Dibatalkan: login ke desktop melambat dari 3,3 menjadi 8,3 detik karena driver NVIDIA macet saat layar berpindah.
 
