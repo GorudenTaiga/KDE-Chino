@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""Pilih area layar, lalu teks di dalamnya masuk clipboard. Tidak ada yang dikirim ke internet."""
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+
+def show(text: str) -> None:
+    subprocess.run(["busctl", "--user", "call", "org.kde.plasmashell", "/org/kde/osdService", "org.kde.osdService",
+                    "showText", "ss", "edit-copy", text], capture_output=True, timeout=5)
+
+
+def run(*command, **options) -> str:
+    return subprocess.run(command, check=True, capture_output=True, text=True, timeout=60, **options).stdout
+
+
+def main() -> int:
+    # Folder runtime ada di RAM, jadi isi layar tidak pernah tertulis ke disk.
+    with tempfile.TemporaryDirectory(prefix="chino-teks-", dir=os.environ.get("XDG_RUNTIME_DIR")) as tmp:
+        shot, clean = Path(tmp) / "layar.png", Path(tmp) / "siap.png"
+        subprocess.run(["spectacle", "-b", "-n", "-r", "-o", shot], capture_output=True)
+        if not shot.is_file():
+            return 0  # dibatalkan
+        # Huruf layar terlalu kecil untuk tesseract, dan ia lebih teliti pada huruf gelap di atas terang.
+        dark = float(run("magick", shot, "-colorspace", "Gray", "-format", "%[fx:mean]", "info:")) < 0.5
+        run("magick", shot, "-alpha", "off", "-colorspace", "Gray", *(["-negate"] if dark else []), "-resize", "300%", "-normalize", clean)
+        text = run("tesseract", clean, "-", "-l", "ind+eng", "--psm", "6", env={**os.environ, "OMP_THREAD_LIMIT": "2"}).strip()
+    if not text:
+        show("Tidak ada teks")
+        return 0
+    subprocess.run(["wl-copy"], input=text, text=True, check=True, timeout=10, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    show(f"Teks disalin ({len(text.split())} kata)")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (OSError, ValueError, subprocess.SubprocessError) as e:
+        reason = (getattr(e, "stderr", None) or str(e)).strip().splitlines()[-1][:200]
+        subprocess.run(["notify-send", "--app-name=Chino", "--icon=dialog-warning", "Teks gagal disalin", reason])
+        sys.exit(1)

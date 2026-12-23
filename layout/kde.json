@@ -42,6 +42,7 @@
   {"file": "kglobalshortcutsrc", "group": ["kwin"], "key": "karousel-*", "value": null},
   {"file": "kglobalshortcutsrc", "group": ["services", "chino-theme-toggle.desktop"], "key": "_launch", "value": "Meta+Shift+T"},
   {"file": "kglobalshortcutsrc", "group": ["services", "chino-mode-berikut.desktop"], "key": "_launch", "value": "Meta+Shift+M"},
+  {"file": "kglobalshortcutsrc", "group": ["services", "chino-salin-teks.desktop"], "key": "_launch", "value": "Meta+Shift+C"},
   {"file": "kglobalshortcutsrc", "group": ["services", "org.kde.krunner.desktop"], "key": "_launch", "value": "Alt+Space\tMeta+P"},
   {"file": "kglobalshortcutsrc", "group": ["services", "org.kde.konsole.desktop"], "key": "_launch", "value": "none"},
   {"file": "kglobalshortcutsrc", "group": ["services", "chino-kitty-scratchpad.desktop"], "key": "_launch", "value": "Ctrl+Alt+T"}
