@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Backup harian data dan konfigurasi dengan restic.
+# Pemakaian: chino-backup run | status | restore-test
+set -euo pipefail
+
+MOUNT="${CHINO_BACKUP_MOUNT:-/run/media/$USER/Umum}"
+export RESTIC_REPOSITORY="${CHINO_BACKUP_REPO:-$MOUNT/Backup/restic-chino}"
+export RESTIC_PASSWORD_FILE="${RESTIC_PASSWORD_FILE:-$HOME/.config/chino/restic-password}"
+STATE="${CHINO_BACKUP_STATE:-$HOME/.local/state/chino-backup}"
+EXCLUDES="${CHINO_BACKUP_EXCLUDES:-$HOME/.config/chino/backup-excludes.txt}"
+SOURCES="${CHINO_BACKUP_SOURCES:-$HOME/.config:$HOME/.local/share:$HOME/Projects:$HOME/Pictures:$HOME/.claude:$HOME/Claude Code:$HOME/.ssh:$HOME/.gnupg:$HOME/.zshrc:$HOME/.gitconfig}"
+
+MIN_AGE=$((20 * 3600))
+WARN_AGE=$((3 * 86400))
+
+notify() { notify-send -a "Chino Backup" -i drive-harddisk "Chino Backup" "$1" || true; }
+fail() { echo "$1" >&2; notify "$1"; exit 1; }
+read_time() { cat "$STATE/$1" 2>/dev/null || echo 0; }
+age_of() { echo $(($(date +%s) - $(read_time "$1"))); }
+
+skip_unmounted() {
+    echo "Partisi backup tidak terpasang ($MOUNT); dilewati."
+    if [ "$(age_of last-success)" -gt "$WARN_AGE" ] && [ "$(age_of last-warning)" -gt 86400 ]; then
+        notify "Sudah lebih dari 3 hari tanpa backup. Pasang partisi $(basename "$MOUNT")."
+        date +%s > "$STATE/last-warning"
+    fi
+}
+
+cmd_run() {
+    mkdir -p "$STATE/packages"
+    exec 9> "$STATE/lock"
+    flock -n 9 || { echo "Backup lain masih berjalan."; return 0; }
+    mountpoint -q "$MOUNT" || { skip_unmounted; return 0; }
+    if [ "$(age_of last-success)" -lt "$MIN_AGE" ]; then
+        echo "Backup terakhir masih baru; dilewati."
+        return 0
+    fi
+
+    pacman -Qqen > "$STATE/packages/native.txt" || true
+    pacman -Qqem > "$STATE/packages/aur.txt" || true
+
+    local paths=("$STATE/packages") all path rc=0
+    IFS=: read -ra all <<< "$SOURCES"
+    for path in "${all[@]}"; do
+        [ -e "$path" ] && paths+=("$path")
+    done
+
+    restic unlock --quiet || fail "Backup gagal: penyimpanan backup tidak bisa dibuka."
+    restic backup --one-file-system --exclude-file "$EXCLUDES" "${paths[@]}" 2> "$STATE/last-errors" || rc=$?
+    # restic memakai kode 3 jika snapshot jadi, tetapi ada file yang tidak terbaca.
+    if [ "$rc" -ne 0 ] && [ "$rc" -ne 3 ]; then
+        cat "$STATE/last-errors" >&2
+        fail "Backup gagal (kode $rc). Lihat: journalctl --user -u chino-backup"
+    fi
+    date +%s > "$STATE/last-success"
+    echo "$rc" > "$STATE/last-code"
+
+    restic forget --quiet --group-by host --keep-daily 7 --keep-weekly 4 --keep-monthly 3 --prune \
+        || fail "Backup berhasil, tetapi pembersihan snapshot lama gagal."
+}
+
+cmd_status() {
+    local last
+    last="$(read_time last-success)"
+    [ "$last" -gt 0 ] || { echo "Belum pernah ada backup yang berhasil."; return 1; }
+    echo "Backup terakhir: $(date -d "@$last" '+%d-%m-%Y %H:%M')"
+    if [ "$(read_time last-code)" -eq 3 ]; then
+        echo "Sebagian file tidak terbaca. Rincian: $STATE/last-errors"
+    fi
+    [ "$(age_of last-success)" -le "$WARN_AGE" ]
+}
+
+cmd_restore_test() {
+    local target
+    target="$(mktemp -d)"
+    trap "rm -rf '$target'" EXIT
+    restic restore latest --quiet --target "$target" --include "$HOME/.zshrc" \
+        || { echo "restore-test: gagal memulihkan" >&2; return 1; }
+    cmp "$target$HOME/.zshrc" "$HOME/.zshrc" \
+        || { echo "restore-test: berbeda dari file sekarang" >&2; return 1; }
+    echo "restore-test: cocok"
+}
+
+case "${1:-}" in
+    run) cmd_run ;;
+    status) cmd_status ;;
+    restore-test) cmd_restore_test ;;
+    *) echo "Pemakaian: chino-backup run | status | restore-test" >&2; exit 2 ;;
+esac

@@ -92,6 +92,7 @@ def deploy_configs() -> None:
         (CFG_SRC / "code-oss/code-flags.conf", CFG_DST / "code-flags.conf"),
         (CFG_SRC / "delta/catppuccin.gitconfig", CFG_DST / "delta/catppuccin.gitconfig"),
         (CFG_SRC / "atuin/config.toml", CFG_DST / "atuin/config.toml"),
+        (CFG_SRC / "backup/excludes.txt", CFG_DST / "chino/backup-excludes.txt"),
         (CFG_SRC / "direnv/direnvrc", CFG_DST / "direnv/direnvrc"),
         (CFG_SRC / "satty/config.toml", CFG_DST / "satty/config.toml"),
         (CFG_SRC / "nvim/init.lua", CFG_DST / "nvim/init.lua"),

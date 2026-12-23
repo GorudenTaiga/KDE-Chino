@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Menjalankan semua tes secara paralel; keluar bukan 0 jika ada yang gagal.
+# Pemakaian: tests/run [modul...]   contoh: tests/run test_backup
+set -uo pipefail
+cd "$(dirname "$0")/.."
+python3 - "$@" <<'PY' | xargs -P 8 -I{} sh -c 'out=$(python3 -m unittest {} 2>&1) && echo "ok   {}" || { echo "GAGAL {}"; echo "$out"; exit 1; }'
+import sys, unittest
+names = sys.argv[1:] or ["test_*"]
+def walk(s):
+    for t in s:
+        if isinstance(t, unittest.TestSuite): yield from walk(t)
+        else: yield t.id()
+for n in names:
+    for i in walk(unittest.TestLoader().discover("tests", pattern=n + ".py", top_level_dir=".")): print(i)
+PY
+rc=$?
+[ "$rc" -eq 0 ] && echo "SEMUA LULUS" || echo "ADA YANG GAGAL"
+exit "$rc"

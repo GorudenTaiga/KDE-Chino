@@ -1,0 +1,8 @@
+[Unit]
+Description=Backup harian Chino (restic)
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/chino-backup run
+Nice=10
+IOSchedulingClass=idle

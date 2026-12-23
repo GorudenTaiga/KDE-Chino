@@ -1,0 +1,10 @@
+Cache*
+*Cache
+CacheStorage
+Service Worker
+node_modules
+vendor
+Trash
+vm_bundles
+claude-code*
+__pycache__
