@@ -275,6 +275,15 @@ class ModeTest(FakeLaptop):
         self.act("mode_restore")
         self.assertEqual(self.lines(), [])
 
+    def test_restore_does_the_work_mode_first(self):
+        self.act("mode_set", "gaming")
+        (self.tmp / "sesi").write_text("login-2")
+        order = []
+        with mock.patch.object(self.helper.work_mode, "restore", lambda h: order.append("mode") or {"ok": True}), \
+                mock.patch.object(self.helper, "restore_acer_mode", lambda: order.append("acer") or (0, "", "")):
+            self.assertTrue(self.act("restore")["ok"])
+        self.assertEqual(order, ["mode", "acer"])
+
     def test_two_docks_restore_once(self):
         self.act("mode_set", "gaming")
         self.log.write_text("")
@@ -305,3 +314,167 @@ class ModeTest(FakeLaptop):
 
     def test_leaves_no_files_in_the_widget(self):
         self.assertFalse((DEVDOCK / "code/__pycache__").exists())
+
+
+def run_qml_test(body: str, size="width: 400; height: 300"):
+    """Menjalankan TestCase QML dengan komponen DevDock."""
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "tst_uji.qml"
+        path.write_text(f'''import QtQuick
+import QtTest
+import "file://{DEVDOCK}/ui"
+import "file://{DEVDOCK}/ui/modes.js" as Modes
+Item {{ id: page; {size}
+{body}
+}}''')
+        return subprocess.run(["/usr/lib/qt6/bin/qmltestrunner", "-input", path], capture_output=True, text=True, timeout=40,
+                              env={**os.environ, "QT_QPA_PLATFORM": "offscreen", "QT_FORCE_STDERR_LOGGING": "1"})
+
+
+COLORS = 'surfaceColor: "#313244"; inputBgColor: "#11111b"; accentColor: "#74c7ec"; textColor: "#cdd6f4"; subtextColor: "#a6adc8"'
+
+
+@unittest.skipUnless(Path("/usr/lib/qt6/bin/qmltestrunner").exists(), "butuh qmltestrunner")
+class ModeCardTest(unittest.TestCase):
+    def check(self, r):
+        self.assertEqual(r.returncode, 0, r.stdout[-3000:] + r.stderr[-1500:])
+        self.assertNotIn("QWARN", r.stdout)
+
+    def test_choices(self):
+        self.check(run_qml_test("""
+    WorkModeCard { id: card; width: 396; mode: "gaming"; %s }
+    SignalSpy { id: chosen; target: card; signalName: "chosen" }
+    TestCase { name: "Card"; when: windowShown
+        function init() { chosen.clear(); card.busy = false }
+        function test_each_choice_sends_its_id() {
+            var want = { biasa: "Biasa", fokus: "Fokus", ngoding: "Ngoding", gaming: "Gaming", hemat: "Hemat" }
+            var n = 0
+            for (var id in want) {
+                var b = findChild(card, "work-" + id)
+                compare(b.text, want[id])
+                compare(b.active, id === "gaming")
+                verify(b.width >= 60)
+                card.busy = false
+                mouseClick(b)
+                compare(chosen.count, ++n)
+                compare(chosen.signalArguments[n - 1][0], id)
+            }
+        }
+        function test_waits_while_working() {
+            card.busy = true
+            mouseClick(findChild(card, "work-fokus"))
+            compare(chosen.count, 0)
+        }
+        function test_second_click_is_ignored_until_the_reply() {
+            // busy baru berubah setelah perintah dijalankan; klik ganda tidak boleh lolos
+            chosen.target = null; chosen.target = card
+            mouseClick(findChild(card, "work-fokus")); card.busy = true
+            mouseClick(findChild(card, "work-hemat"))
+            compare(chosen.count, 1)
+        }
+        function test_explains_the_active_mode() {
+            var seen = {}
+            ;["biasa", "fokus", "ngoding", "gaming", "hemat"].forEach(function(m) {
+                card.mode = m
+                var text = findChild(card, "penjelasan").text
+                verify(text.length > 10); verify(!seen[text]); seen[text] = true
+            })
+            card.mode = "gaming"
+        }
+    }""" % COLORS))
+
+    def test_panel_text(self):
+        self.check(run_qml_test("""
+    TestCase { name: "Panel"
+        function test_text() {
+            compare(Modes.panelText("biasa", 0), "Dev")
+            compare(Modes.panelText("biasa", 2), "Dev 2")
+            compare(Modes.panelText("fokus", 0), "Dev · Fokus")
+            compare(Modes.panelText("gaming", 1), "Dev 1 · Gaming")
+            compare(Modes.panelText("entah", 0), "Dev")
+        }
+    }"""))
+
+    def test_dock_restores_before_reading_the_acer_mode(self):
+        """Dua perintah terpisah berjalan bersamaan, jadi urutannya harus di satu panggilan."""
+        text = (DEVDOCK / "ui/main.qml").read_text()
+        self.assertIn('runHelper("restore", "restore")', text)
+        self.assertNotIn('"acer_restore"', text)
+
+
+@unittest.skipUnless(Path("/usr/lib/qt6/bin/qmltestrunner").exists(), "butuh qmltestrunner")
+class HealthRowTest(unittest.TestCase):
+    check = ModeCardTest.check
+
+    def test_sentences(self):
+        self.check(run_qml_test("""
+    HealthRow { id: row; width: 396; %s }
+    TestCase { name: "Health"; when: windowShown
+        function c(name, ok, note) { return { name: name, ok: ok, text: "teks " + name, fix: ok ? "" : "perbaiki " + name, note: !!note } }
+        function line(checks) { row.health = checks; return findChild(row, "kalimat").text }
+        function test_sentence() {
+            compare(line([c("Swap", true), c("Backup", true)]), "Sistem sehat · 2 pemeriksaan")
+            compare(line([c("Swap", true), c("Backup", false)]), "1 masalah: Backup")
+            compare(line([c("Disk /", false), c("Backup", false), c("Repo", false, true)]), "2 masalah: Disk /, Backup")
+            compare(line([c("Swap", true), c("Repo", false, true)]), "Sistem sehat · 1 catatan: Repo")
+            compare(line(null), "Memeriksa sistem...")
+            compare(line([]), "Tidak bisa memeriksa")
+        }
+        function test_details_open_and_copy() {
+            line([c("Swap", true), c("Backup", false)])
+            verify(!findChild(row, "rincian").visible)
+            mouseClick(findChild(row, "kepala"))
+            verify(findChild(row, "rincian").visible)
+            var fix = findChild(row, "fix-Backup")
+            compare(fix.text, "perbaiki Backup")
+            verify(fix.readOnly && fix.selectByMouse)
+            verify(findChild(row, "fix-Swap") === null)
+            wait(600)  // supaya tidak terbaca sebagai klik ganda
+            mouseClick(findChild(row, "kepala"))
+            verify(!findChild(row, "rincian").visible)
+        }
+    }""" % COLORS))
+
+
+class HealthActionTest(FakeLaptop):
+    CHECKS = [{"name": "Swap", "ok": True, "text": "ada", "fix": "", "note": False},
+              {"name": "Repo", "ok": False, "text": "x", "fix": "git push", "note": True}]
+
+    def setUp(self):
+        super().setUp()
+        self.load_helper()
+        self.helper.HOME = self.tmp / "home"
+        self.tool = self.helper.HOME / ".local/bin/chino"
+        self.tool.parent.mkdir(parents=True)
+        env = mock.patch.dict(os.environ, {**self.env(), "XDG_RUNTIME_DIR": str(self.tmp)})
+        env.start()
+        self.addCleanup(env.stop)
+        self.chino(f"echo '{json.dumps(self.CHECKS)}'; exit 1")
+
+    def chino(self, body):
+        self.tool.write_text(f'#!/bin/sh\necho "chino $*" >> "$LOG"\n{body}\n')
+        self.tool.chmod(0o755)
+
+    def act(self, *args):
+        out = io.StringIO()
+        with mock.patch.object(self.helper.sys, "argv", ["x", *args]), contextlib.redirect_stdout(out):
+            self.helper.main()
+        return json.loads(out.getvalue())
+
+    def test_checks_at_most_every_five_minutes(self):
+        for _ in range(2):
+            self.assertEqual(self.act("health"), {"ok": True, "health": self.CHECKS})
+        self.assertEqual(self.log.read_text(), "chino doctor --json\n")
+        saved = self.tmp / "chino/health.json"
+        os.utime(saved, (time.time() - 301,) * 2)
+        self.act("health")
+        self.assertEqual(self.log.read_text().count("chino"), 2)
+        self.act("health", "baru")  # tombol periksa ulang
+        self.assertEqual(self.log.read_text().count("chino"), 3)
+
+    def test_failure_is_never_healthy(self):
+        for body in ("exit 1", "echo rusak", "echo '[]'", "echo '{}'"):
+            self.chino(body)
+            self.assertEqual(self.act("health"), {"ok": True, "health": []}, body)
+        self.tool.unlink()
+        self.assertEqual(self.act("health"), {"ok": True, "health": []})

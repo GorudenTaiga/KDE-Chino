@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 import subprocess
@@ -102,6 +103,19 @@ class DoctorTest(unittest.TestCase):
     def test_differences(self):
         self.assertTrue(doctor.differences(0).ok)
         self.bad(doctor.differences(3), "3", "chino sync", "chino apply")
+
+    def test_json_matches_the_text(self):
+        home = self.tmp / "home"
+        (home / ".config").mkdir(parents=True)
+        env = {**os.environ, "HOME": str(home), "CHINO_ROOT": str(self.tmp), "XDG_CONFIG_HOME": str(home / ".config")}
+        chino = Path(doctor.__file__).resolve().parent.parent / "chino"
+        plain, data = (subprocess.run([chino, "doctor", *extra], env=env, capture_output=True, text=True, timeout=60)
+                       for extra in ([], ["--json"]))
+        rows = json.loads(data.stdout)
+        self.assertEqual(plain.returncode, data.returncode)
+        self.assertEqual("\n".join(str(doctor.Check(r["name"], r["ok"], r["text"], r["fix"])) for r in rows), plain.stdout.strip())
+        self.assertEqual({r["name"] for r in rows if r["note"]}, {"Repo", "Isi laptop"})
+        self.assertGreater(len(rows), 10)
 
 
 if __name__ == "__main__":

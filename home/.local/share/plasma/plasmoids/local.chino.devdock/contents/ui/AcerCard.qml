@@ -22,34 +22,10 @@ Rectangle {
     border.width: 1
     border.color: "#33b4befe"
 
-    component Choice: Rectangle {
-        property string text
-        property color tint: card.accentColor
-        property bool active: false
-        signal clicked()
-
-        Layout.fillWidth: true
-        Layout.preferredWidth: label.implicitWidth + 12
-        implicitHeight: 26
-        radius: 6
-        color: active ? Qt.alpha(tint, 0.25) : card.inputBgColor
-        border.width: 1
-        border.color: active ? tint : "#33585b70"
-
-        Text {
-            id: label
-            anchors.centerIn: parent
-            text: parent.text
-            color: parent.active ? parent.tint : card.subtextColor
-            font.family: "Nunito"
-            font.pixelSize: 12
-            font.bold: parent.active
-        }
-        MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: parent.clicked()
-        }
+    component Choice: ChoiceButton {
+        tint: card.accentColor
+        idleColor: card.inputBgColor
+        idleTextColor: card.subtextColor
     }
 
     ColumnLayout {

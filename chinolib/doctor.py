@@ -13,6 +13,7 @@ class Check:
     ok: bool
     text: str
     fix: str = ""
+    note: bool = False  # hanya catatan di DevDock, bukan masalah laptop
 
     def __str__(self):
         line = f"{'ok     ' if self.ok else 'MASALAH'}  {self.name}: {self.text}"
@@ -77,15 +78,15 @@ def git(repo: Path) -> Check:
         return subprocess.run(["git", "-C", repo, *cmd], capture_output=True, text=True)
 
     if run("status", "--porcelain").stdout.strip():
-        return Check("Repo", False, "ada perubahan yang belum di-commit", f"cd {repo}, lalu: git status")
+        return Check("Repo", False, "ada perubahan yang belum di-commit", f"cd {repo}, lalu: git status", note=True)
     ahead = run("rev-list", "--count", "@{upstream}..HEAD")
     if ahead.returncode:
-        return Check("Repo", False, "branch ini belum pernah di-push", "git push -u origin HEAD")
+        return Check("Repo", False, "branch ini belum pernah di-push", "git push -u origin HEAD", note=True)
     if n := int(ahead.stdout):
-        return Check("Repo", False, f"{n} commit belum di-push", "git push")
-    return Check("Repo", True, "semua commit sudah di-push")
+        return Check("Repo", False, f"{n} commit belum di-push", "git push", note=True)
+    return Check("Repo", True, "semua commit sudah di-push", note=True)
 
 
 def differences(count: int) -> Check:
     return Check("Isi laptop", count == 0, f"{count} perbedaan dengan repo" if count else "sama dengan repo",
-                 "chino apply --dry-run untuk melihatnya, lalu chino sync (simpan) atau chino apply (kembalikan)")
+                 "chino apply --dry-run untuk melihatnya, lalu chino sync (simpan) atau chino apply (kembalikan)", note=True)

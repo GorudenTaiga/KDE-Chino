@@ -257,7 +257,7 @@ def cmd_doctor(args) -> int:
               *doctor.services(m.data["services"]), doctor.ollama(), doctor.differences(count), doctor.git(REPO)]
     if check := doctor.acer(ROOT):
         checks.insert(-2, check)
-    print("\n".join(map(str, checks)))
+    print(json.dumps([vars(c) for c in checks], ensure_ascii=False) if args.json else "\n".join(map(str, checks)))
     return 0 if all(c.ok for c in checks) else 1
 
 
@@ -346,6 +346,7 @@ def main() -> int:
     p.add_argument("--yes", action="store_true", help="jangan bertanya")
     p.set_defaults(func=cmd_system)
     p = sub.add_parser("doctor", help="periksa kesehatan laptop")
+    p.add_argument("--json", action="store_true", help="untuk dibaca program lain")
     p.set_defaults(func=cmd_doctor)
     args = parser.parse_args()
     try:

@@ -13,10 +13,12 @@ Inspects & controls:
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
+import time
 import urllib.request
 from pathlib import Path
 
@@ -297,6 +299,26 @@ def get_desktop_toggles() -> dict:
     }
 
 
+def get_health(fresh: bool = False) -> list[dict]:
+    """Hasil `chino doctor`, paling sering 5 menit sekali. Kosong berarti tidak bisa memeriksa."""
+    saved = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "chino/health.json"
+    try:
+        if not fresh and 0 <= time.time() - saved.stat().st_mtime < 300:
+            return json.loads(saved.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        pass
+    _, out, _ = run_cmd([str(HOME / ".local/bin/chino"), "doctor", "--json"], timeout=20)
+    try:
+        checks = json.loads(out)
+        if not (isinstance(checks, list) and checks and all({"name", "ok", "text", "fix", "note"} <= c.keys() for c in checks)):
+            return []
+        saved.parent.mkdir(parents=True, exist_ok=True)
+        saved.write_text(json.dumps(checks), encoding="utf-8")
+    except (OSError, ValueError, AttributeError):
+        return []
+    return checks
+
+
 def cmd_status(refresh_ddc: bool = False) -> dict:
     services, docker_err = get_docker_info()
     ollama = get_ollama_info()
@@ -385,6 +407,18 @@ def main() -> None:
             return
         done = work_mode.set_mode(sys.modules[__name__], arg)
         print(json.dumps({**cmd_status(), **done}))
+        return
+
+    if action == "health":
+        print(json.dumps({"ok": True, "health": get_health(fresh=arg == "baru")}))
+        return
+
+    if action == "restore":
+        # Mode kerja lebih dulu: ia bisa mengembalikan mode Acer yang benar.
+        done = work_mode.restore(sys.modules[__name__])
+        rc, _, err = restore_acer_mode()
+        problems = [p for p in (done.get("error"), (err or "Mode Acer gagal dikembalikan") if rc else "") if p]
+        print(json.dumps({"ok": not problems, **({"error": "; ".join(problems)} if problems else {})}))
         return
 
     if action == "mode_restore":

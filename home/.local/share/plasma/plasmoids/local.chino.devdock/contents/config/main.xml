@@ -26,6 +26,12 @@
     <entry name="subtextColor" type="String">
       <default>#a6adc8</default>
     </entry>
+    <entry name="showWorkMode" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="showHealth" type="Bool">
+      <default>true</default>
+    </entry>
     <entry name="ddcBus" type="String">
       <default></default>
     </entry>
