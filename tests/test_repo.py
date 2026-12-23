@@ -37,6 +37,18 @@ class RepoTest(unittest.TestCase):
         self.assertGreater(checked, 5)
         self.assertEqual(missing, [])
 
+    def test_references_exist(self):
+        old = r"\b(?:apply|install|optimize|sync)-[a-z0-9-]+\.(?:py|sh)\b"
+        for path in subprocess.run(["git", "grep", "-lE", r"(apply|install|optimize|sync)-[a-z0-9-]+\.(py|sh)", "--", ":!tests"],
+                                   cwd=ROOT, capture_output=True, text=True).stdout.split("\n")[:-1]:
+            for name in re.findall(old, (ROOT / path).read_text(errors="ignore")):
+                self.assertTrue((ROOT / name).is_file(), f"{path} menyebut {name} yang sudah tidak ada")
+        readme = (ROOT / "README.md").read_text()
+        links = re.findall(r"\]\((?:<([^>]+)>|([^)#]+))\)", readme) + [(s, "") for s in re.findall(r'src="([^"]+)"', readme)]
+        for link in (a or b for a, b in links):
+            if not link.startswith("http"):
+                self.assertTrue((ROOT / link).exists(), f"README menautkan {link}")
+
     def test_rpc_icons_stay(self):
         """Discord mengambil gambar ini dari GitHub, jadi letaknya tidak boleh berubah."""
         self.assertTrue((ROOT / "assets/rpc-icons/chino-workstation.png").is_file())

@@ -1022,7 +1022,7 @@ def cmd_doctor(cfg: dict[str, Any]) -> int:
                 print(f"{ok_tag} Vesktop settings.json: arRPC = true")
             else:
                 print(f"{fail_tag} Vesktop settings.json: arRPC belum true ({vdata.get('arRPC')!r})")
-                fixes.append("Di Vesktop -> Settings -> Vesktop Settings -> aktifkan 'Enable Rich Presence via arRPC' (atau jalankan apply-v2-desktop.py --preserve-kwin), lalu restart Vesktop")
+                fixes.append("Di Vesktop -> Settings -> Vesktop Settings -> aktifkan 'Enable Rich Presence via arRPC', lalu restart Vesktop")
         except Exception as exc:
             print(f"{warn_tag} Gagal baca {v_app_cfg}: {exc}")
     else:
