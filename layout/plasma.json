@@ -22,8 +22,8 @@
           "geometry": [
             48,
             80,
-            384,
-            160
+            400,
+            176
           ],
           "config": {
             "Appearance": {
@@ -58,9 +58,9 @@
         {
           "plugin": "org.s1dd1.plaintop",
           "geometry": [
-            112,
-            256,
-            368,
+            48,
+            272,
+            400,
             272
           ],
           "config": {
@@ -69,18 +69,18 @@
               "blocksJson": "[{\"id\": \"cpu\", \"type\": \"cpu\", \"enabled\": true, \"params\": {\"per_socket\": false, \"model_line\": false, \"frequency\": false, \"top_processes\": 0, \"fans\": [], \"warn\": 90, \"warn_temp\": 85, \"history\": 0}}, {\"id\": \"mem\", \"type\": \"memory\", \"enabled\": true, \"params\": {\"totals\": true, \"top_processes\": 0, \"warn\": 90, \"history\": 0}}, {\"id\": \"gpu\", \"type\": \"gpu\", \"enabled\": true, \"params\": {\"details\": true, \"warn\": 95, \"warn_temp\": 90, \"history\": 0}}, {\"id\": \"sep1\", \"type\": \"separator\", \"enabled\": true, \"params\": {}}, {\"id\": \"disks\", \"type\": \"disks\", \"enabled\": true, \"params\": {\"mounts\": [\"/\"], \"nvme_temp\": true, \"nvmeSensor\": \"\", \"warn\": 90}}, {\"id\": \"net\", \"type\": \"network\", \"enabled\": true, \"params\": {\"interface\": \"\", \"address\": false, \"totals\": false, \"signal\": false, \"history\": 0}}, {\"id\": \"battery\", \"type\": \"battery\", \"enabled\": true, \"params\": {\"warn_low\": 15}}]",
               "clickThrough": "true",
               "colorAccent": "#7287fd",
-              "colorDim": "#6c6f85",
+              "colorDim": "#5c5f77",
               "colorFg": "#313244",
-              "colorMode": "custom",
+              "colorMode": "static",
               "colorPaper": "#FBFBF8",
               "colorValue": "#1e66f5",
               "fontFamily": "JetBrainsMono Nerd Font Mono",
-              "fontSize": "9",
+              "fontSize": "10",
               "padLeft": "4",
               "padTop": "4",
               "paperOpacity": "0",
               "widgetHeight": "264",
-              "widgetWidth": "368"
+              "widgetWidth": "400"
             }
           }
         },
@@ -88,8 +88,8 @@
           "plugin": "luisbocanegra.audio.visualizer",
           "geometry": [
             48,
-            544,
-            384,
+            560,
+            400,
             128
           ],
           "config": {
@@ -117,7 +117,7 @@
           "plugin": "local.chino.photocard",
           "geometry": [
             48,
-            720,
+            704,
             192,
             224
           ],
@@ -134,7 +134,7 @@
           "plugin": "local.chino.photocard",
           "geometry": [
             256,
-            720,
+            704,
             192,
             224
           ],
@@ -150,7 +150,7 @@
         {
           "plugin": "local.chino.photocard",
           "geometry": [
-            1680,
+            1664,
             240,
             208,
             224
@@ -167,7 +167,7 @@
         {
           "plugin": "local.chino.dailyscrum",
           "geometry": [
-            1456,
+            1440,
             480,
             432,
             592
@@ -334,7 +334,7 @@
         {
           "plugin": "local.chino.mascot",
           "geometry": [
-            1616,
+            1632,
             768,
             240,
             320

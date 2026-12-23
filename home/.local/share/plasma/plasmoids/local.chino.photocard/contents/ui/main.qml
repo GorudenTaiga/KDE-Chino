@@ -54,6 +54,10 @@ PlasmoidItem {
         implicitWidth: 200
         implicitHeight: 230
         rotation: plasmoid.configuration.cardRotation
+        // Kartu digambar dua kali lebih besar lalu dikecilkan, supaya tepi yang miring halus. Fotonya ikut dua kali agar tetap tajam.
+        layer.enabled: true
+        layer.smooth: true
+        layer.textureSize: Qt.size(width * 2, height * 2)
 
         DropShadow {
             anchors.fill: frame
@@ -113,6 +117,7 @@ PlasmoidItem {
                         asynchronous: true
                         cache: !root.isMediaPlaying
                         layer.enabled: true
+                        layer.textureSize: Qt.size(width * 2, height * 2)
                         layer.effect: OpacityMask {
                             maskSource: maskRect
                         }

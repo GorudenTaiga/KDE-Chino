@@ -1,5 +1,6 @@
 """Susunan panel dan widget: aturan di file sementara, lalu dibuktikan di sesi Plasma terpisah."""
 import json
+import re
 import shutil
 import tempfile
 import time
@@ -217,6 +218,37 @@ class LayoutTest(unittest.TestCase):
         self.assertEqual([len(d["widgets"]) for d in data["desktops"]], [9, 6])
         self.assertEqual([(p["screen"], p["location"]) for p in data["panels"]],
                          [(0, "top"), (0, "bottom"), (1, "top"), (1, "bottom")])
+
+    def test_desktop_widgets_line_up(self):
+        """48 px dari tepi kiri dan kanan, jarak 16 px, dan pas di kotak 16 px milik Plasma."""
+        for desktop in json.loads(REPO_LAYOUT.read_text())["desktops"]:
+            rows = {}
+            for w in desktop["widgets"]:
+                if w["plugin"] != "luisbocanegra.desktop.wallpaper.effects":  # tidak terlihat
+                    x, y, width, height = w["geometry"]
+                    self.assertEqual([v % 16 for v in w["geometry"]], [0] * 4, w["plugin"])
+                    side = "kiri" if x < 480 else "kanan" if x + width > 1440 else "tengah"
+                    rows.setdefault(side, {}).setdefault((y, y + height), []).append((x, x + width))
+            left, right = (sorted(rows.get(k, {}).items()) for k in ("kiri", "kanan"))
+            self.assertGreater(len(left), 3)
+            for column in (left, right):
+                for (upper, _), (lower, _) in zip(column, column[1:]):
+                    self.assertEqual(lower[0] - upper[1], 16, (desktop["screen"], upper, lower))
+            self.assertEqual({min(spans)[0] for _, spans in left}, {48})
+            self.assertEqual(len({max(spans)[1] for _, spans in left}), 1, left)
+            self.assertEqual({max(spans)[1] for _, spans in right}, {1920 - 48})
+            for _, spans in left:
+                for one, two in zip(sorted(spans), sorted(spans)[1:]):
+                    self.assertEqual(two[0] - one[1], 16)
+
+    def test_statistics_use_the_chosen_colors(self):
+        """colorMode yang tidak dikenal plaintop diam-diam memakai mode otomatis, yang memucatkan teks."""
+        source = ROOT / "home/.local/share/plasma/plasmoids/org.s1dd1.plaintop/contents/ui/AdaptiveColors.js"
+        modes = set(re.findall(r'id: "(\w+)"', source.read_text()))
+        (config,) = [w["config"]["General"] for d in json.loads(REPO_LAYOUT.read_text())["desktops"]
+                     for w in d["widgets"] if w["plugin"] == "org.s1dd1.plaintop"]
+        self.assertIn(config["colorMode"], modes)
+        self.assertEqual(config["colorMode"], "static")
 
     def test_panels_read_their_preset_from_file(self):
         """Panel atas bersudut siku saat menempel. Path mengikuti home pengguna."""
