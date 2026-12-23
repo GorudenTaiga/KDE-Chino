@@ -27,6 +27,7 @@ PlasmoidItem {
     property var ollamaModels: []
     property var gpuInfo: ({ name: "", used_mb: 0, total_mb: 0, temp: 0, util: 0 })
     property string powerProfile: "balanced"
+    property var acer: ({ available: false, mode: "", fan: "auto", rpm: [] })
     property int laptopBrightness: -1
     property bool ddcAvailable: false
     property int ddcBrightness: -1
@@ -61,6 +62,7 @@ PlasmoidItem {
             if (data.ollama.gpu) gpuInfo = data.ollama.gpu
         }
         if (data.powerProfile !== undefined) powerProfile = data.powerProfile || ""
+        if (data.acer) acer = data.acer
         if (data.laptopBrightness !== undefined) laptopBrightness = Number(data.laptopBrightness)
         if (data.ddc) {
             ddcAvailable = !!data.ddc.available
@@ -143,7 +145,7 @@ PlasmoidItem {
 
     fullRepresentation: Rectangle {
         Layout.preferredWidth: 420
-        Layout.preferredHeight: 590
+        Layout.preferredHeight: 640
         Layout.minimumWidth: 370
         Layout.minimumHeight: 480
         radius: 16
@@ -272,8 +274,9 @@ PlasmoidItem {
                         }
                     }
 
-                    // Power Profile
+                    // Power Profile. Di laptop Acer, kartu "Mode & Kipas" juga mengatur mode daya KDE.
                     RowLayout {
+                        visible: !root.acer.available
                         Layout.fillWidth: true
                         spacing: 5
                         Text {
@@ -315,6 +318,18 @@ PlasmoidItem {
                         }
                     }
                 }
+            }
+
+            AcerCard {
+                Layout.fillWidth: true
+                surfaceColor: root.surfaceColor
+                inputBgColor: root.inputBgColor
+                accentColor: root.accentColor
+                textColor: root.textColor
+                subtextColor: root.subtextColor
+                acer: root.acer
+                onModeChosen: id => root.runHelper("acer_mode " + id, "acer")
+                onFanChosen: id => root.runHelper("acer_fan " + id, "acer")
             }
 
             // Brightness Controls (eDP-1 + DP-2 ddcutil)

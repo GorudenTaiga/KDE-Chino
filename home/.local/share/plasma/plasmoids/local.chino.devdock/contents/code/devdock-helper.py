@@ -5,6 +5,7 @@ Inspects & controls:
 - ~/Projects/dev-env Docker Compose DB containers
 - Ollama loaded models & NVIDIA GPU VRAM/temp
 - Power profiles (powerprofilesctl)
+- Acer laptop mode & fans (acer-control, installed by `chino system`)
 - Laptop & external monitor brightness (brightnessctl / ddcutil)
 - Chino theme state & Krohnkite tiling toggle
 """
@@ -32,6 +33,19 @@ SERVICES = [
 ]
 CONTAINER_TO_SVC = {s["container"]: s["name"] for s in SERVICES}
 CACHE_DDC_FILE = HOME / ".cache/chino-devdock-ddc.json"
+
+SYS = Path("/sys")
+FAN_LEVEL = Path("/run/chino-fan-level")  # hanya ada selama kipas manual
+ACER_CONTROL = "/usr/local/lib/chino/acer-control"
+# Mode Acer -> mode daya KDE, supaya keduanya tidak berselisih
+ACER_MODES = {
+    "low-power": ("Hemat", "power-saver"),
+    "quiet": ("Senyap", "power-saver"),
+    "balanced": ("Seimbang", "balanced"),
+    "balanced-performance": ("Performa", "performance"),
+    "performance": ("Turbo", "performance"),
+}
+ACER_FANS = {"auto": "Otomatis", "50": "50%", "75": "75%", "100": "Maksimal"}
 
 
 def run_cmd(cmd: list[str], timeout: int = 8) -> tuple[int, str, str]:
@@ -133,6 +147,25 @@ def get_power_profile() -> str:
     return out.strip() if rc == 0 else ""
 
 
+def get_acer() -> dict:
+    def read(path: Path) -> str:
+        try:
+            return path.read_text().strip()
+        except OSError:
+            return ""
+
+    hwmon = next((n.parent for n in SYS.glob("class/hwmon/hwmon*/name") if read(n) == "acer"), None)
+    if not hwmon or not (hwmon / "pwm1").exists():
+        return {"available": False, "mode": "", "fan": "auto", "rpm": []}
+    rpm = [read(hwmon / f"fan{i}_input") for i in (1, 2)]
+    return {
+        "available": True,
+        "mode": read(SYS / "firmware/acpi/platform_profile"),
+        "fan": read(FAN_LEVEL) or "auto",
+        "rpm": [int(r) for r in rpm] if all(r.isdigit() for r in rpm) else [],
+    }
+
+
 def get_laptop_brightness() -> int:
     if not shutil.which("brightnessctl"):
         return -1
@@ -218,6 +251,7 @@ def cmd_status(refresh_ddc: bool = False) -> dict:
         "dockerError": docker_err,
         "ollama": ollama,
         "powerProfile": get_power_profile(),
+        "acer": get_acer(),
         "laptopBrightness": get_laptop_brightness(),
         "ddc": ddc,
         "themeMode": toggles["themeMode"],
@@ -301,6 +335,26 @@ def main() -> None:
         res = cmd_status()
         res["ok"] = rc == 0
         res["message"] = f"Power profile: {arg}" if rc == 0 else err
+        print(json.dumps(res))
+        return
+
+    if action in ("acer_mode", "acer_fan"):
+        choices = ACER_MODES if action == "acer_mode" else ACER_FANS
+        if arg not in choices:
+            print(json.dumps({"ok": False, "error": "Pilihan tidak dikenal"}))
+            return
+        if action == "acer_mode":
+            label, kde = choices[arg]
+            message = f"Mode: {label}"
+            # KDE dulu: ia ikut memilih mode Acer, lalu pilihan yang tepat ditulis sesudahnya.
+            rc, _, err = run_cmd(["powerprofilesctl", "set", kde], timeout=4)
+        else:
+            message, rc, err = f"Kipas: {choices[arg]}", 0, ""
+        if rc == 0:
+            rc, _, err = run_cmd(["pkexec", ACER_CONTROL, action.removeprefix("acer_"), arg], timeout=15)
+        res = cmd_status()
+        res["ok"] = rc == 0
+        res["message"] = message if rc == 0 else f"⚠ {err or 'Gagal mengatur laptop'}"
         print(json.dumps(res))
         return
 

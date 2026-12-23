@@ -1,4 +1,7 @@
 """Kontrol Acer dengan folder /sys palsu. Tidak menyentuh kipas atau layanan asli."""
+import contextlib
+import importlib.util
+import io
 import json
 import os
 import shutil
@@ -6,9 +9,12 @@ import subprocess
 import tempfile
 import time
 import unittest
+from importlib.machinery import SourceFileLoader
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
+DEVDOCK = ROOT / "home/.local/share/plasma/plasmoids/local.chino.devdock/contents"
 SCRIPT = ROOT / "system/usr/local/lib/chino/acer-control"
 
 
@@ -203,3 +209,130 @@ class AcerControlTest(FakeLaptop):
         r = subprocess.run(["udevadm", "verify", "--no-summary", udev], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertTrue(os.access(SCRIPT, os.X_OK))
+
+
+class HelperTest(FakeLaptop):
+    """Bagian Acer di devdock-helper.py."""
+
+    def setUp(self):
+        super().setUp()
+        loader = SourceFileLoader("devdock_helper", str(DEVDOCK / "code/devdock-helper.py"))
+        self.helper = importlib.util.module_from_spec(importlib.util.spec_from_loader("devdock_helper", loader))
+        loader.exec_module(self.helper)
+        self.helper.SYS, self.helper.FAN_LEVEL = self.sys, self.level
+        for name in ("powerprofilesctl", "pkexec"):
+            self.fake(name, f'#!/bin/sh\necho "{name} $*" >> "$LOG"\n')
+        env = mock.patch.dict(os.environ, self.env())
+        env.start()
+        self.addCleanup(env.stop)
+
+    def act(self, *args):
+        out = io.StringIO()
+        with mock.patch.object(self.helper.sys, "argv", ["x", *args]), contextlib.redirect_stdout(out), \
+                mock.patch.object(self.helper, "cmd_status", lambda: {"acer": self.helper.get_acer()}):
+            self.helper.main()
+        return json.loads(out.getvalue())
+
+    def test_status(self):
+        self.assertEqual(self.helper.get_acer(),
+                         {"available": True, "mode": "balanced", "fan": "auto", "rpm": [3000, 3500]})
+        self.level.write_text("75\n")
+        self.assertEqual(self.helper.get_acer()["fan"], "75")
+
+    def test_other_laptops_have_no_acer(self):
+        shutil.rmtree(self.fan)
+        self.assertEqual(self.helper.get_acer(), {"available": False, "mode": "", "fan": "auto", "rpm": []})
+
+    def test_driver_without_fan_control_is_not_offered(self):
+        (self.fan / "pwm1").unlink()
+        self.assertFalse(self.helper.get_acer()["available"])
+
+    def test_mode_sets_kde_and_acer_together(self):
+        for mode, kde in (("low-power", "power-saver"), ("quiet", "power-saver"), ("balanced", "balanced"),
+                          ("balanced-performance", "performance"), ("performance", "performance")):
+            with self.subTest(mode=mode):
+                self.log.write_text("")
+                self.assertTrue(self.act("acer_mode", mode)["ok"])
+                self.assertEqual(self.log.read_text().splitlines(),
+                                 [f"powerprofilesctl set {kde}", f"pkexec {self.helper.ACER_CONTROL} mode {mode}"])
+
+    def test_fan(self):
+        out = self.act("acer_fan", "75")
+        self.assertTrue(out["ok"])
+        self.assertIn("75%", out["message"])
+        self.assertEqual(self.log.read_text(), f"pkexec {self.helper.ACER_CONTROL} fan 75\n")
+
+    def test_unknown_choice_runs_nothing(self):
+        for args in (("acer_mode", "x"), ("acer_fan", "10"), ("acer_fan",)):
+            self.assertFalse(self.act(*args)["ok"])
+        self.assertEqual(self.log.read_text(), "")
+
+    def test_refusal_is_shown(self):
+        self.fake("pkexec", "#!/bin/sh\necho 'Kipas gagal diatur.' >&2\nexit 1\n")
+        out = self.act("acer_fan", "50")
+        self.assertFalse(out["ok"])
+        self.assertIn("Kipas gagal diatur.", out["message"])
+
+
+@unittest.skipUnless(Path("/usr/lib/qt6/bin/qmltestrunner").exists(), "butuh qmltestrunner")
+class CardTest(unittest.TestCase):
+    def test_card(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "tst_card.qml"
+            path.write_text("""import QtQuick
+import QtTest
+import "file://%s"
+Item {
+    width: 400; height: 200
+    AcerCard {
+        id: card
+        width: 400
+        surfaceColor: "#313244"; inputBgColor: "#11111b"; accentColor: "#74c7ec"; textColor: "#cdd6f4"; subtextColor: "#a6adc8"
+        acer: ({ available: true, mode: "quiet", fan: "75", rpm: [3000, 3500] })
+    }
+    SignalSpy { id: modes; target: card; signalName: "modeChosen" }
+    SignalSpy { id: fans; target: card; signalName: "fanChosen" }
+    TestCase {
+        name: "Card"; when: windowShown
+        function test_choices() {
+            var want = { "low-power": "Hemat", "quiet": "Senyap", "balanced": "Seimbang",
+                         "balanced-performance": "Performa", "performance": "Turbo" }
+            for (var id in want) {
+                var b = findChild(card, "mode-" + id)
+                compare(b.text, want[id])
+                compare(b.active, id === "quiet")
+                mouseClick(b)
+                compare(modes.signalArguments[modes.count - 1][0], id)
+            }
+            ;["auto", "50", "75", "100"].forEach(function(id) {
+                var b = findChild(card, "fan-" + id)
+                compare(b.active, id === "75")
+                mouseClick(b)
+                compare(fans.signalArguments[fans.count - 1][0], id)
+            })
+            compare(modes.count, 5); compare(fans.count, 4)
+            verify(findChild(card, "rpm").text.indexOf("3000") >= 0)
+        }
+        function test_hidden_on_other_laptops() {
+            var old = card.acer
+            card.acer = { available: false, mode: "", fan: "auto", rpm: [] }
+            verify(!card.visible)
+            card.acer = old
+        }
+        function test_missing_rpm() {
+            var old = card.acer
+            card.acer = { available: true, mode: "quiet", fan: "auto", rpm: [] }
+            compare(findChild(card, "rpm").text, "")
+            card.acer = old
+        }
+    }
+}""" % (DEVDOCK / "ui"))
+            r = subprocess.run(["/usr/lib/qt6/bin/qmltestrunner", "-input", path], capture_output=True, text=True, timeout=30,
+                               env={**os.environ, "QT_QPA_PLATFORM": "offscreen", "QT_FORCE_STDERR_LOGGING": "1"})
+        self.assertEqual(r.returncode, 0, r.stdout[-3000:] + r.stderr[-1500:])
+        self.assertNotIn("QWARN", r.stdout)
+
+    def test_power_row_gives_way_to_the_card(self):
+        qml = (DEVDOCK / "ui/main.qml").read_text()
+        row = qml[qml.index("// Power Profile"):qml.index('text: "Power:"')]
+        self.assertIn("visible: !root.acer.available", row)

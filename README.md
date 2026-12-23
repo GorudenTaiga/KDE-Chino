@@ -79,6 +79,7 @@ flowchart LR
 ## 🪄 Widget Kustom KDE Plasma 6 (`home/.local/share/plasma/plasmoids/`)
 
 - **`local.chino.devdock`** — Kontrol 1-klik container `devenv`, unload VRAM Ollama, switcher `power-profiles-daemon`, slider brightness monitor eksternal (`ddcutil`), serta toggle tema & tiling (`Karousel` / `Krohnkite`).
+- **Kontrol Acer** (pengganti NitroSense, khusus Nitro V 16 ANV16-71) — Mode Hemat sampai Turbo dan kipas Otomatis, 50%, 75%, atau Maksimal dari **DevDock**, tanpa password. Memakai driver bawaan kernel ([`acer-control`](system/usr/local/lib/chino/acer-control)). Kipas kembali ke Otomatis saat laptop tidur, reboot, atau penjaganya berhenti. Pada 100 °C muncul peringatan ([`chino-heat-guard.py`](home/.local/bin/chino-heat-guard.py)): tutup aplikasi terberat, tunda 3 menit, atau matikan laptop. Di laptop lain, bagian ini tidak dipasang; daftar modelnya ada di `[[only]]` di `manifest.toml`.
 - **`local.chino.pomodoro`** — *Rabbit House Timer* dengan Auto DND, Auto Musik (`playerctl`), dan pencatat durasi sesi fokus.
 - **`local.chino.ai`** — Asisten AI desktop dengan tema dinamis, screenshot area (`spectacle`), dan memori persisten.
 - **`local.chino.mascot`** — Maskot interaktif Kafuu Chino & Tippy transparan di desktop (8 kostum cutout, animasi mengambang, Tippy berkedip, dan balon dialog).
