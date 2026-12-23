@@ -152,7 +152,7 @@ PlasmoidItem {
         Layout.minimumWidth: 370
         Layout.minimumHeight: 480
         radius: 12
-        color: root.bgColor
+        color: Plasmoid.formFactor === PlasmaCore.Types.Planar ? root.bgColor : "transparent"  // di panel, latarnya dari popup Plasma
 
         ColumnLayout {
             anchors.fill: parent

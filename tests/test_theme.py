@@ -217,6 +217,52 @@ Item { Component.onCompleted: {
             for piece in ("topleft", "top", "topright", "left", "center", "right", "bottomleft", "bottom", "bottomright"):
                 self.assertIn(f"{state}-{piece}", ids)
 
+    THEME = ROOT / "home/.local/share/plasma/desktoptheme/chino"
+
+    def surface(self, path):
+        """Kepekatan isi, dan apakah bentuknya membulat 12 piksel tanpa garis tepi."""
+        root = ET.parse(self.THEME / path).getroot()
+        ids = {e.get("id"): e for e in root.iter() if e.get("id")}
+        for prefix in ("", "mask-", "shadow-"):
+            for piece in ("topleft", "top", "topright", "left", "center", "right", "bottomleft", "bottom", "bottomright"):
+                if (prefix, piece) != ("shadow-", "center"):
+                    self.assertIn(prefix + piece, ids, path)
+        self.assertFalse([e for e in root.iter() if e.get("stroke")], path)
+        self.assertRegex(ids["topleft"].find(".//{*}path").get("d"), r"A12 12 ", path)
+        alphas = {float(e.get("fill-opacity", 1)) for name in ("center", "top", "topleft") for e in ids[name].iter() if e.get("class")}
+        self.assertEqual(len(alphas), 1, path)
+        return alphas.pop()
+
+    def test_popups_are_translucent_only_with_blur(self):
+        """Plasma memakai folder translucent hanya saat blur menyala; tanpa blur teksnya harus tetap terbaca."""
+        for name in ("dialogs/background.svg", "widgets/tooltip.svg"):
+            self.assertEqual(self.surface(f"translucent/{name}"), 0.8)
+            self.assertGreaterEqual(self.surface(name), 0.96)
+            self.assertGreaterEqual(self.surface(f"solid/{name}"), 0.96)
+
+    def test_popup_text_is_readable_over_white_and_black(self):
+        def light(channels):
+            linear = [c / 255 / 12.92 if c / 255 <= 0.03928 else ((c / 255 + 0.055) / 1.055) ** 2.4 for c in channels]
+            return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+        mocha = json.loads((ROOT / "theme/palette.json").read_text())["mocha"]
+        rgb = {k: [int(mocha[k][-6:][i:i + 2], 16) for i in (0, 2, 4)] for k in ("panel_bg", "glass_text", "glass_subtext")}
+        bright = {r["key"]: r["value"] for r in json.loads((ROOT / "layout/kde.json").read_text())}["Brightness"]
+        for path, behind in (("translucent/dialogs/background.svg", 255 * int(bright) / 100), ("dialogs/background.svg", 255)):
+            alpha = self.surface(path)
+            for level in (0, behind):
+                back = light([alpha * c + (1 - alpha) * level for c in rgb["panel_bg"]])
+                for text in ("glass_text", "glass_subtext"):
+                    front = light(rgb[text])
+                    self.assertGreaterEqual((max(front, back) + 0.05) / (min(front, back) + 0.05), 4.5, (path, level, text))
+
+    def test_widget_popups_have_one_background(self):
+        """Warna sendiri di atas latar popup Plasma terlihat sebagai kotak ganda."""
+        for name in ("ai", "devdock", "pomodoro", "sholat"):
+            text = (ROOT / f"home/.local/share/plasma/plasmoids/local.chino.{name}/contents/ui/main.qml").read_text()
+            popup = text[text.index("    fullRepresentation: Rectangle {"):][:900]
+            self.assertIn('color: Plasmoid.formFactor === PlasmaCore.Types.Planar ? root.bgColor : "transparent"', popup, name)
+
     def test_palettes_have_same_keys(self):
         palette = json.loads((ROOT / "theme/palette.json").read_text())
         self.assertEqual(set(palette), {"mocha", "latte"})
