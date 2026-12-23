@@ -3,7 +3,12 @@
 # Pemakaian: tests/run [modul...]   contoh: tests/run test_backup
 set -uo pipefail
 cd "$(dirname "$0")/.."
-python3 - "$@" <<'PY' | xargs -P 8 -I{} sh -c 'out=$(python3 -m unittest {} 2>&1) && echo "ok   {}" || { echo "GAGAL {}"; echo "$out"; exit 1; }'
+# Tes dengan Plasma memakai sampai 1,1 GB. Sisakan 3 GB untuk aplikasi pengguna, supaya earlyoom tidak menutupnya.
+free_mb() { awk '/^MemAvailable/ {print int($2 / 1024)}' /proc/meminfo; }
+jobs=$(( ($(free_mb) - 3000) / 1000 ))
+jobs=$(( jobs < 1 ? 1 : jobs > 8 ? 8 : jobs ))
+echo "Tes paralel: $jobs"
+python3 - "$@" <<'PY' | xargs -P "$jobs" -I{} sh -c 'n=0; while [ $n -lt 60 ] && [ "$(awk "/^MemAvailable/ {print int(\$2 / 1024)}" /proc/meminfo)" -lt 2500 ]; do sleep 1; n=$((n+1)); done; out=$(python3 -m unittest {} 2>&1) && echo "ok   {}" || { echo "GAGAL {}"; echo "$out"; exit 1; }'
 import sys, unittest
 names = sys.argv[1:] or ["test_*"]
 def walk(s):

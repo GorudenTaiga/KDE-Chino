@@ -8,10 +8,13 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stderr
 from pathlib import Path
 from unittest import mock
+
+from tests import plymouth_session
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOL = ROOT / "system/usr/local/lib/chino/uki-aman"
@@ -176,6 +179,104 @@ class ThemeTest(unittest.TestCase):
 
 
 HOOK = ROOT / "system/etc/initcpio/post/chino"
+
+
+@unittest.skipUnless(plymouth_session.available() and shutil.which("magick"), "butuh plymouth, kwin, Xwayland, bwrap, dan ImageMagick")
+class RealPlymouthTest(unittest.TestCase):
+    """Tema dijalankan oleh Plymouth sungguhan di jendela terpisah."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.theme = self.tmp / THEME.name
+        shutil.copytree(THEME, self.theme)
+
+    def color(self, picture, x, y, w=20, h=20):
+        out = subprocess.run(["magick", picture, "-crop", f"{w}x{h}+{x}+{y}", "+repage", "-resize", "1x1!", "-depth", "8", "rgb:-"],
+                             capture_output=True, check=True).stdout
+        return tuple(out[:3])
+
+    def test_nothing_keeps_running(self):
+        """KWin yang tertinggal memakai 250 MB per tes, juga saat tesnya dimatikan paksa."""
+        def alive(name):
+            found = []
+            for f in Path("/proc").glob("[0-9]*/cmdline"):
+                try:
+                    if name.encode() in f.read_bytes():
+                        found.append(f.parent.name)
+                except OSError:
+                    pass
+            return found
+        code = f"""import sys, time
+from tests.plymouth_session import PlymouthSession
+with PlymouthSession({str(self.theme)!r}) as p:
+    print(p.tmp.name, flush=True)
+    if sys.argv[1] == "lama": time.sleep(60)"""
+        for how in ("biasa", "lama"):
+            with self.subTest(how), subprocess.Popen([sys.executable, "-c", code, how], cwd=ROOT, stdout=subprocess.PIPE, text=True) as child:
+                name = child.stdout.readline().strip()
+                self.assertTrue(name)
+                if how == "lama":
+                    self.assertGreaterEqual(len(alive(name)), 3)
+                    child.kill()
+                child.wait(20)
+                self.addCleanup(shutil.rmtree, Path("/tmp") / name, ignore_errors=True)
+                end = time.monotonic() + 8
+                while (left := alive(name)) and time.monotonic() < end:
+                    time.sleep(0.2)
+                for pid in left:
+                    subprocess.run(["kill", "-9", pid])
+                self.assertEqual(left, [])
+
+    def test_boot_screen_password_and_message(self):
+        with plymouth_session.PlymouthSession(self.theme) as p:
+            p.tell("show-splash")
+            time.sleep(2.5)
+            p.shot(self.tmp / "a.png")
+            p.tell("display-message", "--text=Memeriksa disk")
+            p.tell("ask-for-password", "--prompt=Kata sandi disk")
+            time.sleep(0.5)
+            p.shot(self.tmp / "b.png")
+            p.tell("quit")
+            p.box.wait(10)
+            log = p.output()
+        r, g, b = self.color(self.tmp / "a.png", 850, 600)  # lencana biru di kiri tokoh
+        self.assertGreater(b, 180)
+        self.assertGreater(b, r)
+        self.assertGreater(max(self.color(self.tmp / "a.png", 830, 772, 260, 30)), 80)  # judul
+        self.assertIn("Text 'Memeriksa disk'", log)
+        self.assertIn("Text 'Kata sandi disk'", log)
+        self.assertNotEqual(self.color(self.tmp / "a.png", 880, 1115, 160, 25), self.color(self.tmp / "b.png", 880, 1115, 160, 25))
+
+    def test_smooth_and_light(self):
+        script = self.theme / "chino-rabbit-house.script"
+        script.write_text(script.read_text() + '\nfun ukur(k) { tampilkan(sistem, "w" + waktu, H - 80); }\nPlymouth.SetDisplayMessageFunction(ukur);\n')
+        with plymouth_session.PlymouthSession(self.theme) as p:
+            p.tell("show-splash")
+            time.sleep(2)
+            p.tell("display-message", "--text=a")
+            before = p.cpu_seconds()
+            time.sleep(3)
+            p.tell("display-message", "--text=b")
+            used = p.cpu_seconds() - before
+            p.tell("quit")
+            p.box.wait(10)
+            found = re.findall(r"^(\d+):(\d+):([\d.]+) .*Text 'w([\d.]+)'", p.output(), flags=re.M)
+        (t1, w1), (t2, w2) = [(int(h) * 3600 + int(m) * 60 + float(s), float(w)) for h, m, s, w in found]
+        self.assertGreater((w2 - w1) / ((t2 - t1) % 86400), 0.6)  # hampir secepat rancangan
+        self.assertLess(used / ((w2 - w1) * 50), 0.012)  # detik CPU per gambar
+
+    def test_shutdown_has_no_progress_ring(self):
+        with plymouth_session.PlymouthSession(self.theme, mode="shutdown") as p:
+            p.tell("show-splash")
+            time.sleep(2.5)
+            p.shot(self.tmp / "mati.png")
+        with plymouth_session.PlymouthSession(self.theme) as p:
+            p.tell("show-splash")
+            time.sleep(2.5)
+            p.shot(self.tmp / "nyala.png")
+        spot = (955, 708, 10, 10)  # dasar cincin
+        self.assertGreater(sum(self.color(self.tmp / "nyala.png", *spot)), sum(self.color(self.tmp / "mati.png", *spot)) + 40)
 
 
 class HookTest(unittest.TestCase):
