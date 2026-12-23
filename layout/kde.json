@@ -55,5 +55,6 @@
   {"file": "ksplashrc", "group": ["KSplash"], "key": "Theme", "value": "org.kde.breeze.desktop"},
   {"file": "plasmarc", "group": ["Theme"], "key": "name", "value": "default"},
   {"file": "kglobalshortcutsrc", "group": ["services", "chino-theme-toggle.desktop"], "key": "_launch", "value": "Meta+Shift+T"},
-  {"file": "kglobalshortcutsrc", "group": ["services", "org.kde.krunner.desktop"], "key": "_launch", "value": "Alt+Space\tMeta+P"}
+  {"file": "kglobalshortcutsrc", "group": ["services", "org.kde.krunner.desktop"], "key": "_launch", "value": "Alt+Space\tMeta+P"},
+  {"file": "kglobalshortcutsrc", "group": ["services", "chino-kitty-scratchpad.desktop"], "key": "_launch", "value": null}
 ]
