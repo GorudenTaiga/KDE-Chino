@@ -11,7 +11,7 @@ RowLayout {
     required property color labelColor
     required property color textColor
     property alias from: slider.from
-    property int level: 0
+    property int level: 0  // hanya dibaca: menulisnya di sini memutus ikatan dari pemiliknya
 
     signal chosen(int level)
 
@@ -33,10 +33,7 @@ RowLayout {
         wheelEnabled: true
         Kirigami.StyleHints.tickMarkStepSize: -1  // tanpa garis-garis kecil
         value: row.level
-        onMoved: {
-            row.level = Math.round(value)
-            send.restart()
-        }
+        onMoved: send.restart()
         onPressedChanged: if (!pressed && send.running) send.restart()
     }
     Text {
@@ -52,6 +49,6 @@ RowLayout {
     Timer {
         id: send
         interval: 250
-        onTriggered: slider.pressed ? restart() : row.chosen(row.level)
+        onTriggered: slider.pressed ? restart() : row.chosen(Math.round(slider.value))
     }
 }

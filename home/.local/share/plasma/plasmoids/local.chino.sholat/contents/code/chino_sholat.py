@@ -158,14 +158,18 @@ def locate() -> tuple[str, str, bool]:
 
 
 def fill(data: dict, today: date, force: bool = False) -> str:
-    """Melengkapi jadwal untuk hari ini dan beberapa hari ke depan. Mengembalikan masalahnya, jika ada."""
+    """Melengkapi jadwal untuk hari ini dan beberapa hari ke depan.
+
+    Yang dikembalikan hanya masalah bulan ini: bulan depan yang belum tersedia dicoba lagi diam-diam.
+    """
     problem = ""
     needed = [d for d in (today, today + timedelta(AHEAD)) if force or d.isoformat() not in data["days"]]
     for year, number in sorted({(d.year, d.month) for d in needed}):
         try:
             data["days"].update(month(data["id"], year, number))
         except Problem as e:
-            problem = str(e)
+            if (year, number) == (today.year, today.month):
+                problem = str(e)
     data["days"] = {day: times for day, times in sorted(data["days"].items()) if day >= today.isoformat()}
     return problem
 
@@ -175,25 +179,31 @@ def finish(data: dict, problem: str = "") -> dict:
     return {**data, "error": problem}
 
 
-def move(data: dict, place: tuple, source: str, today: date) -> dict:
+def complete(data: dict, today: date) -> bool:
+    return {today.isoformat(), (today + timedelta(AHEAD)).isoformat()} <= data["days"].keys()
+
+
+def move(data: dict, place: tuple, source: str, today: date, force: bool = False) -> dict:
     """Pindah kota. Tetap di kota lama jika jadwal kota baru tidak bisa diambil."""
     code, name, approx = place
     new = {"id": code, "city": name, "source": source, "approx": approx,
            "days": data["days"] if code == data["id"] else {}}
-    problem = fill(new, today)
+    problem = fill(new, today, force)
     return finish(new, problem) if new["days"] else finish(data, problem)
 
 
 def refresh(today: date, force: bool = False) -> dict:
     data = load()
     data["days"] = {day: times for day, times in data["days"].items() if day >= today.isoformat()}
-    complete = {today.isoformat(), (today + timedelta(AHEAD)).isoformat()} <= data["days"].keys()
-    if complete and not force:
+    if complete(data, today) and not force:
         return finish(data)
+    if today.isoformat() in data["days"] and not force:
+        fill(data, today)
+        if not complete(data, today):
+            return finish(data)
     if data["source"] != "manual":
         try:
-            data = move(data, locate(), "device", today)
-            data.pop("error")
+            return move(data, locate(), "device", today, force)
         except Problem as e:
             if not data["id"]:
                 return finish(data, str(e))

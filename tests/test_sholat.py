@@ -102,9 +102,10 @@ class ScheduleTest(unittest.TestCase):
         self.offline = True
         data = self.app.refresh(date(2026, 12, 30))
         self.assertIn("2026-12-30", data["days"])
-        self.assertIn("internet", data["error"])
+        self.assertEqual(data["error"], "")  # hari ini masih benar, jadi tidak ada yang perlu dikeluhkan
         data = self.app.refresh(date(2026, 12, 30), force=True)
         self.assertIn("2026-12-30", data["days"])
+        self.assertIn("internet", data["error"])
         self.assertEqual(self.app.refresh(date(2027, 1, 5))["days"], {})  # habis: kosong, bukan jam lama
         self.offline = False
         data = self.app.refresh(date(2027, 1, 5))
@@ -115,14 +116,14 @@ class ScheduleTest(unittest.TestCase):
         for bad in ({"ashar": "25:10"}, {"ashar": ""}, {"ashar": "11:00"}, {"isya": None}, {"subuh": "04:14 WIB"}):
             with self.subTest(bad=bad):
                 self.times = bad
-                data = self.app.refresh(date(2026, 12, 29))
+                data = self.app.refresh(date(2026, 12, 29), force=True)
                 self.assertIn("tidak masuk akal", data["error"])
                 self.assertEqual(max(data["days"]), "2026-12-31")
         self.app.fetch = lambda url: {"status": False, "data": {"jadwal": []}}
-        self.assertIn("tidak masuk akal", self.app.refresh(date(2026, 12, 29))["error"])
+        self.assertIn("tidak masuk akal", self.app.refresh(date(2026, 12, 29), force=True)["error"])
         for broken in (None, [], {"data": None}, {"data": {"jadwal": [1]}}):
             self.app.fetch = lambda url: broken
-            self.assertTrue(self.app.refresh(date(2026, 12, 29))["error"])
+            self.assertTrue(self.app.refresh(date(2026, 12, 29), force=True)["error"])
 
     def test_broken_file_starts_over(self):
         self.app.DATA.parent.mkdir(parents=True)
@@ -181,7 +182,31 @@ class ScheduleTest(unittest.TestCase):
         self.assertEqual(self.urls, [])
         data = self.app.refresh(date(2026, 12, 29))
         self.assertEqual(data["city"], "KOTA MAKASSAR")
-        self.assertEqual(self.schedule_urls(), ["2622/2026/12", "2622/2027/1"])  # jadwal kota lama tidak dicampur
+        self.assertEqual(self.schedule_urls(), ["1219/2027/1", "2622/2026/12", "2622/2027/1"])
+        self.assertEqual(len(data["days"]), 34)  # jadwal kota lama tidak dicampur
+
+    def test_missing_next_month_is_retried_quietly(self):
+        """Layanan belum punya bulan depan: jangan baca lokasi berulang atau menampilkan galat."""
+        self.gps()
+        self.app.use_location(date(2026, 12, 1))
+        self.urls.clear()
+        fetch = self.app.fetch
+        self.app.fetch = lambda url: {"status": True, "data": None, **({} if fetch(url) else {})} if "/2027/" in url else fetch(url)
+        for _ in range(3):
+            data = self.app.refresh(date(2026, 12, 29))
+            self.assertEqual((data["error"], data["city"], len(data["days"])), ("", "KOTA BANDUNG", 3))
+        self.assertEqual(self.urls, [u for u in self.urls if u.endswith("/jadwal/1219/2027/1")])
+        self.assertEqual(len(self.urls), 3)
+        self.assertEqual(self.app.refresh(date(2026, 12, 29), force=True)["error"], "")
+        self.assertTrue(self.app.refresh(date(2027, 1, 1))["error"])  # sekarang memang tidak ada jadwal
+
+    def test_each_failed_month_is_asked_once(self):
+        self.gps()
+        self.app.use_location(date(2026, 12, 1))
+        self.app.fetch = lambda url: self.fetch(url) if "/jadwal/" not in url else self.fetch(url) and {}
+        self.urls.clear()
+        self.app.refresh(date(2027, 1, 5))
+        self.assertEqual(self.schedule_urls(), ["1219/2027/1"])
 
     def test_new_city_without_internet_does_not_mix_schedules(self):
         self.pick()

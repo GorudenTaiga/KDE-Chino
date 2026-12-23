@@ -234,6 +234,47 @@ class ModeTest(FakeLaptop):
         self.assertTrue(self.act("mode_set", "biasa")["ok"])
         self.assertEqual(self.profile.read_text(), "balanced\n")
 
+    def test_failed_return_never_undoes_a_later_choice(self):
+        """Percobaan ulang hanya lewat klik: DevDock yang dimuat lagi tidak tahu mana pilihan pengguna."""
+        self.act("mode_set", "ngoding")
+        (self.tmp / "docker-mati").touch()
+        self.assertFalse(self.act("mode_set", "biasa")["ok"])
+        (self.tmp / "docker-mati").unlink()
+        self.docker(postgres="running")  # dinyalakan sendiri oleh pengguna
+        self.act("mode_restore")
+        self.assertEqual(self.lines("docker"), [])
+        self.assertIn("postgres", self.running())
+
+    def test_interrupted_return_is_finished_after_a_reboot(self):
+        self.act("mode_set", "hemat")
+        with mock.patch.object(self.helper, "set_acer_mode", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            self.act("mode_set", "biasa")
+        shutil.rmtree(self.run_dir / "chino")
+        (self.tmp / "sesi").write_text("login-2")
+        self.act("mode_restore")
+        self.assertEqual((self.profile.read_text(), self.shown()["eDP-1"]), ("balanced\n", "2"))
+
+    def test_screen_failures_are_named(self):
+        self.fake("kscreen-doctor", "#!/bin/sh\necho rusak >&2; exit 1\n")
+        out = self.act("mode_set", "hemat")
+        self.assertFalse(out["ok"])
+        self.assertIn("layar (rusak)", out["message"])
+        self.assertEqual((self.profile.read_text(), self.running()), ("low-power\n", ["open-webui"]))
+        self.assertTrue(self.act("mode_set", "fokus")["ok"])  # tidak menyentuh layar
+
+    def test_return_while_the_screen_is_off(self):
+        self.act("mode_set", "hemat")
+        data = json.loads((self.tmp / "layar.json").read_text())
+        data["outputs"][0]["enabled"] = False
+        (self.tmp / "layar.json").write_text(json.dumps(data))
+        out = self.act("mode_set", "biasa")
+        self.assertFalse(out["ok"])
+        self.assertIn("layar (eDP-1 sedang mati)", out["message"])
+        data["outputs"][0]["enabled"] = True
+        (self.tmp / "layar.json").write_text(json.dumps(data))
+        self.assertTrue(self.act("mode_set", "biasa")["ok"])
+        self.assertEqual(self.shown()["eDP-1"], "2")
+
     def test_other_laptops_use_power_profiles(self):
         shutil.rmtree(self.fan)
         self.act("mode_set", "gaming")
@@ -487,10 +528,11 @@ class BrightnessTest(unittest.TestCase):
 
     def test_drag_and_wheel_both_change_the_brightness(self):
         self.check(run_qml_test("""
-    BrightnessRow { id: row; width: 380; label: "eDP-1"; labelColor: "white"; textColor: "white"; level: 50; from: 5 }
+    property int real: 50
+    BrightnessRow { id: row; width: 380; label: "eDP-1"; labelColor: "white"; textColor: "white"; level: parent.real; from: 5; onChosen: level => parent.real = level }
     SignalSpy { id: chosen; target: row; signalName: "chosen" }
     TestCase { name: "Brightness"; when: windowShown
-        function init() { row.level = 50; chosen.clear() }
+        function init() { row.parent.real = 50; chosen.clear() }
         function test_wheel() {
             var s = findChild(row, "slider")
             mouseWheel(s, s.width / 2, s.height / 2, 0, 120)
@@ -498,6 +540,8 @@ class BrightnessTest(unittest.TestCase):
             tryCompare(chosen, "count", 1, 2000)  // sekali, setelah roda berhenti
             verify(chosen.signalArguments[0][0] > 50)
             compare(chosen.signalArguments[0][0], row.level)
+            row.parent.real = 90  // tombol Fn setelah slider dipakai
+            compare(findChild(row, "slider").value, 90)
         }
         function test_keyboard_moves_by_five_without_tick_marks() {
             // Tanpa stepSize satu tekanan tombol hanya menggeser 0,1, jadi kecerahan tidak pernah berubah.
@@ -515,7 +559,7 @@ class BrightnessTest(unittest.TestCase):
             verify(chosen.signalArguments[0][0] >= 65)
         }
         function test_new_reading_moves_the_slider_without_sending() {
-            row.level = 80
+            row.parent.real = 80
             compare(findChild(row, "slider").value, 80)
             wait(500)
             compare(chosen.count, 0)

@@ -395,7 +395,10 @@ PlasmoidItem {
                                 textColor: root.textColor
                                 from: 5
                                 level: root.laptopBrightness
-                                onChosen: level => root.runHelper("brightness_laptop " + level, "bright_l")
+                                onChosen: level => {
+                                    root.laptopBrightness = level
+                                    root.runHelper("brightness_laptop " + level, "bright_l")
+                                }
                             }
 
                             BrightnessRow {
@@ -405,7 +408,10 @@ PlasmoidItem {
                                 labelColor: root.accentColor
                                 textColor: root.textColor
                                 level: root.ddcBrightness
-                                onChosen: level => root.runHelper("brightness_ext " + level, "bright_e")
+                                onChosen: level => {
+                                    root.ddcBrightness = level
+                                    root.runHelper("brightness_ext " + level, "bright_e")
+                                }
                             }
                         }
                     }

@@ -60,11 +60,12 @@ class Laptop:
 
     # --- layar ---
     def _screens(self) -> dict:
-        code, out, _ = self.h.run_cmd(["kscreen-doctor", "-j"])
+        code, out, err = self.h.run_cmd(["kscreen-doctor", "-j"])
+        self._check((code, out, err))
         try:
-            outputs = json.loads(out)["outputs"] if code == 0 else []
+            outputs = json.loads(out)["outputs"]
         except (ValueError, KeyError, TypeError):
-            outputs = []
+            raise StepError("daftar layar tidak terbaca") from None
         return {o["name"]: o for o in outputs if o["name"].startswith("eDP") and o.get("enabled")}
 
     def _slowest(self, screen) -> str | None:
@@ -84,15 +85,18 @@ class Laptop:
         return self._running
 
     # --- umum ---
-    def wanted(self, mode: str, coding: list) -> dict:
+    def wanted(self, mode: str, coding: list, problems: list) -> dict:
         """Nilai yang diminta mode ini. Yang tidak disebut kembali ke semula."""
         want = {}
         if mode in ACER:
             want["laptop"] = ACER[mode] if self._acer() else POWER[mode]
         if mode == "hemat":
-            for name, screen in self._screens().items():
-                if slowest := self._slowest(screen):
-                    want[f"layar:{name}"] = slowest
+            try:
+                for name, screen in self._screens().items():
+                    if slowest := self._slowest(screen):
+                        want[f"layar:{name}"] = slowest
+            except StepError as e:
+                problems.append(f"layar ({e})")
         if mode == "ngoding":
             want.update({f"container:{s}": True for s in coding})
         if mode in FREES_RESOURCES:
@@ -126,10 +130,13 @@ class Laptop:
                 name = key.partition(":")[2]
                 self._try(errors, [key], self.h.run_cmd, ["kscreen-doctor", f"output.{name}.mode.{value}"])
                 end = time.monotonic() + 3
-                while key not in errors and self.read(key) != value:
-                    if time.monotonic() > end:
-                        errors[key] = "layar tidak berubah"
-                    time.sleep(0.1)
+                try:
+                    while key not in errors and self.read(key) != value:
+                        if time.monotonic() > end:
+                            errors[key] = "layar tidak berubah"
+                        time.sleep(0.1)
+                except StepError as e:
+                    errors[key] = str(e)
         return errors
 
     def _try(self, errors, keys, run, *args) -> None:
@@ -198,7 +205,7 @@ def _apply(helper, mode: str) -> list[str]:
     coding, problem = _coding(helper) if mode == "ngoding" else ([], "")
     if problem:
         problems.append(problem)
-    want, steps = laptop.wanted(mode, coding), {}
+    want, steps = laptop.wanted(mode, coding, problems), {}
     for kind in NAMES:
         try:
             for key in sorted({k for k in (*want, *store.records) if k.partition(":")[0] == kind}, key=[*want, *store.records].index):
@@ -206,7 +213,9 @@ def _apply(helper, mode: str) -> list[str]:
                 ours = bool(old) and now in old["ours"]
                 before = old["before"] if ours else now
                 target = want.get(key, before)
-                if now is None or target is None:  # misalnya layar laptop sedang dimatikan
+                if now is None or target is None:
+                    if kind == "layar":  # tutup laptop sedang ditutup; catatannya disimpan untuk dicoba lagi
+                        problems.append(f"layar ({key.partition(':')[2]} sedang mati)")
                     continue
                 if key in want or now != target:
                     store.records[key] = {"before": before, "ours": [*(old["ours"] if ours else []), target]}
@@ -215,9 +224,11 @@ def _apply(helper, mode: str) -> list[str]:
                 if now != target:
                     steps.setdefault(kind, {})[key] = target
         except StepError as e:
-            problems.append(f"{NAMES[kind]} ({e})")
+            if (text := f"{NAMES[kind]} ({e})") not in problems:
+                problems.append(text)
+    # Disimpan sebelum langkah pertama, supaya tetap bisa kembali jika terputus.
     session = _session(helper) if mode != "biasa" else ""
-    store.save(session)  # sebelum langkah pertama, supaya tetap bisa kembali jika terputus
+    store.save(session or store.session)
 
     if text := _hold(helper, mode in HOLDS_NOTIFICATIONS):
         problems.append(text)
@@ -257,7 +268,7 @@ def restore(helper) -> dict:
         store, mode = Store(helper), current()
         if mode != "biasa" and store.session and store.session == _session(helper):
             problems = [p for p in [_hold(helper, True) if mode in HOLDS_NOTIFICATIONS else ""] if p]
-        elif mode != "biasa" or store.session or store.records:
+        elif mode != "biasa" or store.session:  # sisa Biasa yang gagal hanya dicoba lagi lewat klik
             problems = _apply(helper, "biasa")
             _mode_file().unlink(missing_ok=True)
         else:
