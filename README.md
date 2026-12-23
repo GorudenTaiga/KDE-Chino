@@ -141,6 +141,7 @@ Jika Plasma belum pernah dibuka, login sekali, lalu jalankan `chino layout apply
 | `chino apply --dry-run --detail` | Lihat perbedaannya saja |
 | `chino layout apply` | Pasang susunan panel dan widget. Widget tambahan Anda dibiarkan, kecuali dengan `--reset` |
 | `chino doctor` | Periksa swap, disk, backup, service, dan perubahan yang belum disimpan |
+| `tools/ukur_widget.py desktop` | Ukur CPU `plasmashell` dan KWin selama 20 detik (setelah fase 3: 1,4% dan 2,9% saat jendela maximize) |
 
 `chino sync` menolak file yang memuat kunci rahasia, dan tidak pernah menghapus file dari repo.
 

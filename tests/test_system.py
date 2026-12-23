@@ -167,6 +167,24 @@ class SystemTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("systemctl --user daemon-reload && systemctl --user restart satu.service", out)
 
+    def test_apply_with_new_arrangement_still_names_services(self):
+        """Pesan susunan panel pernah menimpa manifest, sehingga apply berhenti dengan error di akhir."""
+        (self.home / ".config").mkdir()
+        (self.home / ".config/plasma-org.kde.plasma.desktop-appletsrc").write_text(
+            "[Containments][1]\nItemGeometriesHorizontal=Applet-2:0,0,160,160,0;\nactivityId=a\nlastScreen=0\n"
+            "location=0\nplugin=org.kde.plasma.folder\nwallpaperplugin=org.kde.image\n\n"
+            "[Containments][1][Applets][2]\nimmutability=1\nplugin=org.kde.plasma.clearclock\n")
+        self.put("layout/plasma.json", '{"desktops": [], "panels": []}')
+        self.assertEqual(self.chino("sync")[0], 0)
+        saved = json.loads((self.repo / "layout/plasma.json").read_text())
+        saved["desktops"][0]["widgets"][0]["geometry"] = [16, 16, 160, 160]
+        (self.repo / "layout/plasma.json").write_text(json.dumps(saved))
+        self.put("home/.config/systemd/user/satu.service", "[Service]\n")
+        code, out = self.chino("apply", "--yes")
+        self.assertIn("ubah org.kde.plasma.clearclock", out)
+        self.assertEqual(code, 0, out)
+        self.assertIn("systemctl --user restart satu.service", out)
+
     def test_install_asks_before_overwriting(self):
         (self.home / ".config").mkdir()
         (self.home / ".config/a").write_text("suntingan saya\n")

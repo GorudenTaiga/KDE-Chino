@@ -111,8 +111,8 @@ def cmd_apply(args) -> int:
             print(c)
     if moved:
         print("Susunan panel dan widget berbeda:")
-        for m in arrangement.messages:
-            print(f"  {m}")
+        for message in arrangement.messages:
+            print(f"  {message}")
     if args.dry_run or not (args.yes or confirm("Terapkan?")):
         return 0
     backup = backup_dir()
