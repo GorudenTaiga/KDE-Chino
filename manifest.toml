@@ -184,6 +184,7 @@ user = [
     "chino-krunner.service",
     "chino-discord-rpc.service",
     "dynamic-island-collector.service",
+    "chino-heat-guard.service",
     "chino-backup.timer",
 ]
 system = ["docker", "earlyoom", "firewalld", "thermald", "power-profiles-daemon", "bluetooth", "paccache.timer"]

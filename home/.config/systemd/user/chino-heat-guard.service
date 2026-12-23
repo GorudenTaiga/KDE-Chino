@@ -1,0 +1,13 @@
+[Unit]
+Description=Peringatan suhu CPU
+After=graphical-session.target
+ConditionPathExists=/sys/devices/platform/coretemp.0
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 %h/.local/bin/chino-heat-guard.py
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=default.target
