@@ -83,6 +83,7 @@ class FakeGoogle:
         self.log, self.requests = [], []
         self.access, self.refresh, self.codes = {"akses-1"}, "segar-1", {}
         self.status = None  # (kode, alasan) untuk semua permintaan Drive
+        self.bad_client = False
         self.cut = False  # putus di tengah unduhan
         self.catalog = CATALOG
         self.files = []
@@ -109,6 +110,8 @@ class FakeGoogle:
                 fake.log.append((self.path, body))
                 if self.path == "/revoke":
                     return self.send(200, {})
+                if fake.bad_client:
+                    return self.send(401, {"error": "invalid_client"})
                 if body.get("grant_type") == "refresh_token":
                     if body["refresh_token"] != fake.refresh:
                         return self.send(400, {"error": "invalid_grant"})

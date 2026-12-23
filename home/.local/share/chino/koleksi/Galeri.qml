@@ -32,7 +32,7 @@ FocusScope {
 
     readonly property bool diDrive: halaman === "drive"
     readonly property string keadaan: !diDrive ? (daftar.count ? "" : "belumAda")
-        : !diatur ? "atur" : menungguIzin ? "izin" : !masuk || galat === "belum-masuk" || galat === "masuk-lagi" ? "masuk"
+        : !diatur || galat === "belum-diatur" ? "atur" : menungguIzin ? "izin" : !masuk || galat === "belum-masuk" || galat === "masuk-lagi" ? "masuk"
         : daftar.count ? "" : memuat ? "memuat" : galat ? "galat" : sudahMuat ? "kosong" : "siap"
 
     function minta(jalur, isi, selesai) {
@@ -76,16 +76,22 @@ FocusScope {
             sudahMuat = true; lanjut = j.next || ""
             for (const g of j.items) daftar.append(Object.assign({ berkas: "" }, g))
             if (baru) kisi.currentIndex = 0
+            Qt.callLater(kisi.cukupi)
         })
     }
     function mintaIzin() {
         menungguIzin = true; galat = pesan = ""
         minta("aksi", { aksi: "masuk" }, j => {
             menungguIzin = false
-            if (j.galat) { galat = "belum-masuk"; pesan = j.pesan; return }
+            if (j.galat) { galat = j.galat === "belum-diatur" ? j.galat : "belum-masuk"; pesan = j.pesan; return }
             masuk = true
             if (diDrive) muat(true)
         })
+    }
+    function perluMasuk(j) {  // izin dicabut saat gambar sedang dibuka: tampilkan tombolnya
+        if (["belum-masuk", "masuk-lagi", "belum-diatur"].indexOf(j.galat) < 0) return false
+        galat = j.galat; pesan = j.pesan; pilih = null
+        return true
     }
     function buka(nomor) {
         const g = daftar.get(nomor)
@@ -94,7 +100,7 @@ FocusScope {
         ilustrator = g.judul; sumber = ""; kabarAksi = ""; mode = ""
         const ini = pilih
         minta("rincian?nama=" + encodeURIComponent(g.nama) + (g.id ? "&id=" + g.id : "&lokal=1"), null, j => {
-            if (pilih !== ini || j.galat) return
+            if (pilih !== ini || perluMasuk(j) || j.galat) return
             ilustrator = j.ilustrator || g.judul; sumber = j.sumber
         })
     }
@@ -104,7 +110,7 @@ FocusScope {
         minta("aksi", Object.assign(g.id ? { id: g.id } : { nama: g.nama }, isi), j => {
             sibuk = false
             muatSimpananDiam()
-            if (pilih !== g) return
+            if (pilih !== g || perluMasuk(j)) return
             if (j.galat) kabarAksi = j.pesan
             else berhasil(j)
         })
@@ -194,7 +200,10 @@ FocusScope {
             cacheBuffer: cellHeight; reuseItems: true
             keyNavigationEnabled: true; highlightFollowsCurrentItem: true
             Kontrol.ScrollBar.vertical: Kontrol.ScrollBar { }
-            onContentYChanged: if (root.diDrive && root.lanjut && !root.memuat && !root.galat && contentY + height > contentHeight - 2 * cellHeight) root.muat(false)
+            visible: root.keadaan === ""
+            function cukupi() { if (root.diDrive && root.lanjut && !root.memuat && !root.galat && contentY + height > contentHeight - 2 * cellHeight) root.muat(false) }
+            onContentYChanged: cukupi()
+            onHeightChanged: Qt.callLater(cukupi)
             Keys.onReturnPressed: { root.buka(currentIndex); tombolUtama.forceActiveFocus() }
             Keys.onEnterPressed: { root.buka(currentIndex); tombolUtama.forceActiveFocus() }
             delegate: Item {
@@ -279,9 +288,11 @@ FocusScope {
                 anchors.horizontalCenter: parent.horizontalCenter; spacing: 10
                 Tombol {
                     objectName: "tombolSimpanAtur"; utama: true; teks: "Simpan"; visible: root.keadaan === "atur"
-                    onDitekan: root.minta("aksi", { aksi: "atur", berkas: berkas.text, folder: folder.text }, j => { root.pesan = j.pesan || ""; if (!j.galat) root.diatur = true })
+                    onDitekan: root.minta("aksi", { aksi: "atur", berkas: berkas.text, folder: folder.text }, j => { root.pesan = j.pesan || ""; if (!j.galat) { root.galat = ""; root.diatur = true } })
                 }
                 Tombol { objectName: "tombolMasuk"; utama: true; teks: "Masuk ke Google"; visible: root.keadaan === "masuk"; onDitekan: root.mintaIzin() }
+                Tombol { objectName: "tombolBatalMasuk"; teks: "Batal"; visible: root.keadaan === "izin"; onDitekan: root.minta("aksi", { aksi: "batal" }, () => { }) }
+                Tombol { objectName: "tombolUbahAtur"; teks: "Ubah pengaturan"; visible: root.keadaan === "masuk" || root.keadaan === "galat"; onDitekan: { root.pesan = root.galat = ""; root.diatur = false } }
                 Tombol { objectName: "tombolMuat"; utama: true; teks: "Muat dari Drive"; visible: root.keadaan === "siap"; onDitekan: root.muat(true) }
                 Tombol { objectName: "tombolUlang"; utama: true; teks: "Coba lagi"; visible: root.keadaan === "galat"; onDitekan: root.muat(true) }
                 Tombol { objectName: "tombolSemua"; teks: "Tampilkan semua"; visible: root.keadaan === "kosong"; onDitekan: { kolom.text = ""; root.muat(true) } }

@@ -4,6 +4,7 @@ Script Plasma di desktop yang berjalan sengaja tidak dipakai: Plasma 6.8 crash s
 ukuran panel di monitor yang sedang tidak terhubung.
 """
 import copy
+import json
 import re
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -123,6 +124,20 @@ def _read(home: Path) -> tuple[Ini, Ini]:
     return Ini.parse(path.read_text()), Ini.parse(views.read_text() if views.is_file() else "")
 
 
+def _wallpaper(ini: Ini, cid: str, home: Path) -> dict:
+    """Wallpaper desktop ini. Selama gambar koleksi terpasang, yang dicatat adalah wallpaper sebelumnya."""
+    wall = ini[(ROOT, cid)].get("wallpaperplugin", "org.kde.image")
+    group = (ROOT, cid, "Wallpaper", "org.kde.image", "General")
+    if wall == "org.kde.image" and COLLECTION in ini.get(group, {}).get("Image", ""):
+        try:
+            old = json.loads((home / ".local/state/chino/wallpaper-lama.json").read_text())[cid]
+            wall = old["plugin"]
+            ini = Ini({**ini, group: {k: str(old[k]) for k in ("Image", "FillMode", "Blur") if (k, str(old[k])) != ("Blur", "false")}})
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    return {"plugin": wall, "config": _config(ini, (ROOT, cid, "Wallpaper", wall), wall, str(home))}
+
+
 def export(home: Path) -> dict:
     ini, views = _read(home)
     desktops, panels = _containers(ini)
@@ -140,10 +155,9 @@ def export(home: Path) -> dict:
     out = {"desktops": [], "panels": []}
     for screen, cid in desktops:
         c = ini[(ROOT, cid)]
-        wall = c.get("wallpaperplugin", "org.kde.image")
         out["desktops"].append({
             "screen": screen, "plugin": c["plugin"],
-            "wallpaper": {"plugin": wall, "config": _config(ini, (ROOT, cid, "Wallpaper", wall), wall, str(home))},
+            "wallpaper": _wallpaper(ini, cid, home),
             "widgets": list(widgets(cid, _geometries(c.get("ItemGeometriesHorizontal", "")))),
         })
     for screen, location, cid in panels:

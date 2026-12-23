@@ -67,7 +67,12 @@ class LoginTest(DriveCase):
         while not self.opened:
             self.assertLess(time.time(), deadline)
             time.sleep(0.02)
-        asked = {k: v[0] for k, v in parse_qs(urlsplit(self.opened[0]).query).items()}
+        first = urlsplit(self.opened[0])
+        c = http.client.HTTPConnection(first.netloc, timeout=5)
+        c.request("GET", first.path)
+        self.google_page = c.getresponse().getheader("Location")
+        c.close()
+        asked = {k: v[0] for k, v in parse_qs(urlsplit(self.google_page).query).items()}
         return t, errors, asked
 
     def visit(self, url):
@@ -79,7 +84,10 @@ class LoginTest(DriveCase):
         self.assertEqual(asked["scope"], "https://www.googleapis.com/auth/drive.readonly")
         self.assertEqual((asked["code_challenge_method"], asked["access_type"], asked["response_type"]), ("S256", "offline", "code"))
         self.assertRegex(asked["redirect_uri"], r"^http://127\.0\.0\.1:\d+$")
-        self.assertNotIn("rahasia", self.opened[0])
+        self.assertNotIn("rahasia", self.google_page)
+        # Alamat ini terlihat di daftar proses: hanya halaman lokal, tanpa client ID.
+        self.assertRegex(self.opened[0], r"^http://127\.0\.0\.1:\d+/[\w-]+$")
+        self.assertNotIn(asked["state"], self.opened[0])
         self.google.codes["kode-1"] = asked["code_challenge"]
         self.assertIn("Koleksi", self.visit(f"{asked['redirect_uri']}/?state={asked['state']}&code=kode-1"))
         t.join(5)
@@ -104,6 +112,19 @@ class LoginTest(DriveCase):
         t.join(5)
         self.assertEqual(errors[0].kind, "belum-masuk")
         self.assertFalse((self.dir / "drive-token").exists())
+
+    def test_can_be_cancelled(self):
+        self.configure(token=False)
+        stop, began = threading.Event(), time.time()
+        threading.Timer(0.3, stop.set).start()
+        self.assertIn("dibatalkan", self.fails("belum-masuk", lambda: self.drive.login(timeout=20, stop=stop)))
+        self.assertLess(time.time() - began, 4)
+
+    def test_rejected_client_points_to_setup(self):
+        self.configure()
+        self.google.access.clear()
+        self.google.bad_client = True
+        self.assertIn("Client ID", self.fails("belum-diatur", self.drive.list_page, None, ""))
 
     def test_timeout_and_missing_setup(self):
         self.fails("belum-diatur", self.drive.login)
@@ -245,6 +266,13 @@ class FileTest(DriveCase):
         self.fails("putus", self.drive.download, "id4")
         self.assertEqual(list(self.gallery.iterdir()) if self.gallery.exists() else [], [])
         self.fails("tidak-ada", self.drive.download, "id/../x")
+
+    def test_harmless_warning_is_not_a_broken_picture(self):
+        self.configure()
+        data = png()
+        note = b"\0\0\0\x04tEXta\0bc" + b"salah"[:4]  # catatan dengan checksum keliru; gambarnya utuh
+        self.google.files[0]["data"] = data[:33] + note + data[33:]
+        self.assertTrue(self.drive.download("id1").is_file())
 
     def test_catalog(self):
         found = self.drive.catalog()

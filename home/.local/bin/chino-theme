@@ -301,7 +301,8 @@ for (var i = 0; i < ds.length; i++) {{
     var d = ds[i];
     if (d.wallpaperPlugin === 'org.kde.image' && T.wp_m2) {{
         d.currentConfigGroup = ['Wallpaper', 'org.kde.image', 'General'];
-        d.writeConfig('Image', T.wp_m2);
+        // Gambar koleksi dipilih sendiri oleh pengguna, jadi tidak ikut berganti.
+        if (String(d.readConfig('Image', '')).indexOf('/Pictures/Koleksi-Chino/') < 0) d.writeConfig('Image', T.wp_m2);
     }}
     var dw = d.widgets();
     for (var j = 0; j < dw.length; j++) {{

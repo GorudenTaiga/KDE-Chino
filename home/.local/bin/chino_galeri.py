@@ -237,7 +237,11 @@ class Handler(BaseHTTPRequestHandler):
         if action == "atur":
             drive.setup(unquote(str(body.get("berkas", "")).strip().removeprefix("file://")), str(body.get("folder", "")))
         elif action == "masuk":
-            drive.login()
+            self.server.stop.set()  # masuk yang sebelumnya, jika masih menunggu
+            self.server.stop = threading.Event()
+            drive.login(stop=self.server.stop)
+        elif action == "batal":
+            self.server.stop.set()
         elif action == "keluar":
             self.server.catalog = None
             drive.logout()
@@ -277,6 +281,7 @@ class Server(ThreadingHTTPServer):
         self.secret = secrets.token_urlsafe(32)
         self.catalog = self.piece = None
         self.lock = threading.Lock()
+        self.stop = threading.Event()
 
 
 def serve() -> Server:

@@ -136,6 +136,24 @@ Item { Component.onCompleted: {
                            capture_output=True, text=True, timeout=20)
         self.assertIn("HASIL 0 #eff1f5", r.stderr)
 
+    @unittest.skipUnless(shutil.which("qml6"), "butuh qml6")
+    def test_theme_switch_keeps_collection_wallpaper(self):
+        self.install()
+        script = self.tmp / "script.js"
+        (self.fake / "qdbus6").write_text(f"#!/bin/sh\nfor a; do :; done\nprintf %s \"$a\" > '{script}'\n")
+        self.theme("latte")
+        page = self.tmp / "uji.qml"
+        page.write_text("""import QtQuick
+Item { Component.onCompleted: {
+    const ds = ["file:///home/x/Pictures/Koleksi-Chino/a.png", "file:///usr/lama.png"].map(f => ({ saved: f, wallpaperPlugin: "org.kde.image", widgets: () => [],
+        readConfig: function (k) { return this.saved }, writeConfig: function (k, v) { this.saved = v } }))
+    new Function("panels", "desktops", %s)(() => [], () => ds)
+    console.warn("HASIL " + (ds[0].saved === "file:///home/x/Pictures/Koleksi-Chino/a.png") + " " + (ds[1].saved !== "file:///usr/lama.png"))
+    Qt.exit(0) } }""" % json.dumps(script.read_text()))
+        r = subprocess.run(["qml6", page], env={**self.env, "QT_QPA_PLATFORM": "offscreen", "QT_FORCE_STDERR_LOGGING": "1"},
+                           capture_output=True, text=True, timeout=20)
+        self.assertIn("HASIL true true", r.stderr)
+
     def test_panel_text_is_readable_over_white_wallpaper(self):
         mocha = json.loads((ROOT / "theme/palette.json").read_text())["mocha"]
 

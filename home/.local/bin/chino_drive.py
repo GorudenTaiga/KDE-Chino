@@ -104,6 +104,12 @@ def _post(url: str, data: dict) -> dict:
         with _opener.open(urllib.request.Request(url, urlencode(data).encode()), timeout=20) as r:
             return json.loads(r.read() or b"{}")
     except urllib.error.HTTPError as e:
+        try:
+            reason = json.loads(e.read()).get("error")
+        except (ValueError, AttributeError, OSError):
+            reason = ""
+        if reason == "invalid_client":
+            raise DriveError("belum-diatur", "Client ID ditolak Google. Buat lagi berkas JSON-nya, lalu isi ulang di sini.") from None
         raise DriveError("masuk-lagi" if e.code in (400, 401) else "galat") from None
     except (OSError, http.client.HTTPException):
         raise DriveError("putus") from None
@@ -171,10 +177,10 @@ def _json(url: str) -> dict:
 
 # --- masuk dan keluar ----------------------------------------------------------
 
-def login(timeout: float = 300) -> None:
+def login(timeout: float = 300, stop: threading.Event | None = None) -> None:
     """Buka halaman izin Google di browser, lalu tunggu jawabannya di 127.0.0.1."""
     client = _read("drive.json", "belum-diatur")
-    state, verifier = secrets.token_urlsafe(24), secrets.token_urlsafe(48)
+    state, verifier, door = secrets.token_urlsafe(24), secrets.token_urlsafe(48), secrets.token_urlsafe(24)
     answer: dict[str, str] = {}
 
     class Handler(BaseHTTPRequestHandler):
@@ -184,6 +190,12 @@ def login(timeout: float = 300) -> None:
             pass
 
         def do_GET(self):
+            if self.path == f"/{door}":
+                self.send_response(302)
+                self.send_header("Location", google)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
             q = {k: v[0] for k, v in parse_qs(urlsplit(self.path).query).items()}
             ours = secrets.compare_digest(q.get("state", "").encode(), state.encode())
             if ours:
@@ -199,13 +211,16 @@ def login(timeout: float = 300) -> None:
     with HTTPServer(("127.0.0.1", 0), Handler) as server:
         back = f"http://127.0.0.1:{server.server_address[1]}"
         challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
-        open_browser(AUTH + "?" + urlencode({
+        google = (AUTH + "?" + urlencode({
             "client_id": client["client_id"], "redirect_uri": back, "response_type": "code", "scope": SCOPE, "state": state,
             "code_challenge": challenge, "code_challenge_method": "S256", "access_type": "offline", "prompt": "consent"}))
+        open_browser(f"{back}/{door}")  # argumen perintah terlihat oleh program lain, jadi client ID tidak ikut
         deadline = time.monotonic() + timeout
-        while not answer and (left := deadline - time.monotonic()) > 0:
-            server.timeout = left
+        while not answer and (left := deadline - time.monotonic()) > 0 and not (stop and stop.is_set()):
+            server.timeout = min(left, 0.5)
             server.handle_request()
+    if stop and stop.is_set():
+        raise DriveError("belum-masuk", "Masuk dibatalkan.")
     if not answer.get("code"):
         raise DriveError("belum-masuk", "Izin tidak diberikan." if answer else "Waktu masuk habis. Coba lagi.")
     new = _post(TOKEN, {"client_id": client["client_id"], "client_secret": client["client_secret"], "code": answer["code"],
@@ -334,7 +349,7 @@ def download(ident: str) -> Path:
             f.write(data)
         os.chmod(tmp, 0o644)
         check = subprocess.run(["magick", f"{kind.split('/')[1]}:{tmp}[0]", "null:"], capture_output=True, timeout=60)
-        if check.returncode or check.stderr:
+        if check.returncode or b"@ error/" in check.stderr:  # peringatan saja berarti gambarnya tetap terbaca
             raise DriveError("rusak")
         os.replace(tmp, target)
     except subprocess.TimeoutExpired:

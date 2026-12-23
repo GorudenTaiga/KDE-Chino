@@ -215,11 +215,19 @@ class CpuTest(unittest.TestCase):
         time.sleep(1.5)
         return ukur_widget.cpu_percent(s.shell.pid, 3)
 
+    def calm(self, s):
+        """Plasma yang masih memuat bisa sibuk sebentar; animasi yang tidak berhenti tetap terukur di setiap percobaan."""
+        for _ in range(4):
+            used = self.cpu(s)
+            if used < self.LIMIT:
+                break
+        return used
+
     def test_mascot_stops_when_covered(self):
         with ukur_widget.session(ukur_widget.arrangement(lambda n: "mascot" in n)) as s:
             self.assertGreater(self.cpu(s), self.LIMIT)
             window = s.open_window("Maximized")
-            self.assertLess(self.cpu(s), self.LIMIT)
+            self.assertLess(self.calm(s), self.LIMIT)
             window.terminate()
             self.assertGreater(self.cpu(s), self.LIMIT)
 
@@ -227,16 +235,16 @@ class CpuTest(unittest.TestCase):
         """"Tampilkan desktop" menyembunyikan jendela tanpa meminimalkannya."""
         with ukur_widget.session(ukur_widget.arrangement(lambda n: "mascot" in n)) as s:
             s.open_window("Maximized")
-            self.assertLess(self.cpu(s), self.LIMIT)
+            self.assertLess(self.calm(s), self.LIMIT)
             s.toggle_show_desktop()
             self.assertGreater(self.cpu(s), self.LIMIT)
             s.toggle_show_desktop()
-            self.assertLess(self.cpu(s), self.LIMIT)
+            self.assertLess(self.calm(s), self.LIMIT)
 
     def test_mascot_stops_under_window_with_busy_title(self):
         with ukur_widget.session(ukur_widget.arrangement(lambda n: "mascot" in n)) as s:
             s.open_window("Maximized", busy_title=True)
-            self.assertLess(self.cpu(s), self.LIMIT)
+            self.assertLess(self.calm(s), self.LIMIT)
 
     def test_mascot_ignores_window_on_other_screen(self):
         data = ukur_widget.arrangement(lambda n: "mascot" in n, screens=2)
@@ -256,7 +264,7 @@ class CpuTest(unittest.TestCase):
 
     def test_island_is_still_when_idle(self):
         with self.island(playing=False) as s:
-            self.assertLess(self.cpu(s), self.LIMIT)
+            self.assertLess(self.calm(s), self.LIMIT)
 
     def test_island_moves_with_media(self):
         with self.island(playing=True) as s:

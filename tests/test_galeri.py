@@ -1,5 +1,7 @@
 """Galeri koleksi: server lokalnya, tindakan ke desktop (sesi terpisah), dan tampilannya."""
+import contextlib
 import http.client
+import io
 import json
 import os
 import shutil
@@ -139,12 +141,12 @@ class ServerTest(GalleryCase):
 class LookTest(GalleryCase):
     """Galeri.qml sungguhan, bicara dengan server sungguhan dan Google tiruan."""
 
-    def qml(self, body, setup=""):
+    def qml(self, body, setup="", size="width: 1240; height: 780"):
         path = self.state / "tst_galeri.qml"
         path.write_text(f'''import QtQuick
 import QtTest
 import "file://{QML.parent}"
-Item {{ width: 1240; height: 780
+Item {{ {size}
     Galeri {{ id: g; anchors.fill: parent; alamat: "http://127.0.0.1:{self.port}/{self.secret}"; {setup} }}
     TestCase {{ name: "Galeri"; when: windowShown
         function cari(nama, dari) {{ return findChild(dari || g, nama) }}
@@ -156,7 +158,8 @@ Item {{ width: 1240; height: 780
         r = subprocess.run([RUNNER, "-input", path], capture_output=True, text=True, timeout=50,
                            env={**os.environ, "QT_QPA_PLATFORM": "offscreen", "QT_FORCE_STDERR_LOGGING": "1"})
         self.assertEqual(r.returncode, 0, r.stdout[-2500:] + r.stderr[-1500:])
-        self.assertNotIn("QWARN", r.stdout)
+        odd = [l for l in r.stdout.splitlines() if l.startswith("QWARN") and not (self.google.refresh == "dicabut" and "Error transferring" in l)]
+        self.assertEqual(odd, [])
 
     def test_first_use_then_login(self):
         self.gallery.mkdir(parents=True, exist_ok=True)
@@ -207,6 +210,34 @@ Item {{ width: 1240; height: 780
         self.google.refresh = "dicabut"
         self.qml("""function test_b() { tekan("tabDrive"); tekan("tombolMuat"); ada("tombolMasuk"); verify(cari("kabar").text.indexOf("dicabut") > 0) }""")
 
+    def test_login_can_be_cancelled_and_setup_corrected(self):
+        self.configure(token=False)
+        self.qml("""function test_a() {
+            tekan("tabDrive"); tekan("tombolMasuk"); tekan("tombolBatalMasuk"); ada("tombolMasuk")
+            verify(cari("kabar").text.indexOf("dibatalkan") > 0)
+            tekan("tombolUbahAtur"); ada("isianBerkas")
+        }""")
+
+    def test_access_revoked_while_a_picture_is_open(self):
+        self.configure()
+        self.google.status = None
+        orig = self.google.listing
+
+        def listing(q):  # izin dicabut tepat setelah daftar pertama
+            self.google.access.clear()
+            self.google.refresh = "dicabut"
+            return orig(q)
+        self.google.listing = listing
+        self.qml("""function test_a() {
+            tekan("tabDrive"); tekan("tombolMuat"); tryCompare(cari("kisi"), "count", 60)
+            cari("kisi").forceActiveFocus(); keyClick(Qt.Key_Return)
+            ada("tombolMasuk"); compare(cari("kisi").visible, false); compare(cari("rinci").visible, false)
+        }""")
+
+    def test_large_window_fills_itself(self):
+        self.configure()
+        self.qml("""function test_a() { tekan("tabDrive"); tekan("tombolMuat"); tryCompare(cari("kisi"), "count", 130) }""", size="width: 3400; height: 1800")
+
     def test_opens_with_search(self):
         self.configure()
         self.qml("""function test_a() { tryCompare(cari("kisi"), "count", 13); compare(g.halaman, "drive"); compare(cari("kolomCari").text, "nakkar") }""",
@@ -233,13 +264,15 @@ class LaunchTest(GalleryCase):
         run, seen = self.state / "run", {}
         run.mkdir()
 
-        def window(args, env):
+        def window(args, env, **_):
             f = run / "chino/koleksi.json"
             seen.update(json.loads(f.read_text()), mode=f.stat().st_mode & 0o777, args=args, allowed=env["QML_XHR_ALLOW_FILE_READ"])
-            return subprocess.CompletedProcess(args, 0)
-        tool.subprocess = mock.Mock(run=window)
-        with mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": str(run)}):
+            return mock.Mock(stderr=[f"qml: gagal {seen['alamat']}/kecil/idRahasia: 502\n"], wait=lambda: 0)
+        tool.subprocess = mock.Mock(Popen=window)
+        with mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": str(run)}), contextlib.redirect_stderr(io.StringIO()) as log:
             self.assertEqual(tool.main(["buka", "nakkar", "yottacc"]), 0)
+        self.assertIn("qml: gagal", log.getvalue())
+        self.assertNotIn("idRahasia", log.getvalue())  # catatan sistem tidak memuat alamat rahasia atau nomor berkas
         self.assertEqual((seen["kata"], seen["mode"], seen["allowed"]), ("nakkar yottacc", 0o600, "1"))
         self.assertRegex(seen["alamat"], r"^http://127\.0\.0\.1:\d+/[\w-]{32,}$")
         self.assertNotIn(seen["alamat"].split("/")[-1], " ".join(map(str, seen["args"])))

@@ -8,6 +8,7 @@ chino-koleksi keluar    cabut izin itu dan hapus token
 """
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -28,7 +29,10 @@ def show(words: str) -> int:
     with os.fdopen(os.open(note, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
         json.dump({"alamat": f"http://127.0.0.1:{server.server_address[1]}/{server.secret}", "kata": words}, f)
     try:
-        return subprocess.run(["qml6", str(WINDOW)], env={**os.environ, "QML_XHR_ALLOW_FILE_READ": "1"}).returncode
+        window = subprocess.Popen(["qml6", str(WINDOW)], env={**os.environ, "QML_XHR_ALLOW_FILE_READ": "1"}, stderr=subprocess.PIPE, text=True)
+        for line in window.stderr:  # Qt menulis alamat lengkap untuk setiap gambar yang gagal
+            print(re.sub(r"http://127\.0\.0\.1:\S+", "(server galeri)", line), end="", file=sys.stderr)
+        return window.wait()
     finally:
         note.unlink(missing_ok=True)
 

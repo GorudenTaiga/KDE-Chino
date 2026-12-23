@@ -231,10 +231,19 @@ class LayoutTest(unittest.TestCase):
         card = next(g for g, kv in ini.items() if kv.get("plugin") == "local.chino.photocard") + ("Configuration", "General")
         ini[card]["imagePaths"] = own + ";" + ini[card]["imagePaths"]
         desk = next(g for g, kv in ini.items() if "wallpaperplugin" in kv)
+        before = next(d for d in data["desktops"] if d["screen"] == int(ini[desk]["lastScreen"]))["wallpaper"]
         ini[desk]["wallpaperplugin"] = "org.kde.image"
         ini[desk + ("Wallpaper", "org.kde.image", "General")] = {"Image": own, "FillMode": "1", "Blur": "true"}
         (home / ".config" / layout.APPLETS).write_text(ini.dump())
         self.assertNotIn("Koleksi-Chino", json.dumps(layout.export(home)))
+        # Yang disimpan ke repo adalah wallpaper sebelum gambar koleksi dipasang.
+        for old, want in (({"plugin": before["plugin"]}, before), ({"plugin": "org.kde.image", "Image": "file:///x.png", "FillMode": "2", "Blur": "false"},
+                                                                {"plugin": "org.kde.image", "config": {"General": {"FillMode": "2"}}})):
+            note = home / ".local/state/chino/wallpaper-lama.json"
+            note.parent.mkdir(parents=True, exist_ok=True)
+            note.write_text(json.dumps({desk[1]: {"id": int(desk[1]), "Image": "", "FillMode": "2", "Blur": "false", **old}}))
+            screen = next(d for d in layout.export(home)["desktops"] if d["screen"] == int(ini[desk]["lastScreen"]))
+            self.assertEqual(screen["wallpaper"], want)
         for reset in (False, True):
             result = layout.plan(data, home, reset=reset)
             after = layout.Ini.parse(result.applets_text)
