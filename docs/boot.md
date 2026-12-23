@@ -21,7 +21,9 @@ Berkasnya ada di folder `boot/`, bukan `system/`, jadi `chino system` tidak mema
 
 **NVIDIA** ikut dimuat di boot beranimasi sebelum animasinya mulai (berkasnya jadi sekitar 110 MB). Boot cadangan tetap tanpa NVIDIA.
 
-**Mencari masalah animasi:** `pasang catat` membuat Plymouth mencatat kerjanya di `/var/log/plymouth-chino.log`. Matikan lagi dengan `pasang`.
+**Mencari masalah animasi:** `pasang catat` membuat Plymouth mencatat kerjanya di `/var/log/plymouth-chino.log`. Selama itu beberapa baris teks muncul sebelum animasi, karena permintaan catatannya sendiri tercetak di layar. Matikan lagi dengan `pasang`.
+
+**Perpindahan ke layar login:** gambar terakhir animasi ditahan sampai layar login siap (`serah-terima` dan `boot-selesai`). Jika layar login tidak muncul dalam 15 detik, Plymouth ditutup juga.
 
 **Sesudah `utama`:** laptop langsung masuk ke Arch Chino tanpa menu. Windows dan boot lama dibuka lewat F12. Coba F12 dulu sebelum menjalankannya.
 

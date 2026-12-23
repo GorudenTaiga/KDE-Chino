@@ -26,7 +26,9 @@ NEED = 280 * 2**20  # kedua berkas boot, ditambah salinan baru saat diperbarui
 LOG = "plymouth.debug=file:/var/log/plymouth-chino.log"
 START, END = "# >>> boot chino\n", "# <<< boot chino\n"
 FILES = ["etc/mkinitcpio-chino.conf", "etc/mkinitcpio-aman.conf", "etc/initcpio/post/chino", "etc/plymouth/plymouthd.conf", "usr/local/lib/chino/uki-aman",
-         "usr/local/lib/chino/boot-periksa", "etc/pacman.d/hooks/95-chino-boot.hook"]
+         "usr/local/lib/chino/boot-periksa", "etc/pacman.d/hooks/95-chino-boot.hook",
+         "usr/local/lib/chino/serah-terima", "usr/local/lib/chino/boot-selesai",
+         "etc/systemd/system/plymouth-quit.service.d/chino.conf", "etc/systemd/system/chino-boot-selesai.service"]
 BUILD = "var/lib/chino/boot"
 PRESET = f"""PRESETS+=('chino' 'aman')
 chino_config="/etc/mkinitcpio-chino.conf"
@@ -108,7 +110,7 @@ def install(log: bool = False) -> None:
     subprocess.run([sys.executable, "-B", REPO / "tools/gambar_boot.py", "tokoh", POOL, ROOT / THEME], check=True)
     build.mkdir(parents=True, exist_ok=True)
     subprocess.run([sys.executable, "-B", REPO / "tools/gambar_boot.py", "awal", build / "awal.bmp"], check=True)
-    (ROOT / "etc/kernel/cmdline-chino").write_text((ROOT / "etc/kernel/cmdline").read_text().strip() + " quiet splash plymouth.use-simpledrm" + (f" {LOG}" if log else "") + "\n")
+    (ROOT / "etc/kernel/cmdline-chino").write_text((ROOT / "etc/kernel/cmdline").read_text().strip() + " quiet loglevel=3 splash plymouth.use-simpledrm" + (f" {LOG}" if log else "") + "\n")
 
     kernel = ROOT / "boot/vmlinuz-linux"
     for name, extra in (("aman", ["--cmdline", ROOT / "etc/kernel/cmdline"]), ("chino", ["--cmdline", ROOT / "etc/kernel/cmdline-chino", "--splash", build / "awal.bmp"])):

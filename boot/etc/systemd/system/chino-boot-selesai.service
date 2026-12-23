@@ -1,0 +1,7 @@
+[Unit]
+Description=Tutup animasi boot setelah layar login tampil
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/chino/boot-selesai
+TimeoutStartSec=30

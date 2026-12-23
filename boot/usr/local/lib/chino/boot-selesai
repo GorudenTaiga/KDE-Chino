@@ -1,0 +1,12 @@
+#!/bin/sh
+# Tunggu layar login (paling lama 15 detik), lalu tutup Plymouth.
+n=0
+until pgrep -f '^/usr/bin/sddm-greeter' > /dev/null || [ $n -ge 150 ]; do
+    sleep 0.1
+    n=$((n + 1))
+done
+plymouth quit --retain-splash
+# Teks boot di tty1 sempat terlihat saat pindah dari login ke desktop. Jika tty1 sedang dipakai, biarkan terbaca.
+if [ "$(cat "$CHINO_ROOT/sys/class/tty/tty0/active")" != tty1 ]; then
+    printf '\033[H\033[2J\033[3J\033[?25l' > "$CHINO_ROOT/dev/tty1"
+fi

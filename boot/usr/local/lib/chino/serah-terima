@@ -1,0 +1,8 @@
+#!/bin/sh
+# Menggantikan `plymouth quit` sebelum SDDM mulai. Plymouth melepas layar tetapi gambarnya dibiarkan,
+# lalu ditutup oleh boot-selesai setelah layar login tampil. Boot tanpa animasi tidak berubah.
+case " $(cat "$CHINO_ROOT/proc/cmdline") " in
+    *" splash "* | *" splash") ;;
+    *) exec plymouth quit ;;
+esac
+plymouth deactivate && systemctl --no-block start chino-boot-selesai.service || exec plymouth quit

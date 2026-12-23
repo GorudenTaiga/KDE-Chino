@@ -286,6 +286,21 @@ with PlymouthSession({str(self.theme)!r}) as p:
         self.assertGreater((w2 - w1) / ((t2 - t1) % 86400), 0.6)  # hampir secepat rancangan
         self.assertLess(used / ((w2 - w1) * 50), 0.012)  # detik CPU per gambar
 
+    def test_last_picture_stays_until_quit(self):
+        with plymouth_session.PlymouthSession(self.theme) as p:
+            p.tell("show-splash")
+            time.sleep(1.5)
+            p.tell("deactivate")
+            p.shot(self.tmp / "tahan.png")
+            time.sleep(0.5)
+            p.shot(self.tmp / "lagi.png")
+            p.tell("quit", "--retain-splash")
+            p._wait(lambda: p.box.poll() is not None, "berhenti")
+        r, g, b = self.color(self.tmp / "tahan.png", 100, 1000)
+        self.assertGreater(b, 60)
+        r = subprocess.run(["magick", "compare", "-metric", "AE", self.tmp / "tahan.png", self.tmp / "lagi.png", "null:"], capture_output=True, text=True)
+        self.assertEqual(r.stderr.split()[0], "0")  # gambarnya diam
+
     def test_shutdown_has_no_progress_ring(self):
         with plymouth_session.PlymouthSession(self.theme, mode="shutdown") as p:
             p.tell("show-splash")
@@ -317,6 +332,69 @@ class HookTest(unittest.TestCase):
 
     def test_failure_reaches_mkinitcpio(self):
         self.assertEqual(self.run_hook("/boot/vmlinuz-linux", "/var/lib/chino/boot/arch-aman.efi", code=1)[0], 1)
+
+
+class HandoverTest(unittest.TestCase):
+    """Gambar terakhir animasi ditahan sampai layar login siap, supaya konsol teks tidak terlihat."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        for folder in ("bin", "proc", "sys/class/tty/tty0", "dev"):
+            (self.tmp / folder).mkdir(parents=True)
+        self.fail = self.tmp / "gagal"
+        self.calls = self.tmp / "catatan"
+        self.calls.touch()
+        for name in ("plymouth", "systemctl", "sleep"):
+            self.program(name, f'echo "{name} $*" >> {self.calls}; ! grep -qsx "{name} $1" {self.fail}')
+        self.program("pgrep", f'echo "pgrep $*" >> {self.calls}; [ $(grep -c ^pgrep {self.calls}) -gt 3 ]')
+        self.active = self.tmp / "sys/class/tty/tty0/active"
+        self.active.write_text("tty2\n")
+        self.tty = self.tmp / "dev/tty1"
+        self.tty.write_text("")
+
+    def program(self, name, body):
+        (self.tmp / "bin" / name).write_text(f"#!/bin/sh\n{body}\n")
+        (self.tmp / "bin" / name).chmod(0o755)
+
+    def run_tool(self, name, cmdline="rw quiet splash"):
+        (self.tmp / "proc/cmdline").write_text(cmdline + "\n")
+        subprocess.run([ROOT / "boot/usr/local/lib/chino" / name], env={"PATH": f"{self.tmp}/bin:/usr/bin", "CHINO_ROOT": str(self.tmp)}, timeout=10)
+        return self.calls.read_text().splitlines()
+
+    def test_animation_is_frozen_not_closed(self):
+        self.assertEqual(self.run_tool("serah-terima"), ["plymouth deactivate", "systemctl --no-block start chino-boot-selesai.service"])
+
+    def test_other_boots_behave_as_before(self):
+        self.assertEqual(self.run_tool("serah-terima", "root=x rw"), ["plymouth quit"])
+
+    def test_failure_still_closes_plymouth(self):
+        for broken in ("plymouth deactivate", "systemctl --no-block"):
+            with self.subTest(broken):
+                self.calls.write_text("")
+                self.fail.write_text(broken + "\n")
+                self.assertEqual(self.run_tool("serah-terima")[-1], "plymouth quit")
+
+    def test_waits_for_the_login_screen(self):
+        calls = self.run_tool("boot-selesai")
+        self.assertEqual(sum(c.startswith("pgrep") for c in calls), 4)
+        self.assertEqual(calls[-1], "plymouth quit --retain-splash")
+        self.assertIn("\033[2J", self.tty.read_text())  # teks boot tidak muncul lagi saat pindah ke desktop
+
+    def test_login_screen_that_never_comes(self):
+        self.program("pgrep", f'echo "pgrep $*" >> {self.calls}; false')
+        self.active.write_text("tty1\n")
+        calls = self.run_tool("boot-selesai")
+        self.assertLessEqual(sum(c.startswith("pgrep") for c in calls), 160)
+        self.assertEqual(calls[-1], "plymouth quit --retain-splash")
+        self.assertEqual(self.tty.read_text(), "")  # pesan galatnya tetap terbaca
+
+    def test_units(self):
+        base = ROOT / "boot/etc/systemd/system"
+        self.assertEqual((base / "plymouth-quit.service.d/chino.conf").read_text().splitlines()[-2:], ["ExecStart=", "ExecStart=-/usr/local/lib/chino/serah-terima"])
+        r = subprocess.run(["systemd-analyze", "verify", "--man=no", base / "chino-boot-selesai.service"], capture_output=True, text=True)
+        self.assertNotRegex(r.stderr.replace("/usr/local/lib/chino/boot-selesai is not executable", ""), "chino-boot-selesai.service:.*(Unknown|Failed|Invalid)")
+        self.assertIn("ExecStart=/usr/local/lib/chino/boot-selesai", (base / "chino-boot-selesai.service").read_text())
 
 
 class OrderTest(unittest.TestCase):
@@ -466,8 +544,10 @@ class InstallTest(unittest.TestCase):
         self.assertIn("nofail", self.text("etc/fstab"))
         out = subprocess.run(["bash", "-c", 'source "$1"; echo "${PRESETS[@]}|$default_uki|$chino_uki|$aman_uki|$chino_config"', "x", self.root / "etc/mkinitcpio.d/linux.preset"], capture_output=True, text=True).stdout.strip()
         self.assertEqual(out, "default chino aman|/boot/efi/EFI/Linux/arch-linux.efi|/var/lib/chino/boot/arch-chino.efi|/var/lib/chino/boot/arch-aman.efi|/etc/mkinitcpio-chino.conf")
-        self.assertEqual(self.text("etc/kernel/cmdline-chino").split(), ["root=PARTUUID=ab", "rw", "quiet", "splash", "plymouth.use-simpledrm"])
-        self.assertTrue((self.root / "usr/local/lib/chino/uki-aman").stat().st_mode & 0o100)
+        self.assertEqual(self.text("etc/kernel/cmdline-chino").split(), ["root=PARTUUID=ab", "rw", "quiet", "loglevel=3", "splash", "plymouth.use-simpledrm"])
+        for name in ("uki-aman", "boot-periksa", "serah-terima", "boot-selesai"):
+            self.assertTrue((self.root / "usr/local/lib/chino" / name).stat().st_mode & 0o100, name)
+        self.assertTrue((self.root / "etc/systemd/system/plymouth-quit.service.d/chino.conf").exists())
 
     def test_log_only_when_asked(self):
         log = "plymouth.debug=file:/var/log/plymouth-chino.log"
