@@ -24,6 +24,7 @@ ffmpegthumbs
 firewalld
 fnm
 fzf
+geoclue
 git
 git-delta
 gitleaks

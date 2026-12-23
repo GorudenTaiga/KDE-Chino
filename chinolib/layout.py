@@ -29,7 +29,7 @@ THEME_KEYS = {
     "com.arvin.dynamicisland": {"theme"},
     "local.chino.photocard": {"cardBgColor", "captionColor"},
     "org.kde.image": {"Image"},
-    **{f"local.chino.{n}": _GLASS for n in ("glasscalendar", "glassnote", "ai", "devdock", "pomodoro", "dailyscrum", "mascot")},
+    **{f"local.chino.{n}": _GLASS for n in ("glasscalendar", "glassnote", "ai", "devdock", "pomodoro", "dailyscrum", "mascot", "sholat")},
 }
 
 

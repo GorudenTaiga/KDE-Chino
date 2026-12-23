@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Custom Chino Rice"
+            }
+        ],
+        "Category": "Date and Time",
+        "Description": "Jadwal sholat Kemenag di panel, tanpa notifikasi dan tanpa suara",
+        "EnabledByDefault": true,
+        "Icon": "weather-clear-night",
+        "Id": "local.chino.sholat",
+        "License": "MIT",
+        "Name": "Jadwal Sholat",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}
