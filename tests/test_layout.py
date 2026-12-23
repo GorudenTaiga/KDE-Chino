@@ -1,0 +1,239 @@
+"""Susunan panel dan widget: aturan di file sementara, lalu dibuktikan di sesi Plasma terpisah."""
+import json
+import shutil
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+from chinolib import layout
+from tests import plasma_session
+
+ROOT = Path(__file__).resolve().parent.parent
+REPO_LAYOUT = ROOT / "layout/plasma.json"
+
+APPLETS = r"""[ActionPlugins][0]
+RightButton;NoModifier=org.kde.contextmenu
+
+[Containments][1]
+ItemGeometries-1920x1080=Applet-5:1,2,3,4,0;Applet-6:9,9,9,9,0;
+ItemGeometriesHorizontal=Applet-5:16,32,320,160,0;Applet-6:400,32,200,200,0;
+activityId=aktivitas-1
+formfactor=0
+immutability=1
+lastScreen=0
+location=0
+plugin=org.kde.plasma.folder
+wallpaperplugin=luisbocanegra.smart.video.wallpaper.reborn
+
+[Containments][1][Wallpaper][luisbocanegra.smart.video.wallpaper.reborn][General]
+LastVideoPosition=50
+VideoUrls=[{"filename": "file://@HOME@/a.mp4"}]
+
+[Containments][1][Applets][5]
+immutability=1
+plugin=org.s1dd1.plaintop
+
+[Containments][1][Applets][5][Configuration][General]
+blocksJson=[{"id": "cpu", "teks": "a\\nb"}]
+
+[Containments][1][Applets][6]
+immutability=1
+plugin=local.chino.glassnote
+
+[Containments][1][Applets][6][Configuration]
+popupHeight=400
+
+[Containments][1][Applets][6][Configuration][General]
+accentColor=#b4befe
+noteText=rahasia saya
+title=Catatan
+
+[Containments][29]
+activityId=
+formfactor=2
+immutability=1
+lastScreen=0
+location=4
+plugin=org.kde.panel
+wallpaperplugin=org.kde.image
+
+[Containments][29][Applets][30]
+immutability=1
+plugin=org.kde.plasma.icontasks
+
+[Containments][29][Applets][30][Configuration][General]
+launchers=applications:kitty.desktop,preferred://filemanager
+
+[Containments][29][Applets][31]
+immutability=1
+plugin=org.kde.plasma.systemtray
+
+[Containments][29][Applets][31][Applets][32]
+immutability=1
+plugin=org.kde.plasma.vault
+
+[Containments][29][General]
+AppletOrder=31;30
+"""
+VIEWS = """[PlasmaViews][Panel 29]
+floating=1
+panelLengthMode=1
+shell=org.kde.plasma.desktop
+
+[PlasmaViews][Panel 29][Defaults]
+thickness=56
+"""
+FRESH = """[Containments][1]
+activityId=aktivitas-baru
+formfactor=0
+immutability=1
+lastScreen=0
+location=0
+plugin=org.kde.plasma.folder
+wallpaperplugin=org.kde.image
+
+[Containments][2]
+activityId=
+formfactor=2
+immutability=1
+lastScreen=0
+location=4
+plugin=org.kde.panel
+
+[Containments][2][Applets][3]
+immutability=1
+plugin=org.kde.plasma.kickoff
+
+[Containments][2][General]
+AppletOrder=3
+"""
+
+
+class LayoutTest(unittest.TestCase):
+    def setUp(self):
+        self.home = self.new_home(APPLETS, VIEWS)
+
+    def new_home(self, applets, views=""):
+        home = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, home)
+        (home / ".config").mkdir()
+        (home / ".config" / layout.APPLETS).write_text(applets.replace("@HOME@", str(home)))
+        (home / ".config" / layout.VIEWS).write_text(views)
+        return home
+
+    def text(self, home, name=layout.APPLETS):
+        return (home / ".config" / name).read_text()
+
+    def test_export_has_no_ids_or_private_text(self):
+        data = layout.export(self.home)
+        text = json.dumps(data)
+        for word in ("rahasia", "noteText", "popupHeight", "LastVideo", "Applet-", "accentColor", str(self.home), "aktivitas"):
+            self.assertNotIn(word, text)
+        self.assertIn("@HOME@/a.mp4", text)
+        self.assertEqual([w["plugin"] for w in data["panels"][0]["widgets"]],
+                         ["org.kde.plasma.systemtray", "org.kde.plasma.icontasks"])
+        self.assertEqual(data["desktops"][0]["widgets"][0]["geometry"], [16, 32, 320, 160])
+
+    def test_no_change_leaves_file_identical(self):
+        before = self.text(self.home)
+        plan = layout.plan(layout.export(self.home), self.home)
+        self.assertEqual(plan.messages, [])
+        self.assertFalse(plan.changed)
+        self.assertEqual(plan.applets_text, before)
+
+    def test_reset_on_fresh_home_matches_json(self):
+        data, fresh = layout.export(self.home), self.new_home(FRESH)
+        layout.apply(data, fresh, fresh / "cadangan", reset=True)
+        self.assertEqual(layout.export(fresh), data)
+        text = self.text(fresh)
+        self.assertNotIn("kickoff", text)
+        self.assertEqual(text.count("activityId=aktivitas-baru"), 1)
+        self.assertIn(r'blocksJson=[{"id": "cpu", "teks": "a\\nb"}]', text)
+        self.assertIn("launchers=applications:kitty.desktop,preferred://filemanager", text)
+        self.assertIn("kickoff", (fresh / "cadangan/.config" / layout.APPLETS).read_text())
+
+    def test_apply_twice_changes_nothing(self):
+        data, fresh = layout.export(self.home), self.new_home(FRESH)
+        layout.apply(data, fresh, fresh / "cadangan")
+        self.assertFalse(layout.plan(data, fresh).changed)
+
+    def test_user_widget_kept(self):
+        data, fresh = layout.export(self.home), self.new_home(FRESH)
+        messages = layout.apply(data, fresh, fresh / "cadangan")
+        self.assertIn("[Containments][2][Applets][3]\nimmutability=1\nplugin=org.kde.plasma.kickoff", self.text(fresh))
+        self.assertTrue(any("kickoff" in m and "dibiarkan" in m for m in messages), messages)
+        self.assertEqual(self.text(fresh).count("plugin=org.kde.plasma.icontasks"), 1)
+
+    def test_note_text_survives_reset(self):
+        data = layout.export(self.home)
+        data["desktops"][0]["widgets"][1]["geometry"] = [1, 2, 300, 400]
+        layout.apply(data, self.home, self.home / "cadangan", reset=True)
+        text = self.text(self.home)
+        self.assertIn("noteText=rahasia saya", text)
+        self.assertIn("ItemGeometriesHorizontal=Applet-5:16,32,320,160,0;Applet-6:1,2,300,400,0;", text)
+        self.assertIn("ItemGeometries-1920x1080=Applet-5:1,2,3,4,0;Applet-6:1,2,300,400,0;", text)
+
+    def test_second_screen_written_even_if_never_seen(self):
+        data, fresh = layout.export(self.home), self.new_home(FRESH)
+        data["desktops"].append({**data["desktops"][0], "screen": 1})
+        messages = layout.apply(data, fresh, fresh / "cadangan", reset=True)
+        self.assertEqual(layout.export(fresh), data)
+        self.assertEqual(self.text(fresh).count("activityId=aktivitas-baru"), 2)
+        self.assertTrue(any("layar 2" in m and "terhubung" in m for m in messages), messages)
+
+    def test_missing_files_give_clear_error(self):
+        home = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, home)
+        with self.assertRaisesRegex(layout.ChinoError, "login"):
+            layout.apply(layout.export(self.home), home, home / "cadangan")
+
+    def test_repo_layout(self):
+        data = json.loads(REPO_LAYOUT.read_text())
+        self.assertEqual([len(d["widgets"]) for d in data["desktops"]], [9, 6])
+        self.assertEqual([(p["screen"], p["location"]) for p in data["panels"]],
+                         [(0, "top"), (0, "bottom"), (1, "top"), (1, "bottom")])
+
+
+@unittest.skipUnless(plasma_session.available(), "butuh Plasma")
+class LayoutPlasmaTest(unittest.TestCase):
+    """Plasma asli membaca susunan dari repo dan tidak mengubahnya."""
+
+    def check(self, outputs):
+        data = json.loads(REPO_LAYOUT.read_text())
+
+        def prepare(home):
+            shutil.copytree(ROOT / "home/.local/share/plasma", home / ".local/share/plasma")
+
+        with plasma_session.PlasmaSession(outputs=outputs, prepare=prepare) as s:
+            time.sleep(1)
+            messages = layout.apply(data, s.home, s.home / "cadangan", reset=True, stop=s.stop_shell, start=s.start_shell)
+            time.sleep(3)
+            shown = s.script("""var n = 0; desktops().forEach(function(d) { n += d.widgets().length });
+                                print(n + ' ' + panels().length)""").split()
+            s.restart_shell()
+            time.sleep(2)
+            s.stop_shell()
+            self.maxDiff = None
+            result = layout.export(s.home)
+            again = layout.plan(data, s.home).messages
+        self.assertEqual([m for m in again if m.startswith(("tambah", "hapus"))], [])
+        # Plasma boleh menggeser widget satu kotak grid supaya tidak menabrak panel. Selain itu harus persis.
+        for a, b in zip(result["desktops"], data["desktops"]):
+            for x, y in zip(a["widgets"], b["widgets"]):
+                got, want = x.pop("geometry"), y.pop("geometry")
+                self.assertTrue(all(abs(i - j) <= 16 for i, j in zip(got, want)), (x["plugin"], got, want))
+        self.assertEqual(result, data)
+        return shown, messages
+
+    def test_two_screens(self):
+        shown, _ = self.check(2)
+        self.assertEqual(shown, ["15", "4"])
+
+    def test_one_screen_keeps_second_for_later(self):
+        _, messages = self.check(1)
+        self.assertTrue(any("layar 2" in m for m in messages))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """chino: pasang, simpan, dan periksa dotfiles KDE-Chino."""
 import argparse
+import json
 import os
+import pwd
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -9,11 +12,13 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO))
 
-from chinolib import files, kde, manifest  # noqa: E402
+from chinolib import files, kde, layout, manifest  # noqa: E402
 from chinolib.errors import ChinoError  # noqa: E402
 
 HOME = Path.home()
 KDE_JSON = REPO / "layout/kde.json"
+PLASMA_JSON = REPO / "layout/plasma.json"
+SHELL = "plasma-plasmashell.service"
 
 
 def backup_dir() -> Path:
@@ -29,6 +34,52 @@ def confirm(question: str) -> bool:
         return False
 
 
+def shell_running() -> bool:
+    # HOME lain berarti tes atau simulasi: desktop yang sedang dipakai tidak boleh dihentikan.
+    if HOME != Path(pwd.getpwuid(os.getuid()).pw_dir):
+        return False
+    return subprocess.run(["systemctl", "--user", "--quiet", "is-active", SHELL], stderr=subprocess.DEVNULL).returncode == 0
+
+
+def apply_layout(data: dict, backup: Path, reset: bool) -> None:
+    def shell(action):
+        subprocess.run(["systemctl", "--user", action, SHELL], check=action == "start")
+
+    running = shell_running()
+    if running:
+        print("Panel menghilang beberapa detik...")
+    added = layout.plan(data, HOME, reset).added
+    layout.apply(data, HOME, backup, reset, stop=lambda: shell("stop") if running else None,
+                 start=lambda: shell("start") if running else None)
+    if added and running:
+        # Widget baru belum punya warna tema.
+        state = HOME / ".config/chino-theme-state"
+        theme = state.read_text().strip() if state.is_file() else "mocha"
+        for _ in range(20):
+            time.sleep(1)
+            if subprocess.run(["qdbus6", "org.kde.plasmashell", "/PlasmaShell"], capture_output=True).returncode == 0:
+                break
+        subprocess.run([HOME / ".local/bin/chino-theme", theme], check=False)
+
+
+def cmd_layout(args) -> int:
+    if not PLASMA_JSON.is_file():
+        raise ChinoError("layout/plasma.json tidak ada. Buat dengan: chino sync")
+    data = json.loads(PLASMA_JSON.read_text())
+    result = layout.plan(data, HOME, args.reset)
+    for m in result.messages:
+        print(f"  {m}")
+    if not result.changed:
+        print("Tidak ada perbedaan.")
+        return 0
+    if args.dry_run or not (args.yes or confirm("Terapkan?")):
+        return 0
+    backup = backup_dir()
+    apply_layout(data, backup, args.reset)
+    print(f"Versi lama disimpan di {backup}\nSelesai.")
+    return 0
+
+
 def cmd_apply(args) -> int:
     m = manifest.load(REPO)
     changes, settings = [], []
@@ -36,7 +87,15 @@ def cmd_apply(args) -> int:
         changes = files.diff(m.entries(HOME), m.extras(HOME))
     if args.only in (None, "kde") and KDE_JSON.is_file():
         settings = kde.diff(kde.load(KDE_JSON, HOME))
-    if not changes and not settings:
+    data = arrangement = None
+    if args.only in (None, "layout") and PLASMA_JSON.is_file():
+        data = json.loads(PLASMA_JSON.read_text())
+        if args.only or (HOME / ".config" / layout.APPLETS).is_file():
+            arrangement = layout.plan(data, HOME)
+        else:
+            print("Susunan panel dilewati: Plasma belum pernah berjalan. Setelah login pertama: chino layout apply --reset")
+    moved = arrangement is not None and arrangement.changed
+    if not changes and not settings and not moved:
         print("Tidak ada perbedaan.")
         return 0
     if changes:
@@ -47,12 +106,18 @@ def cmd_apply(args) -> int:
         print(f"{len(settings)} pengaturan KDE berbeda:")
         for c in settings:
             print(c)
+    if moved:
+        print("Susunan panel dan widget berbeda:")
+        for m in arrangement.messages:
+            print(f"  {m}")
     if args.dry_run or not (args.yes or confirm("Terapkan?")):
         return 0
     backup = backup_dir()
     try:
         files.apply(changes, backup)
         kde.apply(settings, backup, HOME)
+        if moved:
+            apply_layout(data, backup, reset=False)
     finally:
         if backup.is_dir():
             print(f"Versi lama disimpan di {backup}")
@@ -62,7 +127,7 @@ def cmd_apply(args) -> int:
         print("Service berubah. Jalankan: systemctl --user daemon-reload")
     if settings:
         print("Pengaturan KDE berlaku sepenuhnya setelah login ulang.")
-    elif any("/plasma/plasmoids/" in n for n in names):
+    elif not moved and any("/plasma/plasmoids/" in n for n in names):
         print("Widget berubah dan tampil setelah login ulang, atau jalankan: "
               "systemctl --user restart plasma-plasmashell")
     return 0
@@ -78,6 +143,13 @@ def cmd_sync(args) -> int:
         for c in kde.sync(KDE_JSON, HOME):
             print(f"  {c.item}")
         changed.append(KDE_JSON)
+    if not args.path and (HOME / ".config" / layout.APPLETS).is_file():
+        text = json.dumps(layout.export(HOME), indent=2, ensure_ascii=False) + "\n"
+        if not PLASMA_JSON.is_file() or PLASMA_JSON.read_text() != text:
+            if PLASMA_JSON.is_file():
+                files.save_backup(PLASMA_JSON, REPO, backup / "repo")
+            files.write(PLASMA_JSON, text.encode(), False)
+            changed.append(PLASMA_JSON)
     for path in changed:
         print(f"  disimpan  {path.relative_to(REPO)}")
     if not args.path:
@@ -105,6 +177,12 @@ def main() -> int:
     p = sub.add_parser("sync", help="simpan perubahan di laptop ke repo")
     p.add_argument("path", nargs="*", help="file atau folder baru yang ikut disimpan")
     p.set_defaults(func=cmd_sync)
+    p = sub.add_parser("layout", help="pasang susunan panel dan widget")
+    p.add_argument("action", choices=["apply"])
+    p.add_argument("--reset", action="store_true", help="hapus panel dan widget yang tidak ada di repo")
+    p.add_argument("--dry-run", action="store_true", help="hanya tampilkan perbedaan")
+    p.add_argument("--yes", action="store_true", help="jangan bertanya")
+    p.set_defaults(func=cmd_layout)
     args = parser.parse_args()
     try:
         return args.func(args)

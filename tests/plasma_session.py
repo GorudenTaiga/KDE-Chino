@@ -76,17 +76,33 @@ class PlasmaSession:
 
     def start_shell(self):
         self.shell = self._start("plasmashell", "--no-respawn")
-        self._wait(lambda: self._call("print('n' + desktops().length)")[1].strip() == f"n{self.outputs}", "plasmashell")
+        # Desktop layar yang tidak terhubung ikut terhitung, jadi jumlahnya bisa lebih banyak.
+        def ready():
+            code, out = self._call("print(desktops().length)")
+            return code == 0 and out.strip().isdigit() and int(out) >= self.outputs
+        self._wait(ready, "plasmashell")
 
-    def restart_shell(self):
+    def stop_shell(self):
         time.sleep(1)  # beri waktu Plasma menyimpan susunan
         self.shell.terminate()
-        self.shell.wait(10)
+        try:
+            self.shell.wait(5)
+        except subprocess.TimeoutExpired:
+            # Kadang plasmashell menunggu thread-nya sendiri saat keluar. Di laptop, systemd mematikannya setelah batas waktu.
+            self.shell.kill()
+            self.shell.wait()
+
+    def restart_shell(self):
+        self.stop_shell()
         self.start_shell()
 
     def _call(self, js):
-        r = subprocess.run(["qdbus6", "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.evaluateScript", js],
-                           env=self.env, capture_output=True, text=True, timeout=20)
+        try:
+            r = subprocess.run(
+                ["qdbus6", "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.evaluateScript", js],
+                env=self.env, capture_output=True, text=True, timeout=10)
+        except subprocess.TimeoutExpired:
+            return 1, "plasmashell tidak menjawab dalam 10 detik"
         return r.returncode, r.stdout if r.returncode == 0 else r.stdout + r.stderr
 
     def script(self, js: str) -> str:

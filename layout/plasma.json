@@ -1,0 +1,612 @@
+{
+  "desktops": [
+    {
+      "screen": 0,
+      "plugin": "org.kde.plasma.folder",
+      "wallpaper": {
+        "plugin": "luisbocanegra.smart.video.wallpaper.reborn",
+        "config": {
+          "General": {
+            "BlurMode": "5",
+            "FillMode": "2",
+            "MuteMode": "5",
+            "PauseMode": "1",
+            "VideoUrls": "[{\"filename\": \"file://@HOME@/Pictures/Wallpapers/chino-kafuu-live.mp4\", \"enabled\": true, \"duration\": 0, \"customDuration\": 0, \"playbackRate\": 1.0, \"loop\": false}]",
+            "Volume": "0"
+          }
+        }
+      },
+      "widgets": [
+        {
+          "plugin": "org.kde.plasma.clearclock",
+          "geometry": [
+            48,
+            80,
+            384,
+            160
+          ],
+          "config": {
+            "Appearance": {
+              "clockBoldText": "true",
+              "clockFontColor": "#313244",
+              "clockFontFamily": "ccdefault",
+              "clockFontSize": "112",
+              "clockSeparator": ":",
+              "clockShadowColor": "#4074c7ec",
+              "clockShadowEnabled": "true",
+              "clockShadowRadius": "14",
+              "clockShowSeconds": "false",
+              "clockUse24hFormat": "true",
+              "dateBoldText": "true",
+              "dateCustomDateFormat": "d MMMM yyyy",
+              "dateFontColor": "#45475a",
+              "dateFontFamily": "ccdefault",
+              "dateFontSize": "15",
+              "dateLetterSpacing": "3",
+              "dateShadowEnabled": "false",
+              "dayFontColor": "#74c7ec",
+              "dayFontFamily": "ccdefault",
+              "dayFontSize": "54",
+              "dayShadowColor": "#d0ffffff",
+              "dayShadowEnabled": "true",
+              "dayShadowRadius": "6",
+              "showDateDisplay": "true",
+              "showDayDisplay": "true"
+            }
+          }
+        },
+        {
+          "plugin": "org.s1dd1.plaintop",
+          "geometry": [
+            112,
+            256,
+            368,
+            272
+          ],
+          "config": {
+            "General": {
+              "barWidth": "16",
+              "blocksJson": "[{\"id\": \"cpu\", \"type\": \"cpu\", \"enabled\": true, \"params\": {\"per_socket\": false, \"model_line\": false, \"frequency\": false, \"top_processes\": 0, \"fans\": [], \"warn\": 90, \"warn_temp\": 85, \"history\": 0}}, {\"id\": \"mem\", \"type\": \"memory\", \"enabled\": true, \"params\": {\"totals\": true, \"top_processes\": 0, \"warn\": 90, \"history\": 0}}, {\"id\": \"gpu\", \"type\": \"gpu\", \"enabled\": true, \"params\": {\"details\": true, \"warn\": 95, \"warn_temp\": 90, \"history\": 0}}, {\"id\": \"sep1\", \"type\": \"separator\", \"enabled\": true, \"params\": {}}, {\"id\": \"disks\", \"type\": \"disks\", \"enabled\": true, \"params\": {\"mounts\": [\"/\"], \"nvme_temp\": true, \"nvmeSensor\": \"\", \"warn\": 90}}, {\"id\": \"net\", \"type\": \"network\", \"enabled\": true, \"params\": {\"interface\": \"\", \"address\": false, \"totals\": false, \"signal\": false, \"history\": 0}}, {\"id\": \"battery\", \"type\": \"battery\", \"enabled\": true, \"params\": {\"warn_low\": 15}}]",
+              "clickThrough": "true",
+              "colorAccent": "#7287fd",
+              "colorDim": "#6c6f85",
+              "colorFg": "#313244",
+              "colorMode": "custom",
+              "colorPaper": "#FBFBF8",
+              "colorValue": "#1e66f5",
+              "fontFamily": "JetBrainsMono Nerd Font Mono",
+              "fontSize": "9",
+              "padLeft": "4",
+              "padTop": "4",
+              "paperOpacity": "0",
+              "widgetHeight": "264",
+              "widgetWidth": "368"
+            }
+          }
+        },
+        {
+          "plugin": "luisbocanegra.audio.visualizer",
+          "geometry": [
+            48,
+            544,
+            384,
+            128
+          ],
+          "config": {
+            "General": {
+              "barColors": "{\"enabled\":true,\"lightness\":0.5,\"saturation\":0.5,\"alpha\":0.92,\"systemColor\":\"highlightColor\",\"systemColorSet\":\"Window\",\"custom\":\"#04a5e5\",\"list\":[\"#04a5e5\",\"#74c7ec\",\"#7287fd\",\"#ea76cb\"],\"reverseList\":false,\"followColor\":0,\"saturationEnabled\":false,\"lightnessEnabled\":false,\"sourceType\":2,\"smoothGradient\":true,\"colorsOrientation\":0,\"image\":{\"source\":\"\",\"fillMode\":2},\"hueStart\":0,\"hueEnd\":360}",
+              "barCount": "20",
+              "barGap": "6",
+              "barWidth": "6",
+              "cavaSleepTimer": "5",
+              "desktopWidgetBg": "0",
+              "framerate": "24",
+              "hideWhenIdle": "false",
+              "inactiveBlockColors": "{\"enabled\":false,\"lightness\":0.5,\"saturation\":0.5,\"alpha\":0.3,\"systemColor\":\"textColor\",\"systemColorSet\":\"Window\",\"custom\":\"#013eff\",\"list\":[\"#ED8796\",\"#A6DA95\",\"#EED49F\",\"#8AADF4\",\"#F5BDE6\",\"#8BD5CA\",\"#f5a97f\"],\"reverseList\":false,\"followColor\":0,\"saturationEnabled\":false,\"lightnessEnabled\":false,\"sourceType\":1,\"smoothGradient\":true,\"colorsOrientation\":0,\"image\":{\"source\":\"\",\"fillMode\":2},\"hueStart\":0,\"hueEnd\":360}",
+              "inputMethod": "pulse",
+              "inputSource": "auto",
+              "pauseOnFullScreenWindow": "true",
+              "pauseOnMaximizedWindow": "true",
+              "roundedBars": "true",
+              "visualizerStyle": "0",
+              "waveFillColors": "{\"enabled\":true,\"lightness\":0.5,\"saturation\":0.5,\"alpha\":0.92,\"systemColor\":\"highlightColor\",\"systemColorSet\":\"Window\",\"custom\":\"#04a5e5\",\"list\":[\"#04a5e5\",\"#74c7ec\",\"#7287fd\",\"#ea76cb\"],\"reverseList\":false,\"followColor\":0,\"saturationEnabled\":false,\"lightnessEnabled\":false,\"sourceType\":2,\"smoothGradient\":true,\"colorsOrientation\":0,\"image\":{\"source\":\"\",\"fillMode\":2},\"hueStart\":0,\"hueEnd\":360}"
+            }
+          }
+        },
+        {
+          "plugin": "local.chino.photocard",
+          "geometry": [
+            48,
+            720,
+            192,
+            224
+          ],
+          "config": {
+            "General": {
+              "accentColor": "#74c7ec",
+              "caption": "Chino · Rainy Day",
+              "cardRotation": "-2.2",
+              "imagePaths": "file://@HOME@/Pictures/Wallpapers/chino-kafuu-mocha-16x10.png;file://@HOME@/Pictures/Wallpapers/chino-kafuu-dark-blue-hd.jpg;file://@HOME@/Pictures/Wallpapers/chino-kafuu-blue-1080p.png;file://@HOME@/Pictures/Wallpapers/chino-kafuu-2k.png;file://@HOME@/Pictures/Chino-Sprites/chino_2026_chara.webp;file://@HOME@/Pictures/Chino-Sprites/chino_2023_conductor.webp;file://@HOME@/Pictures/Chino-Sprites/chino_2021_sins.png;file://@HOME@/Pictures/Chino-Sprites/chino_2022_egg.png;file://@HOME@/Pictures/Chino-Sprites/chino_2022_special.png;file://@HOME@/Pictures/Chino-Sprites/chino_2020_regene.png;file://@HOME@/Pictures/Chino-Sprites/chino_2018_daydream.png;file://@HOME@/Pictures/Chino-Sprites/chino_2015_magical.png"
+            }
+          }
+        },
+        {
+          "plugin": "local.chino.photocard",
+          "geometry": [
+            256,
+            720,
+            192,
+            224
+          ],
+          "config": {
+            "General": {
+              "accentColor": "#b4befe",
+              "caption": "Chimame-tai ★",
+              "cardRotation": "1.8",
+              "imagePaths": "file://@HOME@/Pictures/Wallpapers/chino-kafuu-dark-blue-hd.jpg;file://@HOME@/Pictures/Wallpapers/chino-kafuu-mocha-16x10.png;file://@HOME@/Pictures/Wallpapers/chino-kafuu-blue-1080p.png;file://@HOME@/Pictures/Wallpapers/chino-kafuu-2k.png;file://@HOME@/Pictures/Chino-Sprites/chino_2026_chara.webp;file://@HOME@/Pictures/Chino-Sprites/chino_2023_conductor.webp;file://@HOME@/Pictures/Chino-Sprites/chino_2021_sins.png;file://@HOME@/Pictures/Chino-Sprites/chino_2022_egg.png;file://@HOME@/Pictures/Chino-Sprites/chino_2022_special.png;file://@HOME@/Pictures/Chino-Sprites/chino_2020_regene.png;file://@HOME@/Pictures/Chino-Sprites/chino_2018_daydream.png;file://@HOME@/Pictures/Chino-Sprites/chino_2015_magical.png"
+            }
+          }
+        },
+        {
+          "plugin": "local.chino.photocard",
+          "geometry": [
+            1680,
+            240,
+            208,
+            224
+          ],
+          "config": {
+            "General": {
+              "accentColor": "#f5c2e7",
+              "caption": "Rabbit House ☕",
+              "cardRotation": "-1.6",
+              "imagePaths": "file://@HOME@/Pictures/Wallpapers/chino-kafuu-blue-1080p.png;file://@HOME@/Pictures/Wallpapers/chino-kafuu-mocha-16x10.png;file://@HOME@/Pictures/Wallpapers/chino-kafuu-dark-blue-hd.jpg;file://@HOME@/Pictures/Wallpapers/chino-kafuu-2k.png;file://@HOME@/Pictures/Chino-Sprites/chino_2026_chara.webp;file://@HOME@/Pictures/Chino-Sprites/chino_2023_conductor.webp;file://@HOME@/Pictures/Chino-Sprites/chino_2021_sins.png;file://@HOME@/Pictures/Chino-Sprites/chino_2022_egg.png;file://@HOME@/Pictures/Chino-Sprites/chino_2022_special.png;file://@HOME@/Pictures/Chino-Sprites/chino_2020_regene.png;file://@HOME@/Pictures/Chino-Sprites/chino_2018_daydream.png;file://@HOME@/Pictures/Chino-Sprites/chino_2015_magical.png"
+            }
+          }
+        },
+        {
+          "plugin": "local.chino.dailyscrum",
+          "geometry": [
+            1456,
+            480,
+            432,
+            592
+          ],
+          "config": {}
+        },
+        {
+          "plugin": "luisbocanegra.desktop.wallpaper.effects",
+          "geometry": [
+            16,
+            16,
+            64,
+            64
+          ],
+          "config": {
+            "General": {
+              "BlurMode": "1",
+              "BlurRadius": "42",
+              "GrainMode": "4",
+              "PixelateMode": "4",
+              "autoMargins": "false",
+              "borderColor": "#11111b",
+              "borderEnabled": "false",
+              "borderRadiusBottomLeft": "16",
+              "borderRadiusBottomRight": "16",
+              "borderRadiusTopLeft": "16",
+              "borderRadiusTopRight": "16",
+              "colorEffectsMode": "4",
+              "hideWidget": "true",
+              "innerBorderEnabled": "false",
+              "isEnabled": "true"
+            }
+          }
+        },
+        {
+          "plugin": "local.chino.mascot",
+          "geometry": [
+            912,
+            752,
+            240,
+            320
+          ],
+          "config": {
+            "General": {
+              "companionIndex": "2",
+              "costumeIndex": "2"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "screen": 1,
+      "plugin": "org.kde.plasma.folder",
+      "wallpaper": {
+        "plugin": "org.kde.image",
+        "config": {
+          "General": {
+            "FillMode": "2"
+          }
+        }
+      },
+      "widgets": [
+        {
+          "plugin": "org.kde.plasma.clearclock",
+          "geometry": [
+            48,
+            64,
+            336,
+            144
+          ],
+          "config": {
+            "Appearance": {
+              "clockBoldText": "true",
+              "clockFontColor": "#cdd6f4",
+              "clockFontFamily": "ccdefault",
+              "clockFontSize": "84",
+              "clockSeparator": ":",
+              "clockShadowColor": "#a611111b",
+              "clockShadowEnabled": "true",
+              "clockShadowRadius": "14",
+              "clockShowSeconds": "false",
+              "clockUse24hFormat": "true",
+              "dateBoldText": "true",
+              "dateCustomDateFormat": "d MMMM yyyy",
+              "dateFontColor": "#bac2de",
+              "dateFontFamily": "ccdefault",
+              "dateFontSize": "13",
+              "dateLetterSpacing": "2",
+              "dateShadowColor": "#b311111b",
+              "dateShadowEnabled": "true",
+              "dateShadowRadius": "6",
+              "dayFontColor": "#89dceb",
+              "dayFontFamily": "ccdefault",
+              "dayFontSize": "42",
+              "dayShadowColor": "#b311111b",
+              "dayShadowEnabled": "true",
+              "dayShadowRadius": "8",
+              "showDateDisplay": "true",
+              "showDayDisplay": "true"
+            }
+          }
+        },
+        {
+          "plugin": "local.chino.glasscalendar",
+          "geometry": [
+            48,
+            224,
+            336,
+            288
+          ],
+          "config": {}
+        },
+        {
+          "plugin": "local.chino.glassnote",
+          "geometry": [
+            48,
+            528,
+            336,
+            224
+          ],
+          "config": {
+            "General": {
+              "title": "☕ Rabbit House Notes"
+            }
+          }
+        },
+        {
+          "plugin": "local.chino.photocard",
+          "geometry": [
+            48,
+            768,
+            160,
+            192
+          ],
+          "config": {
+            "General": {
+              "accentColor": "#74c7ec",
+              "borderWidth": "1.5",
+              "caption": "Chimame-tai ★",
+              "cardRotation": "-1.5",
+              "imagePaths": "file://@HOME@/Pictures/Wallpapers/chino-kafuu-dark-blue-hd.jpg;file://@HOME@/Pictures/Wallpapers/chino-kafuu-2k.png;file://@HOME@/Pictures/Wallpapers/chino-kafuu-blue-1080p.png;file://@HOME@/Pictures/Wallpapers/chino-kafuu-mocha-16x10.png;file://@HOME@/Pictures/Chino-Sprites/chino_2026_chara.webp;file://@HOME@/Pictures/Chino-Sprites/chino_2023_conductor.webp;file://@HOME@/Pictures/Chino-Sprites/chino_2021_sins.png;file://@HOME@/Pictures/Chino-Sprites/chino_2022_egg.png;file://@HOME@/Pictures/Chino-Sprites/chino_2022_special.png;file://@HOME@/Pictures/Chino-Sprites/chino_2020_regene.png;file://@HOME@/Pictures/Chino-Sprites/chino_2018_daydream.png;file://@HOME@/Pictures/Chino-Sprites/chino_2015_magical.png"
+            }
+          }
+        },
+        {
+          "plugin": "local.chino.photocard",
+          "geometry": [
+            224,
+            768,
+            160,
+            192
+          ],
+          "config": {
+            "General": {
+              "accentColor": "#f5c2e7",
+              "borderWidth": "1.5",
+              "caption": "Rabbit House ☕",
+              "cardRotation": "1.5",
+              "imagePaths": "file://@HOME@/Pictures/Wallpapers/chino-kafuu-2k.png;file://@HOME@/Pictures/Wallpapers/chino-kafuu-blue-1080p.png;file://@HOME@/Pictures/Wallpapers/chino-kafuu-dark-blue-hd.jpg;file://@HOME@/Pictures/Wallpapers/chino-kafuu-mocha-16x10.png;file://@HOME@/Pictures/Chino-Sprites/chino_2026_chara.webp;file://@HOME@/Pictures/Chino-Sprites/chino_2023_conductor.webp;file://@HOME@/Pictures/Chino-Sprites/chino_2021_sins.png;file://@HOME@/Pictures/Chino-Sprites/chino_2022_egg.png;file://@HOME@/Pictures/Chino-Sprites/chino_2022_special.png;file://@HOME@/Pictures/Chino-Sprites/chino_2020_regene.png;file://@HOME@/Pictures/Chino-Sprites/chino_2018_daydream.png;file://@HOME@/Pictures/Chino-Sprites/chino_2015_magical.png"
+            }
+          }
+        },
+        {
+          "plugin": "local.chino.mascot",
+          "geometry": [
+            1616,
+            768,
+            240,
+            320
+          ],
+          "config": {
+            "General": {
+              "companionIndex": "0",
+              "costumeIndex": "1"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "panels": [
+    {
+      "screen": 0,
+      "location": "top",
+      "view": {
+        "floating": "1",
+        "panelOpacity": "0"
+      },
+      "size": {
+        "thickness": "34"
+      },
+      "widgets": [
+        {
+          "plugin": "org.kde.plasma.kickoff",
+          "config": {}
+        },
+        {
+          "plugin": "org.kde.plasma.pager",
+          "config": {}
+        },
+        {
+          "plugin": "org.kde.plasma.marginsseparator",
+          "config": {}
+        },
+        {
+          "plugin": "org.kde.plasma.panelspacer",
+          "config": {}
+        },
+        {
+          "plugin": "org.kde.plasma.digitalclock",
+          "config": {
+            "Appearance": {
+              "boldText": "true",
+              "customDateFormat": "ddd, d MMM",
+              "dateDisplayFormat": "BesideTime",
+              "dateFormat": "custom",
+              "fontFamily": "Nunito",
+              "showDate": "true",
+              "use24hFormat": "2"
+            }
+          }
+        },
+        {
+          "plugin": "org.kde.plasma.panelspacer",
+          "config": {
+            "General": {
+              "expanding": "false",
+              "length": "12"
+            }
+          }
+        },
+        {
+          "plugin": "com.arvin.dynamicisland",
+          "config": {
+            "General": {
+              "ambientEndpoint": "http://127.0.0.1:11434/v1",
+              "ambientModel": "gemma4:e4b",
+              "showAmbient": "false"
+            }
+          }
+        },
+        {
+          "plugin": "org.kde.plasma.panelspacer",
+          "config": {
+            "General": {
+              "expanding": "true"
+            }
+          }
+        },
+        {
+          "plugin": "local.chino.devdock",
+          "config": {}
+        },
+        {
+          "plugin": "local.chino.pomodoro",
+          "config": {
+            "General": {
+              "scrumEnabled": "true"
+            }
+          }
+        },
+        {
+          "plugin": "local.chino.ai",
+          "config": {
+            "": {
+              "globalShortcut": "Meta+A"
+            },
+            "General": {
+              "scrumEnabled": "true"
+            }
+          }
+        },
+        {
+          "plugin": "org.kde.plasma.systemtray",
+          "config": {}
+        },
+        {
+          "plugin": "luisbocanegra.panel.colorizer",
+          "config": {
+            "General": {
+              "configurationOverrides": "{\"overrides\":{},\"associations\":[]}",
+              "hideWidget": "true",
+              "isEnabled": "true"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "screen": 0,
+      "location": "bottom",
+      "view": {
+        "floating": "1",
+        "panelLengthMode": "1",
+        "panelVisibility": "2"
+      },
+      "size": {
+        "thickness": "56"
+      },
+      "widgets": [
+        {
+          "plugin": "org.kde.plasma.icontasks",
+          "config": {
+            "General": {
+              "launchers": "applications:kitty.desktop,applications:code-oss.desktop,applications:org.kde.dolphin.desktop,applications:chromium.desktop,applications:vesktop.desktop,applications:ai.opencode.desktop.desktop,applications:bruno.desktop"
+            }
+          }
+        },
+        {
+          "plugin": "luisbocanegra.panel.colorizer",
+          "config": {
+            "General": {
+              "configurationOverrides": "{\"overrides\":{},\"associations\":[]}",
+              "hideWidget": "true",
+              "isEnabled": "true"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "screen": 1,
+      "location": "top",
+      "view": {
+        "floating": "1"
+      },
+      "size": {
+        "thickness": "34"
+      },
+      "widgets": [
+        {
+          "plugin": "org.kde.plasma.kickoff",
+          "config": {
+            "General": {
+              "icon": "start-here-symbolic"
+            }
+          }
+        },
+        {
+          "plugin": "org.kde.plasma.marginsseparator",
+          "config": {}
+        },
+        {
+          "plugin": "org.kde.plasma.panelspacer",
+          "config": {}
+        },
+        {
+          "plugin": "org.kde.plasma.digitalclock",
+          "config": {
+            "Appearance": {
+              "boldText": "true",
+              "customDateFormat": "ddd, d MMM",
+              "dateDisplayFormat": "BesideTime",
+              "dateFormat": "custom",
+              "fontFamily": "Nunito",
+              "showDate": "true",
+              "use24hFormat": "2"
+            }
+          }
+        },
+        {
+          "plugin": "org.kde.plasma.panelspacer",
+          "config": {
+            "General": {
+              "expanding": "false",
+              "length": "12"
+            }
+          }
+        },
+        {
+          "plugin": "com.arvin.dynamicisland",
+          "config": {
+            "General": {
+              "ambientEndpoint": "http://127.0.0.1:11434/v1",
+              "ambientModel": "gemma4:e4b",
+              "showAmbient": "false",
+              "showInstall": "true",
+              "showLlm": "true",
+              "showMedia": "true",
+              "showSystem": "true"
+            }
+          }
+        },
+        {
+          "plugin": "org.kde.plasma.panelspacer",
+          "config": {}
+        },
+        {
+          "plugin": "local.chino.ai",
+          "config": {
+            "General": {
+              "scrumEnabled": "true"
+            }
+          }
+        },
+        {
+          "plugin": "luisbocanegra.panel.colorizer",
+          "config": {
+            "General": {
+              "configurationOverrides": "{\"overrides\":{},\"associations\":[]}",
+              "hideWidget": "true",
+              "isEnabled": "true"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "screen": 1,
+      "location": "bottom",
+      "view": {
+        "floating": "1",
+        "panelLengthMode": "1",
+        "panelVisibility": "2"
+      },
+      "size": {
+        "thickness": "56"
+      },
+      "widgets": [
+        {
+          "plugin": "org.kde.plasma.icontasks",
+          "config": {
+            "General": {
+              "launchers": "applications:kitty.desktop,applications:code-oss.desktop,applications:org.kde.dolphin.desktop,applications:chromium.desktop,applications:vesktop.desktop,applications:ai.opencode.desktop.desktop,applications:bruno.desktop"
+            }
+          }
+        },
+        {
+          "plugin": "luisbocanegra.panel.colorizer",
+          "config": {
+            "General": {
+              "configurationOverrides": "{\"overrides\":{},\"associations\":[]}",
+              "hideWidget": "true",
+              "isEnabled": "true"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -193,6 +193,23 @@ class FilesTest(unittest.TestCase):
         self.apply()
         self.assertEqual((self.home / ".zshrc").stat().st_mode & 0o777, 0o600)
 
+    def test_layout_in_apply_and_sync(self):
+        conf = self.home / ".config/plasma-org.kde.plasma.desktop-appletsrc"
+        self.put(conf, "[Containments][1]\nItemGeometriesHorizontal=Applet-2:0,0,160,160,0;\nactivityId=a\nlastScreen=0\n"
+                       "location=0\nplugin=org.kde.plasma.folder\nwallpaperplugin=org.kde.image\n\n"
+                       "[Containments][1][Applets][2]\nimmutability=1\nplugin=org.kde.plasma.clearclock\n")
+        self.put(self.repo / "layout/plasma.json", '{"desktops": [], "panels": []}')
+        self.ok("sync")
+        saved = json.loads((self.repo / "layout/plasma.json").read_text())
+        self.assertEqual(saved["desktops"][0]["widgets"][0]["plugin"], "org.kde.plasma.clearclock")
+        self.assertIn("Tidak ada perbedaan", self.ok("apply", "--dry-run", "--only", "layout"))
+        saved["desktops"][0]["widgets"][0]["geometry"] = [16, 16, 160, 160]
+        self.put(self.repo / "layout/plasma.json", json.dumps(saved))
+        self.assertIn("ubah org.kde.plasma.clearclock", self.ok("apply", "--dry-run", "--only", "layout"))
+        self.assertIn("Applet-2:0,0,160,160", conf.read_text())
+        self.ok("layout", "apply", "--yes")
+        self.assertIn("Applet-2:16,16,160,160", conf.read_text())
+
     @unittest.skipUnless(shutil.which("kwriteconfig6"), "butuh KDE")
     def test_kde_settings_in_apply_and_sync(self):
         row = '[{"file": "kwinrc", "group": ["Plugins"], "key": "blurEnabled", "value": "%s"}]'
