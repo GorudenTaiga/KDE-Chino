@@ -1,0 +1,45 @@
+# Lambang dan tulisan Rabbit House sudah ada di latar.png (tools/gambar_boot.py menu).
+title-text: ""
+desktop-image: "latar.png"
+desktop-color: "#1f2145"
+terminal-font: "Nunito Regular 20"
+
++ boot_menu {
+    left = 50%-230
+    top = 52%
+    width = 460
+    height = 340
+    item_font = "Nunito Bold 28"
+    item_color = "#c5ccff"
+    selected_item_color = "#ffffff"
+    item_height = 36
+    item_padding = 10
+    item_spacing = 32
+    item_icon_space = 0
+    icon_width = 0
+    icon_height = 0
+    scrollbar = false
+    menu_pixmap_style = "panel_*.png"
+    selected_item_pixmap_style = "pilih_*.png"
+}
+
++ label {
+    id = "__timeout__"
+    left = 0
+    top = 83%
+    width = 100%
+    align = "center"
+    font = "Nunito Regular 20"
+    color = "#c5ccff"
+    text = "Masuk ke pilihan ini dalam %d detik"
+}
+
++ label {
+    left = 0
+    top = 87%
+    width = 100%
+    align = "center"
+    font = "Nunito Regular 20"
+    color = "#8f96c8"
+    text = "Panah atas dan bawah untuk memilih, Enter untuk masuk"
+}

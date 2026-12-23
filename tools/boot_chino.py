@@ -5,7 +5,8 @@
   sudo python3 tools/boot_chino.py pasang catat sama, dan Plymouth mencatat kerjanya di /var/log/plymouth-chino.log
   sudo python3 tools/boot_chino.py uji aman     nyalakan cadangan sekali, pada boot berikutnya saja
   sudo python3 tools/boot_chino.py uji chino    nyalakan boot beranimasi sekali
-  sudo python3 tools/boot_chino.py utama        jadikan pilihan pertama
+  sudo python3 tools/boot_chino.py uji menu     tampilkan menu pilihan Arch atau Windows sekali
+  sudo python3 tools/boot_chino.py utama        tampilkan menu pilihan setiap kali laptop dinyalakan
   sudo python3 tools/boot_chino.py batal        hapus semuanya, kembali seperti semula
 """
 import json
@@ -23,7 +24,9 @@ HOME = Path(f"~{os.environ.get('SUDO_USER', '')}").expanduser()
 POOL = HOME / ".local/share/chino/splash"
 SCREENS = HOME / ".config/kwinoutputconfig.json"
 THEME = "usr/share/plymouth/themes/chino-rabbit-house"
-NAMES = {"chino": "Arch Chino", "aman": "Arch Aman"}
+NAMES = {"menu": "Menu Rabbit House", "chino": "Arch Chino", "aman": "Arch Aman"}
+PATHS = {"menu": "EFI/chino/menu.efi", "chino": "EFI/Linux/arch-chino.efi", "aman": "EFI/Linux/arch-aman.efi"}
+MODULES = "normal chain search search_fs_uuid part_gpt fat all_video efi_gop font gfxterm gfxterm_background gfxmenu png bitmap_scale test echo sleep reboot halt"
 NEED = 280 * 2**20  # kedua berkas boot, ditambah salinan baru saat diperbarui
 LOG = "plymouth.debug=file:/var/log/plymouth-chino.log"
 START, END = "# >>> boot chino\n", "# <<< boot chino\n"
@@ -97,6 +100,24 @@ def entries() -> dict:
     return {name: number for number, name in re.findall(r"^Boot([0-9A-F]{4})\*? (.*?)\t", run("efibootmgr"), flags=re.M)}
 
 
+def menu(work: Path, out: Path, chino: str, windows: str) -> None:
+    """Satu program EFI berisi GRUB, daftar pilihan, gambar, dan font. GRUB lain di laptop tidak disentuh."""
+    shutil.rmtree(work, ignore_errors=True)
+    (work / "tema").mkdir(parents=True)
+    run(sys.executable, "-B", REPO / "tools/gambar_boot.py", "menu", work / "tema")
+    shutil.copy(REPO / "boot/menu/theme.txt", work / "tema/theme.txt")
+    (work / "grub.cfg").write_text((REPO / "boot/menu/grub.cfg").read_text().replace("@CHINO@", chino).replace("@WINDOWS@", windows))
+    new = out.with_name(out.name + ".baru")
+    try:
+        run("grub-mkstandalone", "-O", "x86_64-efi", "-o", new, f"--modules={MODULES}", f"--install-modules={MODULES}", "--locales=", "--themes=", "--fonts=",
+            f"boot/grub/grub.cfg={work / 'grub.cfg'}", *(f"boot/grub/tema/{f.name}={f}" for f in sorted((work / "tema").iterdir())))
+        with new.open("rb") as f:
+            os.fsync(f.fileno())
+        os.replace(new, out)
+    finally:
+        new.unlink(missing_ok=True)
+
+
 def install(log: bool = False) -> None:
     target, preset, fstab, build = ROOT / "boot/chino", ROOT / "etc/mkinitcpio.d/linux.preset", ROOT / "etc/fstab", ROOT / BUILD
     if not (ROOT / "usr/bin/plymouthd").exists():
@@ -134,10 +155,15 @@ def install(log: bool = False) -> None:
         if not (target / f"EFI/Linux/arch-{name}.efi").is_file():
             raise Failed(f"arch-{name}.efi tidak sampai di partisi boot")
     block(preset, PRESET)  # baru ikut pembaruan kernel setelah terbukti bisa dibuat
+    windows = run("findmnt", "-no", "UUID", ROOT / "boot/efi").split()
+    if not windows:
+        raise Failed("partisi Windows tidak terpasang di /boot/efi, jadi menu pilihan tidak bisa dibuat")
+    (target / PATHS["menu"]).parent.mkdir(parents=True, exist_ok=True)
+    menu(build / "menu", target / PATHS["menu"], part["uuid"], windows[-1])
     known = entries()
     for name, title in NAMES.items():
         if title not in known:  # -C: tidak masuk urutan boot
-            run("efibootmgr", "-C", "-d", part["disk"], "-p", part["number"], "-L", title, "-l", rf"\EFI\Linux\arch-{name}.efi")
+            run("efibootmgr", "-C", "-d", part["disk"], "-p", part["number"], "-L", title, "-l", "\\" + PATHS[name].replace("/", "\\"))
     missing = set(NAMES.values()) - set(entries())
     if missing:
         raise Failed("firmware tidak menyimpan entri " + ", ".join(sorted(missing)))
@@ -207,8 +233,8 @@ def undo() -> None:
             if START not in fstab.read_text():
                 return
             run("mount", target)
-        for name in NAMES:
-            (target / f"EFI/Linux/arch-{name}.efi").unlink(missing_ok=True)
+        for path in PATHS.values():
+            (target / path).unlink(missing_ok=True)
         run("umount", target)
         block(fstab)
 
@@ -244,10 +270,9 @@ def trial(name: str) -> None:
 
 
 def first(ask=input) -> None:
-    number("chino")
-    print("Setelah ini laptop langsung masuk ke Arch Chino tanpa menu.\n"
-          "Windows dan boot lama dibuka dengan menekan F12 saat logo Acer muncul.")
-    if ask("Menu F12 sudah dicoba dan menampilkan Windows? Ketik ya untuk lanjut: ").strip().lower() != "ya":
+    number("menu")
+    print("Setelah ini menu pilihan Arch atau Windows muncul setiap kali laptop dinyalakan.")
+    if ask("Apakah menu ini sudah dicoba, dan Windows terbuka dari sana? Ketik ya untuk lanjut: ").strip().lower() != "ya":
         raise Failed("dibatalkan, urutan boot tidak diubah")
     mark = ROOT / BUILD / "utama"
     mark.touch()
@@ -255,7 +280,7 @@ def first(ask=input) -> None:
 
 
 def main(args: list) -> int:
-    actions = {("pasang",): install, ("pasang", "catat"): lambda: install(log=True), ("uji", "aman"): lambda: trial("aman"), ("uji", "chino"): lambda: trial("chino"), ("utama",): first, ("batal",): undo}
+    actions = {("pasang",): install, ("pasang", "catat"): lambda: install(log=True), ("uji", "aman"): lambda: trial("aman"), ("uji", "chino"): lambda: trial("chino"), ("uji", "menu"): lambda: trial("menu"), ("utama",): first, ("batal",): undo}
     if tuple(args) not in actions:
         sys.exit(__doc__)
     if os.geteuid():
@@ -266,7 +291,7 @@ def main(args: list) -> int:
         print(f"\nGagal: {e}\nBoot lama tidak berubah. Untuk membersihkan: sudo python3 tools/boot_chino.py batal", file=sys.stderr)
         return 1
     print("\n" + {"pasang": "Selesai. Boot lama tetap yang utama.", "uji": "Boot berikutnya memakai ini sekali. Sesudahnya kembali ke boot lama.",
-                  "utama": "Arch Chino sekarang pilihan pertama.", "batal": "Semua sudah dikembalikan."}[args[0]])
+                  "utama": "Menu pilihan sekarang muncul setiap kali laptop dinyalakan.", "batal": "Semua sudah dikembalikan."}[args[0]])
     return 0
 
 

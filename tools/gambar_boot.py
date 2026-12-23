@@ -4,6 +4,7 @@
   tools/gambar_boot.py tema                 gambar ulang bagian tetap di repo (butuh rsvg-convert dan font Nunito)
   tools/gambar_boot.py awal BERKAS.bmp      gambar pertama, sebelum animasi mulai
   tools/gambar_boot.py latar BERKAS.raw     latar polos animasi, siap disalin ke /dev/fb0
+  tools/gambar_boot.py menu FOLDER          gambar dan font untuk menu pilihan (butuh grub dan font Nunito)
   tools/gambar_boot.py tokoh KOLAM KELUAR   ubah gambar splash di laptop menjadi tokoh-0.png, tokoh-1.png, ...
 """
 import subprocess
@@ -77,14 +78,39 @@ def first_frame(out: Path) -> None:
                     "-geometry", "+0-45", "-composite", "-type", "TrueColor", f"BMP3:{out}"], check=True)
 
 
-def background(out: Path) -> None:
+def backdrop() -> list:
     """Sama dengan latar di chino-rabbit-house.script: gradasi dan empat cahaya."""
     w, h = 1920, 1200
     glows = []
     for i, (x, y) in enumerate(((0.16, 0.22), (0.84, 0.30), (0.72, 0.86), (0.24, 0.84))):
         r = (230, 300, 260, 200)[i]
         glows += [THEME / f"cahaya-{i}.png", "-geometry", f"{int(w * x - r):+d}{int(h * y - r):+d}", "-composite"]
-    subprocess.run(["magick", "-size", f"{w}x{h}", "gradient:#141427-#3a2f5c", *glows, "-alpha", "opaque", "-depth", "8", f"BGRA:{out}"], check=True)
+    return ["magick", "-size", f"{w}x{h}", "gradient:#141427-#3a2f5c", *glows, "-alpha", "opaque", "-depth", "8"]
+
+
+def background(out: Path) -> None:
+    subprocess.run([*backdrop(), f"BGRA:{out}"], check=True)
+
+
+def box(out: Path, name: str, colour: str, r: int) -> None:
+    """Kotak bersudut bulat dalam sembilan potong: GRUB mengulur bagian tengahnya."""
+    size = 2 * r + 8
+    pieces = {"nw": (r, r, 0, 0), "n": (8, r, r, 0), "ne": (r, r, r + 8, 0), "w": (r, 8, 0, r), "c": (8, 8, r, r), "e": (r, 8, r + 8, r),
+              "sw": (r, r, 0, r + 8), "s": (8, r, r, r + 8), "se": (r, r, r + 8, r + 8)}
+    for piece, (w, h, x, y) in pieces.items():
+        subprocess.run(["magick", "-size", f"{size}x{size}", "xc:none", "-fill", colour, "-draw", f"roundrectangle 0,0 {size - 1},{size - 1} {r},{r}",
+                        "-crop", f"{w}x{h}+{x}+{y}", "+repage", "-strip", f"PNG32:{out / f'{name}_{piece}.png'}"], check=True)
+
+
+def menu(out: Path) -> None:
+    out.mkdir(parents=True, exist_ok=True)
+    subprocess.run([*backdrop(), "-strip", f"PNG24:{out / 'polos.png'}"], check=True)
+    subprocess.run(["magick", out / "polos.png", "-gravity", "North", THEME / "lencana.png", "-geometry", "+0+170", "-composite", THEME / "tippy-besar.png", "-geometry", "+0+80", "-composite",
+                    "-font", FONTS / "Nunito-ExtraBold.ttf", "-pointsize", "54", "-fill", "#f4f3ff", "-annotate", "+0+470", "Rabbit House", "-strip", f"PNG24:{out / 'latar.png'}"], check=True)
+    box(out, "panel", "#ffffff0d", 24)
+    box(out, "pilih", "#b4befe40", 12)
+    for name, weight, size in (("menu", "Bold", 28), ("kecil", "SemiBold", 20)):
+        subprocess.run(["grub-mkfont", "-s", str(size), "-r", "0x20-0x7e", "-n", "Nunito", "-o", out / f"{name}.pf2", FONTS / f"Nunito-{weight}.ttf"], check=True)
 
 
 if __name__ == "__main__":
@@ -94,6 +120,8 @@ if __name__ == "__main__":
         first_frame(Path(sys.argv[2]))
     elif len(sys.argv) == 3 and sys.argv[1] == "latar":
         background(Path(sys.argv[2]))
+    elif len(sys.argv) == 3 and sys.argv[1] == "menu":
+        menu(Path(sys.argv[2]))
     elif len(sys.argv) == 4 and sys.argv[1] == "tokoh":
         pictures(Path(sys.argv[2]), Path(sys.argv[3]))
     else:

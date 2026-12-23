@@ -468,7 +468,7 @@ class OrderTest(unittest.TestCase):
         fake.write_text(f"""#!/bin/sh
 [ "$1" = -o ] && {{ echo "$2" > {self.tmp}/urutan; exit; }}
 echo "BootOrder: $(cat {self.tmp}/urutan)"
-printf 'Boot0001* Linux Boot Manager\\tHD(1)\\nBoot0009* Arch Chino\\tHD(4)\\nBoot000A* Arch Aman\\tHD(4)\\n'
+printf 'Boot0001* Linux Boot Manager\\tHD(1)\\nBoot0009* Arch Chino\\tHD(4)\\nBoot000A* Arch Aman\\tHD(4)\\nBoot000B* Menu Rabbit House\\tHD(4)\\n'
 """)
         fake.chmod(0o755)
         self.order = self.tmp / "urutan"
@@ -483,20 +483,20 @@ printf 'Boot0001* Linux Boot Manager\\tHD(1)\\nBoot0009* Arch Chino\\tHD(4)\\nBo
         return r.returncode, self.order.read_text().strip(), r.stdout + r.stderr
 
     def test_stale_boot_steps_aside_and_returns(self):
-        self.assertEqual(self.check()[:2], (0, "0009,000A,0001,0003"))
+        self.assertEqual(self.check()[:2], (0, "000B,0009,000A,0001,0003"))
         self.kernel("chino", "lama")
         code, order, text = self.check()
-        self.assertEqual((code, order), (1, "000A,0001,0003,0009"))
+        self.assertEqual((code, order), (1, "000A,0001,0003,000B,0009"))
         self.assertIn("Arch Chino", text)
         self.kernel("aman", "lama")
-        self.assertEqual(self.check()[1], "0001,0003,0009,000A")
+        self.assertEqual(self.check()[1], "0001,0003,000B,0009,000A")
         self.kernel("chino", "baru")
         self.kernel("aman", "baru")
-        self.assertEqual(self.check()[:2], (0, "0009,000A,0001,0003"))
+        self.assertEqual(self.check()[:2], (0, "000B,0009,000A,0001,0003"))
 
     def test_missing_note_counts_as_stale(self):
         (self.build / "terpasang/arch-chino").unlink()
-        self.assertEqual(self.check()[:2], (1, "000A,0001,0003,0009"))
+        self.assertEqual(self.check()[:2], (1, "000A,0001,0003,000B,0009"))
 
     def test_order_untouched_before_chosen(self):
         (self.build / "utama").unlink()
@@ -505,6 +505,12 @@ printf 'Boot0001* Linux Boot Manager\\tHD(1)\\nBoot0009* Arch Chino\\tHD(4)\\nBo
         self.assertEqual(self.check()[:2], (1, "0001,0003"))
         (self.tmp / "etc/mkinitcpio.d/linux.preset").write_text("")
         self.assertEqual(self.check()[:2], (0, "0001,0003"))  # sudah dibatalkan
+
+    def test_menu_comes_first_only_when_everything_in_it_boots(self):
+        self.order.write_text("0001,0003")
+        self.assertEqual(self.check()[:2], (0, "000B,0009,000A,0001,0003"))
+        self.kernel("aman", "lama")  # masih bisa dipilih dari menu, jadi menu lama yang harus muncul
+        self.assertEqual(self.check()[:2], (1, "0009,0001,0003,000B,000A"))
 
     def test_pacman_runs_it_after_mkinitcpio(self):
         hook = ROOT / "boot/etc/pacman.d/hooks/95-chino-boot.hook"
@@ -538,6 +544,7 @@ class InstallTest(unittest.TestCase):
             {"connectorName": "DP-2", "mode": {"cvt": {"clock": 588020, "hdisplay": 1920, "vdisplay": 1080, "htotal": 2056, "vtotal": 1100}}},
             {"connectorName": "eDP-1", "mode": {"cvt": {"clock": 451320, "hdisplay": 1920, "vdisplay": 1200, "htotal": 2104, "vtotal": 1300}}}]}]))
         self.entries, self.order, self.next, self.calls = {"0001": "Linux Boot Manager", "0003": "Windows Boot Manager", "0004": "Arch Linux"}, list(ORDER), None, []
+        self.esp = "76F9-6D94\n"
         self.build_fails, self.mount_fails, self.mounted, self.free = None, False, False, 700 * 2**20
         self.real_partition = self.b.partition
         self.b.run, self.b.partition = self.fake, lambda: {"device": "/dev/nvme9n9p4", "disk": "/dev/nvme9n9", "number": "4", "uuid": "AAAA-BBBB", "type": "vfat"}
@@ -568,12 +575,19 @@ class InstallTest(unittest.TestCase):
             note = self.root / "var/lib/chino/boot/terpasang" / out.stem
             note.parent.mkdir(parents=True, exist_ok=True)
             note.write_text(hashlib.sha256(b"kernel").hexdigest())
+        elif cmd[0] == "findmnt":
+            return self.esp
+        elif cmd[0] == "grub-mkstandalone":
+            if self.build_fails == "menu":
+                raise self.b.Failed("grub gagal")
+            Path(cmd[cmd.index("-o") + 1]).write_text("menu baru")
         elif cmd[0].endswith("boot-periksa"):
             self.assertTrue((self.root / "var/lib/chino/boot/utama").exists())
-            self.order = ["0009", "000A"] + [n for n in self.order if n not in ("0009", "000A")]
+            self.order = ["000B", "0009", "000A"] + [n for n in self.order if n not in ("000B", "0009", "000A")]
         elif cmd[0] == "efibootmgr":
             if "-C" in cmd:
-                self.entries["0009" if "Chino" in cmd[cmd.index("-L") + 1] else "000A"] = cmd[cmd.index("-L") + 1]
+                title = cmd[cmd.index("-L") + 1]
+                self.entries[{"Menu Rabbit House": "000B", "Arch Chino": "0009", "Arch Aman": "000A"}[title]] = title
             elif "-B" in cmd:
                 n = cmd[cmd.index("-b") + 1]
                 del self.entries[n]
@@ -592,7 +606,9 @@ class InstallTest(unittest.TestCase):
         for _ in range(2):  # dijalankan lagi tidak menggandakan apa pun
             self.b.install()
         self.assertEqual(self.order, ORDER)
-        self.assertEqual(sorted(self.entries.values()), ["Arch Aman", "Arch Chino", "Arch Linux", "Linux Boot Manager", "Windows Boot Manager"])
+        self.assertEqual(sorted(self.entries.values()), ["Arch Aman", "Arch Chino", "Arch Linux", "Linux Boot Manager", "Menu Rabbit House", "Windows Boot Manager"])
+        self.assertEqual(self.text("boot/chino/EFI/chino/menu.efi"), "menu baru")
+        self.assertEqual([c[c.index("-l") + 1] for c in self.calls if "-C" in c and "Menu Rabbit House" in c], [r"\EFI\chino\menu.efi"])
         self.assertEqual(self.text("boot/efi/EFI/Linux/arch-linux.efi"), "lama")
         self.assertEqual(self.text("boot/chino/EFI/BOOT/BOOTx64.EFI"), "installer")
         self.assertEqual(self.text("etc/fstab").count("/boot/chino"), 1)
@@ -649,6 +665,7 @@ class InstallTest(unittest.TestCase):
         after = {str(p.relative_to(self.root)): p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
         self.assertEqual({k: after[k] for k in before}, before)
         self.assertEqual(list((self.root / "boot/chino/EFI/Linux").iterdir()), [])
+        self.assertEqual(list((self.root / "boot/chino/EFI/chino").iterdir()), [])
         self.assertEqual(self.text("boot/chino/EFI/BOOT/BOOTx64.EFI"), "installer")
         self.assertFalse((self.root / "etc/plymouth/plymouthd.conf").exists())
         self.assertFalse((self.root / "etc/sddm.conf.d/90-chino-boot.conf").is_symlink())
@@ -703,6 +720,22 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(self.order, ORDER)
         self.assertEqual(self.text("etc/mkinitcpio.d/linux.preset"), PRESET)  # pembaruan kernel tidak ikut terganggu
 
+    def test_failed_menu_keeps_the_old_one(self):
+        self.b.install()
+        (self.root / "boot/chino/EFI/chino/menu.efi").write_text("menu lama")
+        self.build_fails = "menu"
+        with self.assertRaises(self.b.Failed):
+            self.b.install()
+        self.assertEqual(self.text("boot/chino/EFI/chino/menu.efi"), "menu lama")
+        self.assertEqual(self.order, ORDER)
+
+    def test_menu_needs_the_windows_partition(self):
+        self.esp = "\n"
+        with self.assertRaises(self.b.Failed) as e:
+            self.b.install()
+        self.assertIn("/boot/efi", str(e.exception))
+        self.assertNotIn("Menu Rabbit House", self.entries.values())
+
     def refused(self, word):
         with self.assertRaises(self.b.Failed) as e:
             self.b.install()
@@ -728,6 +761,8 @@ class InstallTest(unittest.TestCase):
         self.b.install()
         self.b.trial("aman")
         self.assertEqual((self.next, self.order), ("000A", ORDER))
+        self.b.trial("menu")
+        self.assertEqual((self.next, self.order), ("000B", ORDER))
 
     def test_make_first_keeps_the_rest(self):
         self.b.install()
@@ -738,8 +773,64 @@ class InstallTest(unittest.TestCase):
         for _ in range(2):
             self.b.first(lambda text: asked.append(text) or "ya")
         self.assertIn("Windows", asked[0])
-        self.assertIn("F12", asked[0])
-        self.assertEqual(self.order, ["0009", "000A"] + ORDER)
+        self.assertIn("menu", asked[0])
+        self.assertEqual(self.order, ["000B", "0009", "000A"] + ORDER)
+
+
+@unittest.skipUnless(shutil.which("grub-mkstandalone"), "grub tidak terpasang")
+class MenuTest(unittest.TestCase):
+    """Menu pilihan saat laptop dinyalakan, dibuat dengan GRUB yang asli."""
+
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location("boot_chino", ROOT / "tools/boot_chino.py")
+        cls.b = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.b)
+        cls.tmp = Path(tempfile.mkdtemp())
+        cls.addClassCleanup(shutil.rmtree, cls.tmp)
+        cls.b.menu(cls.tmp / "kerja", cls.tmp / "menu.efi", "AAAA-BBBB", "76F9-6D94")
+        cls.config = (cls.tmp / "kerja/grub.cfg").read_text()
+        cls.theme = (cls.tmp / "kerja/tema/theme.txt").read_text()
+
+    def test_is_one_efi_program(self):
+        data = (self.tmp / "menu.efi").read_bytes()
+        start = int.from_bytes(data[0x3C:0x40], "little")
+        self.assertEqual((data[:2], data[start:start + 4]), (b"MZ", b"PE\0\0"))
+        self.assertLess(len(data), 20 * 2**20)
+
+    def test_choices(self):
+        self.assertEqual(subprocess.run(["grub-script-check", self.tmp / "kerja/grub.cfg"], capture_output=True, text=True).stderr, "")
+        found = re.findall(r'menuentry "([^"]+)" \{.*?--set=root (\S+)\n.*?chainloader (\S+)\n\}', self.config, flags=re.S)
+        self.assertEqual(found, [("Arch Linux", "AAAA-BBBB", "/EFI/Linux/arch-chino.efi"), ("Windows", "76F9-6D94", "/EFI/Microsoft/Boot/bootmgfw.efi"),
+                                 ("Arch tanpa animasi", "AAAA-BBBB", "/EFI/Linux/arch-aman.efi"), ("Boot lama", "76F9-6D94", "/EFI/systemd/systemd-bootx64.efi")])
+
+    def test_waits_fifteen_seconds_then_arch_then_old_boot(self):
+        for line in ("set timeout=15", "set default=0", "set fallback=3"):
+            self.assertIn(line, self.config.splitlines())
+
+    def test_every_command_is_built_in(self):
+        used = {w for line in self.config.splitlines() if (w := line.strip().split(" ")[0]) and w[0] not in "#}"}
+        self.assertLessEqual(used, {"set", "insmod", "loadfont", "terminal_output", "menuentry", "search", "background_image", "chainloader"})
+        for module in ("chain", "search_fs_uuid", "fat", "part_gpt", "gfxmenu", "gfxterm_background", "png", "font", "normal"):
+            self.assertIn(module, self.b.MODULES.split())
+
+    def test_all_choices_fit_without_scrolling(self):
+        size = {k: int(v) for k, v in re.findall(r"^    (height|item_\w+) = (\d+)$", self.theme, flags=re.M)}
+        def tall(name):
+            return struct.unpack(">I", (self.tmp / f"kerja/tema/{name}.png").read_bytes()[20:24])[0]
+        around = 2 * size["item_padding"] + sum(tall(n) for n in ("panel_n", "panel_s", "pilih_n", "pilih_s"))
+        self.assertGreaterEqual((size["height"] - around + size["item_spacing"]) // (size["item_height"] + size["item_spacing"]), self.config.count("menuentry "))
+        self.assertGreater(size["item_spacing"], tall("pilih_n") + tall("pilih_s"))  # sorotan tidak menimpa pilihan di sebelahnya
+
+    def test_theme_files_and_fonts_exist(self):
+        folder = self.tmp / "kerja/tema"
+        self.assertTrue((folder / re.search(r'desktop-image: "(.+)"', self.theme)[1]).is_file())
+        for style in re.findall(r'pixmap_style = "(.+)_\*\.png"', self.theme):
+            self.assertEqual(len(list(folder.glob(style + "_*.png"))), 9, style)
+        names = {f.read_bytes()[20:80].split(b"\0")[0].decode("latin1").lstrip("\x00-\x1f") for f in folder.glob("*.pf2")}
+        for font in re.findall(r'font = "(.+)"', self.theme):
+            self.assertTrue([n for n in names if font in n], (font, names))
+        self.assertIn("%d detik", self.theme)
 
 
 if __name__ == "__main__":

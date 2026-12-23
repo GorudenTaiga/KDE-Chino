@@ -6,12 +6,14 @@ Boot beranimasi ada di partisi `ARCH_202612` (disk Arch), terpisah dari partisi 
 |---|---|
 | `arch-chino.efi` | animasi Rabbit House, driver yang tidak dipakai tidak ikut |
 | `arch-aman.efi` | sama rampingnya, tanpa animasi; cadangan |
+| `menu.efi` | menu pilihan saat laptop dinyalakan |
 
 ```bash
 sudo pacman -S plymouth
 sudo python3 tools/boot_chino.py pasang
 sudo python3 tools/boot_chino.py uji aman     # lalu reboot
 sudo python3 tools/boot_chino.py uji chino    # lalu reboot
+sudo python3 tools/boot_chino.py uji menu     # lalu reboot
 sudo python3 tools/boot_chino.py utama
 ```
 
@@ -33,9 +35,11 @@ Hasil ukur 24 Desember 2026: jeda saat dimatikan turun dari 2,1 detik menjadi 0.
 
 Layar login pernah dicoba tanpa server X (KWin, 24 Desember 2026). Dibatalkan: login ke desktop melambat dari 3,3 menjadi 8,3 detik karena driver NVIDIA macet saat layar berpindah.
 
-**Sesudah `utama`:** laptop langsung masuk ke Arch Chino tanpa menu. Windows dan boot lama dibuka lewat F12. Coba F12 dulu sebelum menjalankannya.
+**Menu pilihan:** Arch Linux, Windows, Arch tanpa animasi, dan Boot lama (menu systemd-boot yang asli). Tanpa memilih, Arch Linux dibuka setelah 15 detik; tombol apa pun menghentikan hitungannya. Menu lama ada di disk Windows dan tidak bisa membuka berkas di disk Arch, jadi menu ini dibuat dengan GRUB dalam satu berkas (`boot/menu/`, tanpa `grub-install`). Waktunya diubah di `boot/menu/grub.cfg`, lalu jalankan `pasang` lagi.
 
-**Sesudah pembaruan kernel:** jika boot Chino gagal dibuat, urutannya otomatis turun ke belakang boot lama dan `chino doctor` memberi tahu. Perbaiki dengan:
+**Sesudah `utama`:** menu ini muncul setiap kali laptop dinyalakan. Coba dulu dengan `uji menu`, termasuk membuka Windows dari sana. F12 tetap bisa dipakai.
+
+**Sesudah pembaruan kernel:** jika boot Chino gagal dibuat, menu ini dan boot yang tertinggal otomatis turun ke belakang boot lama, jadi menu lama yang muncul, dan `chino doctor` memberi tahu. Perbaiki dengan:
 
 ```bash
 sudo mkinitcpio -P && sudo /usr/local/lib/chino/boot-periksa
