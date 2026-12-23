@@ -4,12 +4,13 @@
 # Token, password backup, dan ~/.config/ai-agents tidak pernah dikirim ke VM.
 set -euo pipefail
 
-DIR="${CHINO_VM:-/run/media/$USER/Umum/VM/chino}"
+# Partisi Umum dipakai bersama Windows, jadi tidak dipakai untuk uji ini. ~/.cache tidak ikut backup.
+DIR="${CHINO_VM:-$HOME/.cache/chino-vm}"
+DISK_GB=12  # ukuran terbesar disk uji
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 URL="https://geo.mirror.pkgbuild.com/images/latest"
 IMAGE="Arch-Linux-x86_64-cloudimg.qcow2"
 PORT=2299
-# Kunci dan socket tidak bisa di partisi NTFS: izin file dan socket tidak didukung di sana.
 RUN="${XDG_RUNTIME_DIR:?}/chino-vm"
 SSH=(-i "$RUN/kunci" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=3)
 
@@ -44,7 +45,11 @@ baru)
     ! running || { echo "VM masih menyala. Jalankan: tests/vm.sh mati" >&2; exit 1; }
     (cd "$DIR" && sha256sum -c --quiet "$IMAGE.SHA256")
     rm -f "$DIR/uji.qcow2" "$RUN"/kunci*
-    qemu-img create -q -f qcow2 -b "$DIR/$IMAGE" -F qcow2 "$DIR/uji.qcow2" 40G
+    free=$(df --output=avail -BG "$DIR" | tail -1 | tr -dc 0-9)
+    [ "$free" -ge $((DISK_GB + 3)) ] || { echo "Sisa disk $free GB; butuh $((DISK_GB + 3)) GB." >&2; exit 1; }
+    size=$(qemu-img info --output=json "$DIR/$IMAGE" | python3 -c 'import json,sys; print(json.load(sys.stdin)["virtual-size"])')
+    [ "$size" -le $((DISK_GB * 1024 ** 3)) ] || { echo "Image lebih besar dari $DISK_GB GB." >&2; exit 1; }
+    qemu-img create -q -f qcow2 -b "$DIR/$IMAGE" -F qcow2 "$DIR/uji.qcow2" "${DISK_GB}G"
     ssh-keygen -q -t ed25519 -N "" -C uji -f "$RUN/kunci"
     mkdir -p "$RUN/seed"
     printf 'instance-id: chino-%s\nlocal-hostname: uji\n' "$(date +%s)" > "$RUN/seed/meta-data"
