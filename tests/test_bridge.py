@@ -3,9 +3,12 @@ import http.client
 import importlib.util
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import threading
+import time
+import types
 import unittest
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -136,6 +139,137 @@ class RunCommandTest(unittest.TestCase):
         out = agent.exec_tool("run_command", {"command": "sudo ls"}, confirm=lambda cmd: asked.append(cmd) or True)
         self.assertIn("diblokir", out)
         self.assertEqual(asked, [])
+
+
+class ToolBypassTest(unittest.TestCase):
+    """Tidak ada tool lain yang boleh menjalankan kode atau menulis file tanpa persetujuan.
+
+    Semua program di sini palsu dan hanya membuat file penanda. Jangan pakai nama program asli."""
+
+    def setUp(self):
+        self.dir = HOME / f"tool-{self.id()}"
+        self.dir.mkdir()
+        self.marker = self.dir / "jalan"
+        self.asked = []
+
+    def approve(self, text):
+        self.asked.append(text)
+        return True
+
+    def fake_program(self, name):
+        path = self.dir / name
+        path.write_text(f"#!/bin/sh\ntouch '{self.marker}'\n")
+        path.chmod(0o755)
+        return path
+
+    def test_search_query_is_not_an_option(self):
+        (self.dir / "a.txt").write_text(f"touch '{self.marker}'\n")
+        agent.exec_tool("search_text_in_files", {"query": "--pre=sh", "path": str(self.dir)})
+        self.assertFalse(self.marker.exists())
+        (self.dir / "b.txt").write_text("opsi --pre=sh ada di sini\n")
+        self.assertIn("b.txt", agent.exec_tool("search_text_in_files", {"query": "--pre=sh", "path": str(self.dir)}))
+
+    def test_file_query_is_not_an_option(self):
+        script = self.fake_program("skrip")
+        agent.exec_tool("search_files", {"query": f"--exec={script}", "path": str(self.dir)})
+        self.assertFalse(self.marker.exists())
+        self.assertIn("skrip", agent.exec_tool("search_files", {"query": "skr", "path": str(self.dir)}))
+
+    def test_git_tools_ignore_repo_commands(self):
+        script = self.fake_program("skrip")
+        repo = self.dir / "repo"
+        repo.mkdir()
+
+        def git(*args):
+            subprocess.run(["git", "-C", str(repo), "-c", "user.name=u", "-c", "user.email=u@u", *args],
+                           check=True, capture_output=True)
+
+        git("init", "-q")
+        (repo / "a.txt").write_text("satu\n")
+        (repo / ".gitattributes").write_text("*.txt diff=uji\n")
+        git("add", ".")
+        git("commit", "-qm", "awal")
+        (repo / "a.txt").write_text("dua\n")
+        for key in ("core.fsmonitor", "diff.external", "diff.uji.textconv", "diff.uji.command"):
+            with self.subTest(key=key):
+                self.marker.unlink(missing_ok=True)
+                git("config", key, str(script))
+                self.marker.unlink(missing_ok=True)
+                for tool in ("git_status", "git_diff_summary"):
+                    self.assertNotIn("Tool tidak dikenal", agent.exec_tool(tool, {"path": str(repo)}))
+                ran = self.marker.exists()
+                (repo / ".git/config").write_text("[core]\n\trepositoryformatversion = 0\n")
+                self.assertFalse(ran)
+        self.assertIn("+dua", agent.exec_tool("git_diff_summary", {"path": str(repo)}))
+
+    def test_write_file_needs_approval(self):
+        target = self.dir / "catatan.txt"
+        args = {"path": str(target), "content": "isi baru"}
+        self.assertIn("Buka widget Chino AI", agent.exec_tool("write_file", args))
+        self.assertIn("dibatalkan", agent.exec_tool("write_file", args, confirm=lambda text: False))
+        self.assertFalse(target.exists())
+        agent.exec_tool("write_file", args, confirm=self.approve)
+        self.assertEqual(target.read_text(), "isi baru")
+        self.assertIn(str(target), self.asked[0])
+        self.assertIn("isi baru", self.asked[0])
+
+    def test_unlisted_app_needs_approval(self):
+        self.fake_program("aplikasi-uji")
+        self.fake_program("reboot-uji")  # cocok dengan daftar blokir, tetapi hanya program palsu
+        old = os.environ["PATH"]
+        self.addCleanup(os.environ.__setitem__, "PATH", old)
+        os.environ["PATH"] = f"{self.dir}:{old}"
+        self.assertIn("Buka widget Chino AI", agent.exec_tool("open_app_or_url", {"target": "aplikasi-uji"}))
+        self.assertIn("diblokir", agent.exec_tool("open_app_or_url", {"target": "reboot-uji"}, confirm=self.approve))
+        self.assertEqual(self.asked, [])
+        time.sleep(0.2)
+        self.assertFalse(self.marker.exists())
+        agent.exec_tool("open_app_or_url", {"target": "aplikasi-uji"}, confirm=self.approve)
+        self.assertEqual(len(self.asked), 1)
+        for _ in range(50):
+            if self.marker.exists():
+                break
+            time.sleep(0.05)
+        self.assertTrue(self.marker.exists())
+
+
+class SecretFilesTest(unittest.TestCase):
+    FILES = (".config/chino/bridge-token", ".config/chino/restic-password", ".config/ai-agents/providers.env", ".ssh/kunci")
+
+    def setUp(self):
+        for name in self.FILES:
+            f = HOME / name
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text("NILAI-RAHASIA\n")
+        (HOME / ".config/biasa.txt").write_text("NILAI-RAHASIA biasa\n")
+
+    def test_read_file(self):
+        for name in self.FILES:
+            with self.subTest(file=name):
+                self.assertNotIn("NILAI-RAHASIA", agent.exec_tool("read_file", {"path": f"~/{name}"}))
+
+    def test_search_text(self):
+        bases = {str(HOME / n) for n in self.FILES} | {str((HOME / n).parent) for n in self.FILES}
+        for base in sorted(bases):
+            with self.subTest(base=base):
+                self.assertNotIn("RAHASIA", agent.exec_tool("search_text_in_files", {"query": "NILAI", "path": base}))
+        for base in (HOME / ".config", HOME):
+            out = agent.exec_tool("search_text_in_files", {"query": "NILAI", "path": str(base)})
+            for name in self.FILES:
+                self.assertNotIn(Path(name).name, out)
+        self.assertIn("biasa.txt", agent.exec_tool("search_text_in_files", {"query": "NILAI", "path": "~/.config"}))
+
+
+class KRunnerTest(unittest.TestCase):
+    def test_clipboard_text_gets_no_tools(self):
+        krunner = load("chino_krunner", "chino-krunner-service.py")
+        sent = []
+        krunner.ask_chino_async = lambda prompt, use_tools=True: sent.append(use_tools)
+        krunner.subprocess = types.SimpleNamespace(check_output=lambda *a, **k: "teks", Popen=lambda *a, **k: None)
+        runner = next(c for c in vars(krunner).values() if isinstance(c, type) and hasattr(c, "Run"))
+        for match in ("cmd:clip_summarize", "reply:sopan", "direct:halo"):
+            runner.Run(None, match, "")
+        self.assertEqual(sent, [False, False, True])
 
 
 class ConfirmBrokerTest(unittest.TestCase):

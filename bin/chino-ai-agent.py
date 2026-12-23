@@ -53,6 +53,8 @@ SENSITIVE_PATTERNS = (
     "/.bashrc",
     "/.zshrc",
     "/.bash_profile",
+    "/.config/chino/",
+    "/.config/ai-agents/",
 )
 
 BLOCKED_CMD_PATTERNS = [
@@ -517,6 +519,25 @@ PLUGIN_KEYWORD_GROUPS: list[tuple[tuple[str, ...], list[str], bool]] = []
 PLUGIN_PROMPT_BLOCKS: list[str] = []
 
 
+def is_sensitive(path: Path) -> bool:
+    """Garis miring di akhir membuat folder rahasia itu sendiri ikut cocok, bukan hanya isinya."""
+    return any(pat in f"{path}/" for pat in SENSITIVE_PATTERNS)
+
+
+def ask_user(confirm: Callable[[str], bool] | None, text: str) -> str:
+    """Kembalikan "" jika pengguna setuju, atau alasan penolakan."""
+    if confirm is None:
+        return "Perintah tidak dijalankan karena butuh persetujuan pengguna. Buka widget Chino AI untuk menyetujuinya."
+    if not confirm(text):
+        return "Perintah dibatalkan: pengguna menolak atau tidak menjawab."
+    return ""
+
+
+# Config sebuah repo bisa menyuruh git menjalankan program lain; matikan itu untuk tool yang hanya membaca.
+SAFE_GIT = ["git", "-c", "core.fsmonitor=false"]
+SAFE_DIFF = [*SAFE_GIT, "diff", "--no-ext-diff", "--no-textconv"]
+
+
 def resolve_path_smart(raw_path: str) -> tuple[Path, str]:
     """Resolve ~ and handle Linux case-sensitivity / minor singular-plural mismatches cleanly."""
     p = Path(os.path.expanduser(raw_path or "~")).resolve()
@@ -627,7 +648,7 @@ def exec_tool(name: str, args: dict, confirm: Callable[[str], bool] | None = Non
 
     if name == "read_file":
         p, note = resolve_path_smart(str(args.get("path") or ""))
-        if any(pat in str(p) for pat in SENSITIVE_PATTERNS):
+        if is_sensitive(p):
             return "Diblokir demi keamanan: file ini sensitif/berpotensi berisi kredensial."
         if not p.is_file():
             return f"File tidak ditemukan: {p}"
@@ -647,8 +668,11 @@ def exec_tool(name: str, args: dict, confirm: Callable[[str], bool] | None = Non
         home = Path.home().resolve()
         if not str(p).startswith(str(home) + "/") and not str(p).startswith("/tmp/"):
             return "Diblokir demi keamanan: write_file hanya boleh menulis di dalam ~ atau /tmp."
-        if any(pat in str(p) for pat in SENSITIVE_PATTERNS):
+        if is_sensitive(p):
             return "Diblokir demi keamanan: tidak boleh mengubah file kredensial/konfigurasi shell sensitif."
+        refused = ask_user(confirm, f"{'Tambahkan ke' if append else 'Tulis'} file {p}\n\n{content}")
+        if refused:
+            return refused
         try:
             p.parent.mkdir(parents=True, exist_ok=True)
             with open(p, "a" if append else "w", encoding="utf-8") as f:
@@ -659,20 +683,23 @@ def exec_tool(name: str, args: dict, confirm: Callable[[str], bool] | None = Non
 
     if name == "search_files":
         q = str(args.get("query") or "").strip()
-        base = os.path.expanduser(str(args.get("path") or "~"))
+        base = str(Path(os.path.expanduser(str(args.get("path") or "~"))).resolve())
         if not q:
             return "Query kosong."
         if shutil.which("fd"):
-            return run_short(["fd", "--max-results", "30", "--hidden", "--exclude", ".git", "--exclude", "node_modules", q, base])
+            return run_short(["fd", "--max-results", "30", "--hidden", "--exclude", ".git", "--exclude", "node_modules", "--", q, base])
         return run_short(["find", base, "-maxdepth", "4", "-iname", f"*{q}*"])
 
     if name == "search_text_in_files":
         q = str(args.get("query") or "").strip()
-        base = os.path.expanduser(str(args.get("path") or "~"))
+        base = str(Path(os.path.expanduser(str(args.get("path") or "~"))).resolve())
         if not q:
             return "Query kosong."
         if shutil.which("rg"):
-            return run_short(["rg", "-n", "--max-count", "3", "--max-filesize", "1M", "-g", "!.git", "-g", "!node_modules", q, base])
+            if is_sensitive(Path(base)):
+                return "Diblokir demi keamanan: lokasi ini berisi kredensial."
+            hidden = [a for pat in SENSITIVE_PATTERNS for a in ("-g", f"!**/{pat.strip('/')}")]
+            return run_short(["rg", "-n", "--max-count", "3", "--max-filesize", "1M", "-g", "!.git", "-g", "!node_modules", *hidden, "-e", q, "--", base])
         return "ripgrep (rg) tidak ditemukan."
 
     if name == "find_package_or_binary":
@@ -792,6 +819,11 @@ def exec_tool(name: str, args: dict, confirm: Callable[[str], bool] | None = Non
             subprocess.Popen(allowed_apps[key], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             return f"Meluncurkan aplikasi: {key}"
         if shutil.which(target):
+            if any(re.search(pat, target) for pat in BLOCKED_CMD_PATTERNS):
+                return f"'{target}' diblokir demi keamanan. Jalankan manual di Kitty."
+            refused = ask_user(confirm, target)
+            if refused:
+                return refused
             subprocess.Popen([target], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             return f"Meluncurkan: {target}"
         return f"Aplikasi '{target}' tidak ditemukan."
@@ -853,7 +885,7 @@ def exec_tool(name: str, args: dict, confirm: Callable[[str], bool] | None = Non
         p = str(p_obj)
         if not p_obj.is_dir():
             return f"Direktori tidak ditemukan: {p}"
-        return f"Status ({p}):\n{run_short(['git', 'status', '-sb'], cwd=p)}\n\nCommit terakhir:\n{run_short(['git', 'log', '-n', '3', '--oneline'], cwd=p)}"
+        return f"Status ({p}):\n{run_short([*SAFE_GIT, 'status', '-sb'], cwd=p)}\n\nCommit terakhir:\n{run_short([*SAFE_GIT, 'log', '-n', '3', '--oneline'], cwd=p)}"
 
     if name == "run_command":
         cmd = str(args.get("command") or "").strip()
@@ -862,10 +894,9 @@ def exec_tool(name: str, args: dict, confirm: Callable[[str], bool] | None = Non
         for pat in BLOCKED_CMD_PATTERNS:
             if re.search(pat, cmd):
                 return "Command diblokir demi keamanan (sudo / operasi destruktif). Jalankan manual di Kitty."
-        if confirm is None:
-            return "Perintah tidak dijalankan karena butuh persetujuan pengguna. Buka widget Chino AI untuk menyetujuinya."
-        if not confirm(cmd):
-            return "Perintah dibatalkan: pengguna menolak atau tidak menjawab."
+        refused = ask_user(confirm, cmd)
+        if refused:
+            return refused
         try:
             r = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=10, cwd=str(Path.home()))
             out = (r.stdout + ("\nSTDERR:\n" + r.stderr if r.stderr else "")).strip()
@@ -880,8 +911,8 @@ def exec_tool(name: str, args: dict, confirm: Callable[[str], bool] | None = Non
         if not p_obj.is_dir():
             return f"Direktori tidak ditemukan: {p_obj}"
         p = str(p_obj)
-        stat = run_short(["git", "diff", "--stat"], cwd=p)
-        patch = run_short(["git", "diff", "--unified=2"], cwd=p)
+        stat = run_short([*SAFE_DIFF, "--stat"], cwd=p)
+        patch = run_short([*SAFE_DIFF, "--unified=2"], cwd=p)
         return f"Diff Stat ({p}):\n{stat}\n\nPatch:\n{patch[:2200]}"
 
     if name == "theme_control":
@@ -1101,7 +1132,7 @@ def read_image_file_payload(path_str: str) -> dict:
     if raw.startswith("file://"):
         raw = unquote(urlparse(raw).path)
     p = Path(os.path.expanduser(raw)).resolve()
-    if any(pat in str(p) for pat in SENSITIVE_PATTERNS):
+    if is_sensitive(p):
         return {"ok": False, "has_image": False, "error": "Path diblokir demi keamanan."}
     if not p.is_file():
         return {"ok": False, "has_image": False, "error": f"File tidak ditemukan: {p}"}

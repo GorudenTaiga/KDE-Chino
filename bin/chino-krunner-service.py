@@ -33,13 +33,13 @@ QUICK_ACTIONS = {
 }
 
 
-def ask_chino_async(question: str) -> None:
+def ask_chino_async(question: str, use_tools: bool = True) -> None:
     def worker() -> None:
         try:
             payload = json.dumps({
                 "provider": "ollama",
                 "model": "gemma4:e4b",
-                "use_tools": True,
+                "use_tools": use_tools,
                 "messages": [{"role": "user", "content": question}],
             }).encode("utf-8")
             req = urllib.request.Request(
@@ -192,7 +192,7 @@ class ChinoFallbackRunner(dbus.service.Object):
                 f"Pesan:\n{clip[:3000]}\n\nBerikan HANYA teks balasannya saja."
             )
             subprocess.Popen(["notify-send", "-a", "Chino AI", "Menyusun Balasan…", instr[:100]])
-            ask_chino_async(prompt)
+            ask_chino_async(prompt, use_tools=False)  # isi clipboard bukan perintah pengguna
             return
         if match_id == "cmd:clip_summarize":
             try:
@@ -204,7 +204,7 @@ class ChinoFallbackRunner(dbus.service.Object):
                 return
             prompt = f"Ringkas poin-poin utama dari teks/percakapan berikut secara padat dalam bahasa Indonesia:\n\n{clip[:4000]}"
             subprocess.Popen(["notify-send", "-a", "Chino AI", "Meringkas Clipboard…", f"{len(clip)} karakter"])
-            ask_chino_async(prompt)
+            ask_chino_async(prompt, use_tools=False)  # isi clipboard bukan perintah pengguna
             return
         if match_id == "cmd:vesktop_focus":
             subprocess.Popen([
