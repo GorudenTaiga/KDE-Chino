@@ -478,3 +478,36 @@ class HealthActionTest(FakeLaptop):
             self.assertEqual(self.act("health"), {"ok": True, "health": []}, body)
         self.tool.unlink()
         self.assertEqual(self.act("health"), {"ok": True, "health": []})
+
+
+@unittest.skipUnless(Path("/usr/lib/qt6/bin/qmltestrunner").exists(), "butuh qmltestrunner")
+class BrightnessTest(unittest.TestCase):
+    check = ModeCardTest.check
+
+    def test_drag_and_wheel_both_change_the_brightness(self):
+        self.check(run_qml_test("""
+    BrightnessRow { id: row; width: 380; label: "eDP-1"; labelColor: "white"; textColor: "white"; level: 50; from: 5 }
+    SignalSpy { id: chosen; target: row; signalName: "chosen" }
+    TestCase { name: "Brightness"; when: windowShown
+        function init() { row.level = 50; chosen.clear() }
+        function test_wheel() {
+            var s = findChild(row, "slider")
+            mouseWheel(s, s.width / 2, s.height / 2, 0, 120)
+            mouseWheel(s, s.width / 2, s.height / 2, 0, 120)
+            tryCompare(chosen, "count", 1, 2000)  // sekali, setelah roda berhenti
+            verify(chosen.signalArguments[0][0] > 50)
+            compare(chosen.signalArguments[0][0], row.level)
+        }
+        function test_drag() {
+            var s = findChild(row, "slider")
+            mouseDrag(s, s.width / 2, s.height / 2, s.width / 4, 0)
+            tryCompare(chosen, "count", 1, 2000)
+            verify(chosen.signalArguments[0][0] >= 65)
+        }
+        function test_new_reading_moves_the_slider_without_sending() {
+            row.level = 80
+            compare(findChild(row, "slider").value, 80)
+            wait(500)
+            compare(chosen.count, 0)
+        }
+    }"""))

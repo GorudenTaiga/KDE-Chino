@@ -53,6 +53,36 @@ class WidgetTest(unittest.TestCase):
                         for value in re.findall(r"(?<![\w.#\"])\d+(?:\.\d+)?(?![\w\"])", match.group(1)):
                             yield widget, f"{widget}/{f.name}:{number}", float(value)
 
+    def test_hover_buttons_ask_the_right_property(self):
+        """HoverHandler memakai `hovered`; `containsMouse` milik MouseArea selalu kosong di sini, jadi tombolnya tidak pernah tampil."""
+        bad = []
+        for f in tracked("*local.chino.*/*.qml"):
+            text = f.read_text()
+            for name in re.findall(r"HoverHandler \{\s*id: (\w+)", text):
+                bad += [f"{f.name}: {name}"] * text.count(f"{name}.containsMouse")
+        self.assertEqual(bad, [])
+
+    def test_wallpaper_video_pauses_on_battery(self):
+        data = json.loads((ROOT / "layout/plasma.json").read_text())
+        settings = [d["wallpaper"]["config"]["General"] for d in data["desktops"] if "video" in d["wallpaper"]["plugin"]]
+        self.assertEqual([s.get("PauseBatteryLevel") for s in settings], ["100"])
+
+    @unittest.skipUnless(Path("/usr/lib/qt6/bin/qmltestrunner").exists(), "butuh qmltestrunner")
+    def test_ai_hint_fits_the_smallest_popup(self):
+        """Pada lebar minimum 360 px, ruang tulisan di kotak input 198 px."""
+        (qml,) = tracked("*local.chino.ai/contents/ui/main.qml")
+        hint, size = re.search(r'id: promptInput.*?placeholderText: "([^"]+)".*?font.pixelSize: (\d+)', qml.read_text(), re.S).groups()
+        with tempfile.TemporaryDirectory() as tmp:
+            test = Path(tmp) / "tst_lebar.qml"
+            test.write_text(f'''import QtQuick
+import QtTest
+TestCase {{ name: "Lebar"
+    TextMetrics {{ id: t; font.family: "Nunito"; font.pixelSize: {size}; text: {json.dumps(hint)} }}
+    function test_width() {{ verify(t.advanceWidth > 0); verify(t.advanceWidth <= 198, t.advanceWidth) }} }}''')
+            r = subprocess.run(["/usr/lib/qt6/bin/qmltestrunner", "-input", test], capture_output=True, text=True,
+                               timeout=30, env={**os.environ, "QT_QPA_PLATFORM": "offscreen"})
+        self.assertEqual(r.returncode, 0, r.stdout[-1500:])
+
     def test_text_is_large_enough(self):
         found = list(self.lines(r"(?:pixelSize|iconSize):([^;}]*)"))
         self.assertGreater(len(found), 60)

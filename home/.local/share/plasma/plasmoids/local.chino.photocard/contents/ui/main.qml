@@ -145,7 +145,7 @@ PlasmoidItem {
                             width: 22
                             height: 22
                             radius: 11
-                            visible: !root.isMediaPlaying && cardHover.containsMouse
+                            visible: !root.isMediaPlaying && cardHover.hovered
                             color: root.useFit ? "#cc74c7ec" : "#aa1e1e2e"
                             border.width: 1
                             border.color: "#66ffffff"
@@ -177,7 +177,7 @@ PlasmoidItem {
                             width: 22
                             height: 22
                             radius: 11
-                            visible: cardHover.containsMouse || plasmoid.configuration.followMedia
+                            visible: cardHover.hovered || plasmoid.configuration.followMedia
                             color: plasmoid.configuration.followMedia ? "#cc74c7ec" : "#aa1e1e2e"
                             border.width: 1
                             border.color: "#66ffffff"

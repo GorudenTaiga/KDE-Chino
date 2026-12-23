@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import org.kde.kirigami as Kirigami
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasmoid
 import "modes.js" as Modes
@@ -388,64 +387,25 @@ PlasmoidItem {
                             anchors.margins: 8
                             spacing: 4
 
-                            RowLayout {
+                            BrightnessRow {
                                 visible: root.laptopBrightness >= 0
                                 Layout.fillWidth: true
-                                spacing: 6
-                                Text {
-                                    text: "eDP-1"
-                                    color: root.subtextColor
-                                    font.family: "JetBrainsMono Nerd Font"
-                                    font.pixelSize: 12
-                                    Layout.preferredWidth: 42
-                                }
-                                Slider {
-                                    id: laptopSlider
-                                    Layout.fillWidth: true
-                                    from: 5; to: 100; stepSize: 5
-                                    Kirigami.StyleHints.tickMarkStepSize: -1  // tanpa garis-garis kecil
-                                    value: root.laptopBrightness >= 0 ? root.laptopBrightness : 60
-                                    onMoved: root.laptopBrightness = Math.round(value)
-                                    onPressedChanged: if (!pressed) root.runHelper("brightness_laptop " + Math.round(value), "bright_l")
-                                }
-                                Text {
-                                    text: Math.round(laptopSlider.value) + "%"
-                                    color: root.textColor
-                                    font.family: "JetBrainsMono Nerd Font"
-                                    font.pixelSize: 12
-                                    Layout.preferredWidth: 34
-                                    horizontalAlignment: Text.AlignRight
-                                }
+                                label: "eDP-1"
+                                labelColor: root.subtextColor
+                                textColor: root.textColor
+                                from: 5
+                                level: root.laptopBrightness
+                                onChosen: level => root.runHelper("brightness_laptop " + level, "bright_l")
                             }
 
-                            RowLayout {
+                            BrightnessRow {
                                 visible: root.ddcAvailable
                                 Layout.fillWidth: true
-                                spacing: 6
-                                Text {
-                                    text: "DP-2"
-                                    color: root.accentColor
-                                    font.family: "JetBrainsMono Nerd Font"
-                                    font.pixelSize: 12
-                                    Layout.preferredWidth: 42
-                                }
-                                Slider {
-                                    id: extSlider
-                                    Layout.fillWidth: true
-                                    from: 0; to: 100; stepSize: 5
-                                    Kirigami.StyleHints.tickMarkStepSize: -1  // tanpa garis-garis kecil
-                                    value: root.ddcBrightness >= 0 ? root.ddcBrightness : 70
-                                    onMoved: root.ddcBrightness = Math.round(value)
-                                    onPressedChanged: if (!pressed) root.runHelper("brightness_ext " + Math.round(value), "bright_e")
-                                }
-                                Text {
-                                    text: Math.round(extSlider.value) + "%"
-                                    color: root.textColor
-                                    font.family: "JetBrainsMono Nerd Font"
-                                    font.pixelSize: 12
-                                    Layout.preferredWidth: 34
-                                    horizontalAlignment: Text.AlignRight
-                                }
+                                label: "DP-2"
+                                labelColor: root.accentColor
+                                textColor: root.textColor
+                                level: root.ddcBrightness
+                                onChosen: level => root.runHelper("brightness_ext " + level, "bright_e")
                             }
                         }
                     }

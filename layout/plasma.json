@@ -10,6 +10,7 @@
             "BlurMode": "5",
             "FillMode": "2",
             "MuteMode": "5",
+            "PauseBatteryLevel": "100",
             "PauseMode": "1",
             "VideoUrls": "[{\"filename\": \"file://@HOME@/Pictures/Wallpapers/chino-kafuu-live.mp4\", \"enabled\": true, \"duration\": 0, \"customDuration\": 0, \"playbackRate\": 1.0, \"loop\": false}]",
             "Volume": "0"

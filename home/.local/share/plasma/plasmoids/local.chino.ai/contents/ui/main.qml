@@ -856,7 +856,7 @@ PlasmoidItem {
                 TextField {
                     id: promptInput
                     Layout.fillWidth: true
-                    placeholderText: "Tanya / Ctrl+V gambar... (Enter kirim)"
+                    placeholderText: "Tanya / tempel gambar (Ctrl+V)"
                     placeholderTextColor: "#6c7086"
                     color: root.textColor; font.family: "Nunito"; font.pixelSize: 13
                     background: Rectangle {
