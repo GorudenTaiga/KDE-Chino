@@ -162,33 +162,6 @@ class PanelButtonTest(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("qml6"), "butuh qml6")
-class BrightnessSliderTest(unittest.TestCase):
-    def test_moves_by_five_without_tick_marks(self):
-        """Tanpa stepSize satu tekanan tombol hanya menggeser 0,1, jadi kecerahan tidak pernah berubah."""
-        source = (ROOT / "home/.local/share/plasma/plasmoids/local.chino.devdock/contents/ui/main.qml").read_text()
-        sliders = re.findall(r"^( +)(Slider \{\n.*?\n)\1\}", source, re.S | re.M)
-        self.assertEqual(len(sliders), 2)
-        with tempfile.TemporaryDirectory() as tmp:
-            page = Path(tmp) / "uji.qml"
-            page.write_text("""import QtQuick
-import QtQuick.Controls
-import QtQuick.Layouts
-import org.kde.kirigami as Kirigami
-Item { id: root
-    property int laptopBrightness: 60
-    property int ddcBrightness: 60
-    function runHelper() {}
-    ColumnLayout { id: all; %s }
-    Component.onCompleted: { for (const s of all.children) {
-        s.increase(); s.increase(); s.increase()
-        console.warn("HASIL " + s.value + " " + s.Kirigami.StyleHints.tickMarkStepSize) }
-        Qt.exit(0) } }""" % "\n".join(body + "}" for _, body in sliders))
-            env = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "QT_FORCE_STDERR_LOGGING": "1"}
-            r = subprocess.run(["qml6", page], env=env, capture_output=True, text=True, timeout=20)
-        self.assertEqual(r.stderr.count("HASIL 75 -1"), 2, r.stderr)
-
-
-@unittest.skipUnless(shutil.which("qml6"), "butuh qml6")
 class OllamaStarterTest(unittest.TestCase):
     """Teks status di popup AI, dengan bridge palsu yang menjawab saat disuruh."""
     COMPONENT = ROOT / "home/.local/share/plasma/plasmoids/local.chino.ai/contents/ui"

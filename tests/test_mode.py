@@ -322,6 +322,7 @@ def run_qml_test(body: str, size="width: 400; height: 300"):
         path = Path(tmp) / "tst_uji.qml"
         path.write_text(f'''import QtQuick
 import QtTest
+import org.kde.kirigami as Kirigami
 import "file://{DEVDOCK}/ui"
 import "file://{DEVDOCK}/ui/modes.js" as Modes
 Item {{ id: page; {size}
@@ -497,6 +498,15 @@ class BrightnessTest(unittest.TestCase):
             tryCompare(chosen, "count", 1, 2000)  // sekali, setelah roda berhenti
             verify(chosen.signalArguments[0][0] > 50)
             compare(chosen.signalArguments[0][0], row.level)
+        }
+        function test_keyboard_moves_by_five_without_tick_marks() {
+            // Tanpa stepSize satu tekanan tombol hanya menggeser 0,1, jadi kecerahan tidak pernah berubah.
+            var s = findChild(row, "slider")
+            compare(s.Kirigami.StyleHints.tickMarkStepSize, -1)
+            s.forceActiveFocus()
+            for (var i = 0; i < 3; i++) keyClick(Qt.Key_Right)
+            tryCompare(chosen, "count", 1, 2000)
+            compare(chosen.signalArguments[0][0], 65)
         }
         function test_drag() {
             var s = findChild(row, "slider")
