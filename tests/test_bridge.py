@@ -1,5 +1,6 @@
 """Tes akses dan konfirmasi AI bridge lewat server HTTP sungguhan di port acak."""
 import http.client
+import importlib.machinery
 import importlib.util
 import json
 import os
@@ -23,8 +24,8 @@ BIN = Path(__file__).resolve().parent.parent / "home/.local/bin"
 sys.path.insert(0, str(BIN))
 
 
-def load(name, filename):
-    spec = importlib.util.spec_from_file_location(name, BIN / filename)
+def load(name, filename):  # tanpa akhiran .py juga bisa
+    spec = importlib.util.spec_from_loader(name, importlib.machinery.SourceFileLoader(name, str(BIN / filename)))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod

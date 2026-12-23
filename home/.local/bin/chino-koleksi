@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""Koleksi Chino di Google Drive.
+
+chino-koleksi atur      simpan client ID Google dan tautan folder (ditanya satu per satu)
+chino-koleksi masuk     beri izin baca lewat browser
+chino-koleksi keluar    cabut izin itu dan hapus token
+"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import chino_drive as drive  # noqa: E402
+
+
+def main(args: list) -> int:
+    try:
+        if args == ["atur"]:
+            print("Cara membuat client ID ada di docs/koleksi-drive.md.")
+            file = input("Berkas JSON dari Google Cloud: ").strip().strip("'\"")
+            drive.setup(file, input("Tautan folder Drive: "))
+            print("Tersimpan. Lanjutkan dengan: chino-koleksi masuk")
+        elif args == ["masuk"]:
+            print("Lanjutkan di browser yang terbuka.")
+            drive.login()
+            print("Berhasil masuk.")
+        elif args == ["keluar"]:
+            drive.logout()
+            print("Izin Google dicabut dan token dihapus.")
+        else:
+            print(__doc__, file=sys.stderr)
+            return 2
+    except drive.DriveError as e:
+        print(e, "Jalankan: chino-koleksi atur" if e.kind == "belum-diatur" else "", file=sys.stderr)
+        return 1
+    except (EOFError, KeyboardInterrupt):
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
