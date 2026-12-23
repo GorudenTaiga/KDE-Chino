@@ -55,4 +55,5 @@
     "**/dist": true,
     "**/build": true,
   },
+  "security.workspace.trust.untrustedFiles": "open",
 }
