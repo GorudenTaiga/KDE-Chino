@@ -451,7 +451,8 @@
             "General": {
               "configurationOverrides": "{\"overrides\":{},\"associations\":[]}",
               "hideWidget": "true",
-              "isEnabled": "true"
+              "isEnabled": "true",
+              "presetAutoloading": "{\"enabled\":true,\"floating\":\"@HOME@/.config/panel-colorizer/presets/Catppuccin-Chino-TopBar\",\"normal\":\"@HOME@/.config/panel-colorizer/presets/Catppuccin-Chino-TopBar-Menempel\"}"
             }
           }
         }
@@ -483,7 +484,8 @@
             "General": {
               "configurationOverrides": "{\"overrides\":{},\"associations\":[]}",
               "hideWidget": "true",
-              "isEnabled": "true"
+              "isEnabled": "true",
+              "presetAutoloading": "{\"enabled\":true,\"normal\":\"@HOME@/.config/panel-colorizer/presets/Catppuccin-Chino-Dock\"}"
             }
           }
         }
@@ -570,7 +572,8 @@
             "General": {
               "configurationOverrides": "{\"overrides\":{},\"associations\":[]}",
               "hideWidget": "true",
-              "isEnabled": "true"
+              "isEnabled": "true",
+              "presetAutoloading": "{\"enabled\":true,\"floating\":\"@HOME@/.config/panel-colorizer/presets/Catppuccin-Chino-TopBar\",\"normal\":\"@HOME@/.config/panel-colorizer/presets/Catppuccin-Chino-TopBar-Menempel\"}"
             }
           }
         }
@@ -602,7 +605,8 @@
             "General": {
               "configurationOverrides": "{\"overrides\":{},\"associations\":[]}",
               "hideWidget": "true",
-              "isEnabled": "true"
+              "isEnabled": "true",
+              "presetAutoloading": "{\"enabled\":true,\"normal\":\"@HOME@/.config/panel-colorizer/presets/Catppuccin-Chino-Dock\"}"
             }
           }
         }

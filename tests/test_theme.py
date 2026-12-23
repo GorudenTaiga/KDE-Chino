@@ -81,6 +81,38 @@ class ThemeTest(unittest.TestCase):
         self.theme("latte")
         self.assertIn("gtk-cursor-theme-name=kursor-saya\n", gtk.read_text())
 
+    def preset(self, name, home=None):
+        base = home / ".config" if home else ROOT / "home/.config"
+        return json.loads((base / f"panel-colorizer/presets/Catppuccin-Chino-{name}/settings.json").read_text())
+
+    def test_attached_panel_differs_only_in_corners(self):
+        """Saat ada jendela maksimal panel menempel ke tepi. Sudut bulat akan memperlihatkan wallpaper."""
+        self.install()
+        for mode in ("latte", "mocha"):
+            self.theme(mode)
+            floating, attached = self.preset("TopBar", self.home), self.preset("TopBar-Menempel", self.home)
+            corners = attached["globalSettings"]["panel"]["normal"].pop("radius")["corner"]
+            floating["globalSettings"]["panel"]["normal"].pop("radius")
+            self.assertEqual(set(corners.values()), {0})
+            self.assertEqual(attached, floating, mode)
+
+    def test_panel_text_is_readable_over_white_wallpaper(self):
+        mocha = json.loads((ROOT / "theme/palette.json").read_text())["mocha"]
+
+        def rgb(color):
+            return [int(color[-6:][i:i + 2], 16) for i in (0, 2, 4)]
+
+        def light(channels):
+            linear = [c / 255 / 12.92 if c / 255 <= 0.03928 else ((c / 255 + 0.055) / 1.055) ** 2.4 for c in channels]
+            return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+        alpha = mocha["panel_alpha"]
+        panel = [alpha * c + (1 - alpha) * 255 for c in rgb(mocha["panel_bg"])]
+        for key in ("glass_accent", "glass_text"):
+            self.assertGreaterEqual((light(rgb(mocha[key])) + 0.05) / (light(panel) + 0.05), 4.5, key)
+        for name in ("TopBar", "TopBar-Menempel", "Dock"):
+            self.assertEqual(self.preset(name)["globalSettings"]["panel"]["normal"]["backgroundColor"]["alpha"], alpha, name)
+
     def test_palettes_have_same_keys(self):
         palette = json.loads((ROOT / "theme/palette.json").read_text())
         self.assertEqual(set(palette), {"mocha", "latte"})

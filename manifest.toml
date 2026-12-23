@@ -68,6 +68,18 @@ keep = [
 ]
 
 [[rule]]
+path = ".config/panel-colorizer/presets/Catppuccin-Chino-TopBar-Menempel/settings.json"
+keep = [
+    ["globalSettings", "panel", "normal", "backgroundColor", "custom"],
+    ["globalSettings", "panel", "normal", "backgroundColor", "alpha"],
+    ["globalSettings", "panel", "normal", "border", "color", "custom"],
+    ["globalSettings", "widgets", "normal", "backgroundColor", "custom"],
+    ["globalSettings", "widgets", "normal", "backgroundColor", "alpha"],
+    ["globalSettings", "widgets", "normal", "border", "color", "custom"],
+    ["globalSettings", "widgets", "normal", "border", "color", "alpha"],
+]
+
+[[rule]]
 path = ".config/panel-colorizer/presets/Catppuccin-Chino-Dock/settings.json"
 keep = [
     ["globalSettings", "panel", "normal", "backgroundColor", "custom"],

@@ -7,7 +7,7 @@
     "gtk_dark": "1",
     "gtk_theme": "catppuccin-mocha-sapphire-standard+default",
     "panel_bg": "#1e1e2e",
-    "panel_alpha": 0.68,
+    "panel_alpha": 0.85,
     "widget_bg": "#313244",
     "widget_alpha": 0.56,
     "top_border": "#74c7ec",

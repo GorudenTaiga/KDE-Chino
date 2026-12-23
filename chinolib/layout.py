@@ -19,7 +19,7 @@ ROOT = "Containments"
 
 # Keadaan sementara, atau teks pribadi. Tidak masuk repo dan tidak diubah saat memasang.
 IGNORED_KEYS = {"popupHeight", "popupWidth", "LastVideo", "LastVideoPosition", "DarkLightScheduleState",
-                "panelWidgets", "pluginFound", "globalSettings", "noteText", "favoritesPortedToKAstats"}
+                "panelWidgets", "pluginFound", "globalSettings", "lastPreset", "noteText", "favoritesPortedToKAstats"}
 IGNORED_GROUPS = {"ConfigDialog"}
 SECRET_KEY = re.compile(r"token|secret|passw|api_?key", re.I)
 # Ditulis oleh chino-theme.

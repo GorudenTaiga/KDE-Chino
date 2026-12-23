@@ -47,6 +47,7 @@ popupHeight=400
 [Containments][1][Applets][6][Configuration][General]
 accentColor=#b4befe
 noteText=rahasia saya
+lastPreset=/tmp/preset
 title=Catatan
 
 [Containments][29]
@@ -128,7 +129,7 @@ class LayoutTest(unittest.TestCase):
     def test_export_has_no_ids_or_private_text(self):
         data = layout.export(self.home)
         text = json.dumps(data)
-        for word in ("rahasia", "noteText", "popupHeight", "LastVideo", "Applet-", "accentColor", str(self.home), "aktivitas"):
+        for word in ("rahasia", "noteText", "popupHeight", "LastVideo", "lastPreset", "Applet-", "accentColor", str(self.home), "aktivitas"):
             self.assertNotIn(word, text)
         self.assertIn("@HOME@/a.mp4", text)
         self.assertEqual([w["plugin"] for w in data["panels"][0]["widgets"]],
@@ -216,6 +217,19 @@ class LayoutTest(unittest.TestCase):
         self.assertEqual([len(d["widgets"]) for d in data["desktops"]], [9, 6])
         self.assertEqual([(p["screen"], p["location"]) for p in data["panels"]],
                          [(0, "top"), (0, "bottom"), (1, "top"), (1, "bottom")])
+
+    def test_panels_read_their_preset_from_file(self):
+        """Panel atas bersudut siku saat menempel. Path mengikuti home pengguna."""
+        base = "@HOME@/.config/panel-colorizer/presets/Catppuccin-Chino-"
+        want = {"top": {"enabled": True, "floating": base + "TopBar", "normal": base + "TopBar-Menempel"},
+                "bottom": {"enabled": True, "normal": base + "Dock"}}
+        for panel in json.loads(REPO_LAYOUT.read_text())["panels"]:
+            for w in panel["widgets"]:
+                if w["plugin"] == "luisbocanegra.panel.colorizer":
+                    self.assertEqual(json.loads(w["config"]["General"]["presetAutoloading"]), want[panel["location"]])
+                    self.assertNotIn("lastPreset", w["config"]["General"])  # berganti setiap jendela dimaksimalkan
+        for path in {v for p in want.values() for v in p.values() if v is not True}:
+            self.assertTrue((ROOT / path.replace("@HOME@", "home") / "settings.json").is_file(), path)
 
 
 @unittest.skipUnless(plasma_session.available(), "butuh Plasma")

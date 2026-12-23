@@ -8,7 +8,7 @@
           "enabled": true,
           "lightnessValue": 0.5,
           "saturationValue": 0.5,
-          "alpha": 0.68,
+          "alpha": 0.85,
           "systemColor": "backgroundColor",
           "systemColorSet": "View",
           "custom": "#1e1e2e",

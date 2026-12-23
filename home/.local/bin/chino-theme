@@ -16,6 +16,8 @@ KV_CONF = HOME / ".config/Kvantum/kvantum.kvconfig"
 CODE_SETTINGS = HOME / ".config/Code - OSS/User/settings.json"
 KITTY_THEME = HOME / ".config/kitty/theme.conf"
 TOP_PRESET = HOME / ".config/panel-colorizer/presets/Catppuccin-Chino-TopBar/settings.json"
+# Panel bersudut siku saat menempel ke tepi layar. Panel Colorizer yang memilih presetnya.
+ATTACHED_PRESET = HOME / ".config/panel-colorizer/presets/Catppuccin-Chino-TopBar-Menempel/settings.json"
 DOCK_PRESET = HOME / ".config/panel-colorizer/presets/Catppuccin-Chino-Dock/settings.json"
 GTK3_INI = HOME / ".config/gtk-3.0/settings.ini"
 GTK4_INI = HOME / ".config/gtk-4.0/settings.ini"
@@ -171,6 +173,11 @@ def apply_mode(mode: str, quiet: bool = False) -> None:
         wn["border"]["color"]["custom"] = t["widget_border"]
         wn["border"]["color"]["alpha"] = 0.34
         TOP_PRESET.write_text(json.dumps(top_cfg, indent=2), encoding="utf-8")
+        if ATTACHED_PRESET.is_file():
+            attached = json.loads(json.dumps(top_cfg))
+            corners = attached["globalSettings"]["panel"]["normal"]["radius"]["corner"]
+            corners.update(dict.fromkeys(corners, 0))
+            ATTACHED_PRESET.write_text(json.dumps(attached, indent=2), encoding="utf-8")
     if DOCK_PRESET.is_file():
         dock_cfg = json.loads(DOCK_PRESET.read_text(encoding="utf-8"))
         pn = dock_cfg["globalSettings"]["panel"]["normal"]
@@ -273,7 +280,11 @@ for (var i = 0; i < ps.length; i++) {{
         var w = ws[j];
         if (w.type === 'luisbocanegra.panel.colorizer' && topSettings && dockSettings) {{
             w.currentConfigGroup = ['General'];
-            w.writeConfig('globalSettings', p.location === 'top' ? topSettings : dockSettings);
+            var next = JSON.parse(p.location === 'top' ? topSettings : dockSettings);
+            var now = JSON.parse(w.readConfig('globalSettings', '') || '{{}}');
+            if (now.panel && now.panel.normal && now.panel.normal.radius)
+                next.panel.normal.radius = now.panel.normal.radius;  // panel yang menempel tetap bersudut siku
+            w.writeConfig('globalSettings', JSON.stringify(next));
             w.writeConfig('isEnabled', true);
         }} else {{
             styleWidget(w);
