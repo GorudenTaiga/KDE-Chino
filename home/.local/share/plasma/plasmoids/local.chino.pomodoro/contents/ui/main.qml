@@ -208,14 +208,14 @@ PlasmoidItem {
 
             Text {
                 text: (root.mode === "focus" || root.mode === "deep") ? "☕" : "🌿"
-                font.pixelSize: 12
+                font.pixelSize: 13
             }
 
             Text {
                 text: root.fmtTime(root.remainingSeconds)
                 color: root.running ? root.modeColor : root.textColor
                 font.family: "JetBrainsMono Nerd Font"
-                font.pixelSize: 11
+                font.pixelSize: 12
                 font.bold: true
             }
         }
@@ -236,10 +236,8 @@ PlasmoidItem {
         Layout.preferredHeight: 440
         Layout.minimumWidth: 310
         Layout.minimumHeight: 400
-        radius: 16
+        radius: 12
         color: root.bgColor
-        border.width: 1.5
-        border.color: root.borderColor
 
         ColumnLayout {
             anchors.fill: parent
@@ -263,7 +261,7 @@ PlasmoidItem {
                     Text {
                         id: sessTxt; anchors.centerIn: parent
                         text: root.completedSessions + " sesi · " + Math.round(root.focusedSecondsToday / 60) + "m"
-                        color: root.modeColor; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 10; font.bold: true
+                        color: root.modeColor; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 12; font.bold: true
                     }
                 }
             }
@@ -292,7 +290,7 @@ PlasmoidItem {
                             text: modelData.label
                             color: active ? root.modeColor : root.subtextColor
                             font.family: "Nunito"
-                            font.pixelSize: 10
+                            font.pixelSize: 12
                             font.bold: active
                         }
                         MouseArea {
@@ -356,7 +354,7 @@ PlasmoidItem {
                         text: root.running ? "Fokus berjalan…" : "Siap"
                         color: root.subtextColor
                         font.family: "Nunito"
-                        font.pixelSize: 10
+                        font.pixelSize: 12
                     }
                 }
             }
@@ -367,14 +365,14 @@ PlasmoidItem {
                 spacing: 8
 
                 Rectangle {
-                    width: 110; height: 34; radius: 10
+                    width: 110; height: 34; radius: 8
                     color: root.modeColor
                     Text {
                         anchors.centerIn: parent
                         text: root.running ? "⏸ Pause" : "▶ Mulai"
                         color: "#11111b"
                         font.family: "Nunito"
-                        font.pixelSize: 12
+                        font.pixelSize: 13
                         font.bold: true
                     }
                     MouseArea {
@@ -385,14 +383,14 @@ PlasmoidItem {
                 }
 
                 Rectangle {
-                    width: 72; height: 34; radius: 10
+                    width: 72; height: 34; radius: 8
                     color: root.surfaceColor; border.width: 1; border.color: "#44585b70"
                     Text {
                         anchors.centerIn: parent
                         text: "↺ Reset"
                         color: root.textColor
                         font.family: "Nunito"
-                        font.pixelSize: 11
+                        font.pixelSize: 12
                         font.bold: true
                     }
                     MouseArea {
@@ -416,7 +414,7 @@ PlasmoidItem {
                         anchors.centerIn: parent
                         text: "🔕 Auto DND: " + (plasmoid.configuration.autoDnd ? "ON" : "OFF")
                         color: plasmoid.configuration.autoDnd ? "#a6e3a1" : root.subtextColor
-                        font.family: "Nunito"; font.pixelSize: 10; font.bold: true
+                        font.family: "Nunito"; font.pixelSize: 12; font.bold: true
                     }
                     MouseArea {
                         anchors.fill: parent; cursorShape: Qt.PointingHandCursor
@@ -432,7 +430,7 @@ PlasmoidItem {
                         anchors.centerIn: parent
                         text: "🎵 Auto Musik: " + (plasmoid.configuration.autoMusic ? "ON" : "OFF")
                         color: plasmoid.configuration.autoMusic ? "#74c7ec" : root.subtextColor
-                        font.family: "Nunito"; font.pixelSize: 10; font.bold: true
+                        font.family: "Nunito"; font.pixelSize: 12; font.bold: true
                     }
                     MouseArea {
                         anchors.fill: parent; cursorShape: Qt.PointingHandCursor
@@ -453,7 +451,7 @@ PlasmoidItem {
                     placeholderText: root.scrumEnabled ? "Catatan fokus untuk Scrum Draft..." : "Catatan sesi fokus..."
                     placeholderTextColor: "#6c7086"
                     color: root.textColor
-                    font.family: "Nunito"; font.pixelSize: 11
+                    font.family: "Nunito"; font.pixelSize: 12
                     background: Rectangle {
                         radius: 8; color: root.surfaceColor
                         border.width: 1; border.color: taskNoteInput.activeFocus ? root.modeColor : "#33585b70"
@@ -465,7 +463,7 @@ PlasmoidItem {
                     color: root.surfaceColor; border.width: 1; border.color: root.accentColor
                     Text {
                         id: logTxt; anchors.centerIn: parent; text: root.scrumEnabled ? "+ Scrum" : "+ Catat"
-                        color: root.accentColor; font.family: "Nunito"; font.pixelSize: 11; font.bold: true
+                        color: root.accentColor; font.family: "Nunito"; font.pixelSize: 12; font.bold: true
                     }
                     MouseArea {
                         anchors.fill: parent; cursorShape: Qt.PointingHandCursor
@@ -481,7 +479,7 @@ PlasmoidItem {
                 text: root.toastText
                 color: "#a6e3a1"
                 font.family: "Nunito"
-                font.pixelSize: 10
+                font.pixelSize: 12
             }
         }
     }

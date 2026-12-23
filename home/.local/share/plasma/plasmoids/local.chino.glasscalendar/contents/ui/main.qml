@@ -176,7 +176,7 @@ PlasmoidItem {
             id: card
             anchors.fill: parent
             anchors.margins: 4
-            radius: 18
+            radius: 12
             color: root.bgColor
             border.width: 1
             border.color: root.borderColor
@@ -254,13 +254,13 @@ PlasmoidItem {
                             spacing: 4
                             Text {
                                 text: root.weatherIcon
-                                font.pixelSize: 11
+                                font.pixelSize: 12
                             }
                             Text {
                                 text: root.weatherTemp
                                 color: root.textColor
                                 font.family: "JetBrainsMono Nerd Font"
-                                font.pixelSize: 10
+                                font.pixelSize: 12
                                 font.bold: true
                             }
                         }
@@ -289,7 +289,7 @@ PlasmoidItem {
                             text: "Today"
                             color: root.accentColor
                             font.family: "Nunito"
-                            font.pixelSize: 11
+                            font.pixelSize: 12
                             font.bold: true
                         }
                         MouseArea {
@@ -305,7 +305,7 @@ PlasmoidItem {
                     Rectangle {
                         Layout.preferredWidth: 26
                         Layout.preferredHeight: 26
-                        radius: 9
+                        radius: 8
                         color: prevMouse.containsMouse ? "#33cdd6f4" : "#18cdd6f4"
                         Text {
                             anchors.centerIn: parent
@@ -329,7 +329,7 @@ PlasmoidItem {
                     Rectangle {
                         Layout.preferredWidth: 26
                         Layout.preferredHeight: 26
-                        radius: 9
+                        radius: 8
                         color: nextMouse.containsMouse ? "#33cdd6f4" : "#18cdd6f4"
                         Text {
                             anchors.centerIn: parent
@@ -374,7 +374,7 @@ PlasmoidItem {
                                 text: modelData
                                 color: (index === 0 || index === 6) ? root.weekendColor : "#9399b2"
                                 font.family: "Nunito"
-                                font.pixelSize: 11
+                                font.pixelSize: 12
                                 font.bold: true
                             }
                         }
@@ -399,7 +399,7 @@ PlasmoidItem {
                                 anchors.centerIn: parent
                                 width: Math.min(parent.width, 34)
                                 height: Math.min(parent.height, 28)
-                                radius: 9
+                                radius: 8
                                 color: {
                                     if (modelData.isToday) return root.accentColor
                                     if (cellMouse.containsMouse && modelData.inMonth) return "#22cdd6f4"
@@ -413,7 +413,7 @@ PlasmoidItem {
                                     anchors.centerIn: parent
                                     text: String(modelData.day)
                                     font.family: "JetBrainsMono Nerd Font"
-                                    font.pixelSize: 12
+                                    font.pixelSize: 13
                                     font.bold: modelData.isToday || modelData.inMonth
                                     color: {
                                         if (modelData.isToday) return "#11111b"

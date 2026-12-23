@@ -109,7 +109,7 @@ PlasmoidItem {
                 text: "Dev" + (root.runningCount > 0 ? " " + root.runningCount : "")
                 color: root.textColor
                 font.family: "Nunito"
-                font.pixelSize: 12
+                font.pixelSize: 13
                 font.bold: true
             }
 
@@ -117,8 +117,8 @@ PlasmoidItem {
                 visible: root.ollamaModels.length > 0
                 text: "· AI"
                 color: "#f5c2e7"
-                font.family: "JetBrainsMono Nerd Font"
-                font.pixelSize: 10
+                font.family: "Nunito"
+                font.pixelSize: 12
                 font.bold: true
             }
         }
@@ -130,15 +130,16 @@ PlasmoidItem {
         }
     }
 
+    // Slider tanpa stepSize supaya tidak digambari garis-garis kecil. Nilainya tetap kelipatan 5.
+    function step5(value) { return Math.round(value / 5) * 5 }
+
     fullRepresentation: Rectangle {
         Layout.preferredWidth: 420
-        Layout.preferredHeight: 640
+        Layout.preferredHeight: 700
         Layout.minimumWidth: 370
         Layout.minimumHeight: 480
-        radius: 16
+        radius: 12
         color: root.bgColor
-        border.width: 1.5
-        border.color: root.borderColor
 
         ColumnLayout {
             anchors.fill: parent
@@ -164,7 +165,7 @@ PlasmoidItem {
                         text: root.busy ? "Memproses..." : root.statusToast
                         color: root.subtextColor
                         font.family: "Nunito"
-                        font.pixelSize: 10
+                        font.pixelSize: 12
                         elide: Text.ElideRight
                         Layout.fillWidth: true
                     }
@@ -175,7 +176,7 @@ PlasmoidItem {
                     implicitWidth: admTxt.implicitWidth + 12; implicitHeight: 24
                     Text {
                         id: admTxt; anchors.centerIn: parent; text: "Adminer"
-                        color: root.accentColor; font.family: "Nunito"; font.pixelSize: 10; font.bold: true
+                        color: root.accentColor; font.family: "Nunito"; font.pixelSize: 12; font.bold: true
                     }
                     MouseArea {
                         anchors.fill: parent; cursorShape: Qt.PointingHandCursor
@@ -228,7 +229,7 @@ PlasmoidItem {
                                 text: root.themeMode === "latte" ? "☀ Latte (Day)" : "🌙 Mocha (Night)"
                                 color: root.textColor
                                 font.family: "Nunito"
-                                font.pixelSize: 11
+                                font.pixelSize: 12
                                 font.bold: true
                             }
                             MouseArea {
@@ -250,7 +251,7 @@ PlasmoidItem {
                                 text: root.krohnkiteEnabled ? "⊞ Tiling: ON" : "⊞ Tiling: OFF"
                                 color: root.krohnkiteEnabled ? "#a6e3a1" : root.subtextColor
                                 font.family: "Nunito"
-                                font.pixelSize: 11
+                                font.pixelSize: 12
                                 font.bold: true
                             }
                             MouseArea {
@@ -270,7 +271,7 @@ PlasmoidItem {
                             text: "Power:"
                             color: root.subtextColor
                             font.family: "Nunito"
-                            font.pixelSize: 10
+                            font.pixelSize: 12
                             font.bold: true
                         }
                         Repeater {
@@ -282,7 +283,7 @@ PlasmoidItem {
                             delegate: Rectangle {
                                 Layout.fillWidth: true
                                 height: 24
-                                radius: 7
+                                radius: 6
                                 readonly property bool active: root.powerProfile === modelData.id
                                 readonly property color btnCol: modelData.col
                                 color: active ? Qt.alpha(btnCol, 0.25) : root.inputBgColor
@@ -293,7 +294,7 @@ PlasmoidItem {
                                     text: modelData.label
                                     color: active ? modelData.col : root.subtextColor
                                     font.family: "Nunito"
-                                    font.pixelSize: 10
+                                    font.pixelSize: 12
                                     font.bold: active
                                 }
                                 MouseArea {
@@ -343,22 +344,22 @@ PlasmoidItem {
                             text: "eDP-1"
                             color: root.subtextColor
                             font.family: "JetBrainsMono Nerd Font"
-                            font.pixelSize: 10
+                            font.pixelSize: 12
                             Layout.preferredWidth: 42
                         }
                         Slider {
                             id: laptopSlider
                             Layout.fillWidth: true
-                            from: 5; to: 100; stepSize: 5
+                            from: 5; to: 100
                             value: root.laptopBrightness >= 0 ? root.laptopBrightness : 60
-                            onMoved: root.laptopBrightness = Math.round(value)
-                            onPressedChanged: if (!pressed) root.runHelper("brightness_laptop " + Math.round(value), "bright_l")
+                            onMoved: root.laptopBrightness = root.step5(value)
+                            onPressedChanged: if (!pressed) root.runHelper("brightness_laptop " + root.step5(value), "bright_l")
                         }
                         Text {
-                            text: Math.round(laptopSlider.value) + "%"
+                            text: root.step5(laptopSlider.value) + "%"
                             color: root.textColor
                             font.family: "JetBrainsMono Nerd Font"
-                            font.pixelSize: 10
+                            font.pixelSize: 12
                             Layout.preferredWidth: 34
                             horizontalAlignment: Text.AlignRight
                         }
@@ -372,22 +373,22 @@ PlasmoidItem {
                             text: "DP-2"
                             color: root.accentColor
                             font.family: "JetBrainsMono Nerd Font"
-                            font.pixelSize: 10
+                            font.pixelSize: 12
                             Layout.preferredWidth: 42
                         }
                         Slider {
                             id: extSlider
                             Layout.fillWidth: true
-                            from: 0; to: 100; stepSize: 5
+                            from: 0; to: 100
                             value: root.ddcBrightness >= 0 ? root.ddcBrightness : 70
-                            onMoved: root.ddcBrightness = Math.round(value)
-                            onPressedChanged: if (!pressed) root.runHelper("brightness_ext " + Math.round(value), "bright_e")
+                            onMoved: root.ddcBrightness = root.step5(value)
+                            onPressedChanged: if (!pressed) root.runHelper("brightness_ext " + root.step5(value), "bright_e")
                         }
                         Text {
-                            text: Math.round(extSlider.value) + "%"
+                            text: root.step5(extSlider.value) + "%"
                             color: root.textColor
                             font.family: "JetBrainsMono Nerd Font"
-                            font.pixelSize: 10
+                            font.pixelSize: 12
                             Layout.preferredWidth: 34
                             horizontalAlignment: Text.AlignRight
                         }
@@ -416,7 +417,7 @@ PlasmoidItem {
                             text: "GPU & Ollama"
                             color: "#f5c2e7"
                             font.family: "Nunito"
-                            font.pixelSize: 11
+                            font.pixelSize: 12
                             font.bold: true
                             Layout.fillWidth: true
                         }
@@ -425,7 +426,7 @@ PlasmoidItem {
                             text: root.gpuInfo.used_mb + "/" + root.gpuInfo.total_mb + " MB · " + root.gpuInfo.temp + "°C"
                             color: root.subtextColor
                             font.family: "JetBrainsMono Nerd Font"
-                            font.pixelSize: 10
+                            font.pixelSize: 12
                         }
                     }
 
@@ -434,7 +435,7 @@ PlasmoidItem {
                         text: root.ollamaOnline ? "Ollama idle (0 MB VRAM dimuat)" : "Ollama offline"
                         color: root.subtextColor
                         font.family: "Nunito"
-                        font.pixelSize: 10
+                        font.pixelSize: 12
                     }
 
                     Repeater {
@@ -447,7 +448,7 @@ PlasmoidItem {
                                 text: "• " + modelData.name + " (" + modelData.vram_mb + " MB)"
                                 color: root.textColor
                                 font.family: "JetBrainsMono Nerd Font"
-                                font.pixelSize: 10
+                                font.pixelSize: 12
                                 elide: Text.ElideRight
                             }
                             Rectangle {
@@ -463,7 +464,7 @@ PlasmoidItem {
                                     text: "Unload"
                                     color: "#f38ba8"
                                     font.family: "Nunito"
-                                    font.pixelSize: 10
+                                    font.pixelSize: 12
                                     font.bold: true
                                 }
                                 MouseArea {
@@ -492,7 +493,7 @@ PlasmoidItem {
                     text: "DevEnv Stack (" + root.runningCount + "/" + root.services.length + " aktif)"
                     color: root.accentColor
                     font.family: "Nunito"
-                    font.pixelSize: 11
+                    font.pixelSize: 12
                     font.bold: true
                     Layout.fillWidth: true
                 }
@@ -502,7 +503,7 @@ PlasmoidItem {
                     color: "#33f38ba8"; border.width: 1; border.color: "#55f38ba8"
                     Text {
                         id: stopAllTxt; anchors.centerIn: parent; text: "Stop All"
-                        color: "#f38ba8"; font.family: "Nunito"; font.pixelSize: 9; font.bold: true
+                        color: "#f38ba8"; font.family: "Nunito"; font.pixelSize: 12; font.bold: true
                     }
                     MouseArea {
                         anchors.fill: parent; cursorShape: Qt.PointingHandCursor
@@ -517,18 +518,19 @@ PlasmoidItem {
                 text: "Docker: " + root.dockerError
                 color: "#f38ba8"
                 font.family: "Nunito"
-                font.pixelSize: 10
+                font.pixelSize: 12
                 wrapMode: Text.Wrap
             }
 
             ScrollView {
+                id: serviceList
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
                 ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
 
                 ColumnLayout {
-                    width: parent.width
+                    width: serviceList.availableWidth
                     spacing: 5
 
                     Repeater {
@@ -536,7 +538,7 @@ PlasmoidItem {
                         delegate: Rectangle {
                             Layout.fillWidth: true
                             height: 40
-                            radius: 10
+                            radius: 8
                             color: modelData.running ? "#22a6e3a1" : root.surfaceColor
                             border.width: 1
                             border.color: modelData.running ? "#66a6e3a1" : "#33585b70"
@@ -556,10 +558,12 @@ PlasmoidItem {
                                     Layout.fillWidth: true
                                     spacing: 0
                                     Text {
+                                        Layout.fillWidth: true
                                         text: modelData.label + "  :" + modelData.port
+                                        elide: Text.ElideRight
                                         color: root.textColor
                                         font.family: "Nunito"
-                                        font.pixelSize: 11
+                                        font.pixelSize: 12
                                         font.bold: true
                                     }
                                     Text {
@@ -567,15 +571,15 @@ PlasmoidItem {
                                             ? ("Aktif" + (modelData.mem ? " · RAM " + modelData.mem : ""))
                                             : "Berhenti"
                                         color: modelData.running ? "#a6e3a1" : root.subtextColor
-                                        font.family: "JetBrainsMono Nerd Font"
-                                        font.pixelSize: 9
+                                        font.family: "Nunito"
+                                        font.pixelSize: 12
                                     }
                                 }
 
                                 Rectangle {
                                     height: 24
-                                    radius: 7
-                                    implicitWidth: actTxt.implicitWidth + 16
+                                    radius: 6
+                                    Layout.preferredWidth: 60
                                     color: modelData.running ? "#33f38ba8" : "#3374c7ec"
                                     border.width: 1
                                     border.color: modelData.running ? "#77f38ba8" : "#7774c7ec"
@@ -586,7 +590,7 @@ PlasmoidItem {
                                         text: modelData.running ? "Stop" : "Start"
                                         color: modelData.running ? "#f38ba8" : "#74c7ec"
                                         font.family: "Nunito"
-                                        font.pixelSize: 10
+                                        font.pixelSize: 12
                                         font.bold: true
                                     }
                                     MouseArea {

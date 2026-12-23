@@ -31,7 +31,7 @@ Rectangle {
         Layout.fillWidth: true
         Layout.preferredWidth: label.implicitWidth + 12
         implicitHeight: 26
-        radius: 7
+        radius: 6
         color: active ? Qt.alpha(tint, 0.25) : card.inputBgColor
         border.width: 1
         border.color: active ? tint : "#33585b70"
@@ -42,7 +42,7 @@ Rectangle {
             text: parent.text
             color: parent.active ? parent.tint : card.subtextColor
             font.family: "Nunito"
-            font.pixelSize: 11
+            font.pixelSize: 12
             font.bold: parent.active
         }
         MouseArea {
@@ -65,7 +65,7 @@ Rectangle {
                 text: "Mode & Kipas"
                 color: card.textColor
                 font.family: "Nunito"
-                font.pixelSize: 12
+                font.pixelSize: 13
                 font.bold: true
             }
             Text {
@@ -73,7 +73,7 @@ Rectangle {
                 text: card.acer.rpm.length === 2 ? "CPU " + card.acer.rpm[0] + " · GPU " + card.acer.rpm[1] + " RPM" : ""
                 color: card.subtextColor
                 font.family: "JetBrainsMono Nerd Font"
-                font.pixelSize: 11
+                font.pixelSize: 12
             }
         }
 
@@ -106,7 +106,7 @@ Rectangle {
                 text: "Kipas:"
                 color: card.subtextColor
                 font.family: "Nunito"
-                font.pixelSize: 11
+                font.pixelSize: 12
                 font.bold: true
             }
             Repeater {

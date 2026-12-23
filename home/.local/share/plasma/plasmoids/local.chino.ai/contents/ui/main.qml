@@ -411,7 +411,7 @@ PlasmoidItem {
                     anchors.fill: parent
                     radius: width / 2
                     color: "transparent"
-                    border.width: 1.5
+                    border.width: 1
                     border.color: root.busy ? "#f5c2e7" : (root.bridgeOnline ? "#74c7ec" : "#f38ba8")
                 }
             }
@@ -420,7 +420,7 @@ PlasmoidItem {
                 text: "AI"
                 color: root.textColor
                 font.family: "Nunito"
-                font.pixelSize: 12
+                font.pixelSize: 13
                 font.bold: true
             }
         }
@@ -438,10 +438,10 @@ PlasmoidItem {
         Layout.preferredHeight: 580
         Layout.minimumWidth: 360
         Layout.minimumHeight: 420
-        radius: 16
+        radius: 12
         color: root.bgColor
-        border.width: 1.5
-        border.color: imgDropArea.containsDrag ? "#a6e3a1" : root.borderColor
+        border.width: imgDropArea.containsDrag ? 1 : 0
+        border.color: "#a6e3a1"
 
         DropArea {
             id: imgDropArea
@@ -479,7 +479,7 @@ PlasmoidItem {
                     }
                     Rectangle {
                         anchors.fill: parent; radius: width / 2; color: "transparent"
-                        border.width: 1.5; border.color: "#74c7ec"
+                        border.width: 1; border.color: "#74c7ec"
                     }
                     MouseArea {
                         anchors.fill: parent
@@ -506,39 +506,39 @@ PlasmoidItem {
                         text: root.statusText
                         color: root.subtextColor
                         font.family: "Nunito"
-                        font.pixelSize: 10
+                        font.pixelSize: 12
                         elide: Text.ElideRight
                         Layout.fillWidth: true
                     }
                 }
 
                 Rectangle {
-                    radius: 9; color: root.surfaceColor; border.width: 1; border.color: root.accentColor
+                    radius: 8; color: root.surfaceColor; border.width: 1; border.color: root.accentColor
                     implicitWidth: provTxt.implicitWidth + 14; implicitHeight: 24
                     Text {
                         id: provTxt; anchors.centerIn: parent
                         text: root.activeProvider === "ollama" ? "Ollama" : (root.activeProvider === "openrouter" ? "OpenRouter" : "Custom")
-                        color: root.accentColor; font.family: "Nunito"; font.pixelSize: 11; font.bold: true
+                        color: root.accentColor; font.family: "Nunito"; font.pixelSize: 12; font.bold: true
                     }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.cycleProvider() }
                 }
 
                 Rectangle {
-                    radius: 9; color: root.surfaceColor
+                    radius: 8; color: root.surfaceColor
                     implicitWidth: webTxt.implicitWidth + 12; implicitHeight: 24
                     Text {
                         id: webTxt; anchors.centerIn: parent; text: "WebUI"
-                        color: "#b4befe"; font.family: "Nunito"; font.pixelSize: 11; font.bold: true
+                        color: "#b4befe"; font.family: "Nunito"; font.pixelSize: 12; font.bold: true
                     }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Qt.openUrlExternally("http://localhost:3000") }
                 }
 
                 Rectangle {
-                    radius: 9; color: root.surfaceColor; border.width: 1; border.color: "#45475a"
+                    radius: 8; color: root.surfaceColor; border.width: 1; border.color: "#45475a"
                     implicitWidth: clrTxt.implicitWidth + 12; implicitHeight: 24
                     Text {
                         id: clrTxt; anchors.centerIn: parent; text: "Clear"
-                        color: "#f38ba8"; font.family: "Nunito"; font.pixelSize: 11; font.bold: true
+                        color: "#f38ba8"; font.family: "Nunito"; font.pixelSize: 12; font.bold: true
                     }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.clearHistory() }
                 }
@@ -550,25 +550,25 @@ PlasmoidItem {
                 spacing: 6
 
                 Rectangle {
-                    Layout.fillWidth: true; height: 24; radius: 7; color: root.surfaceColor
+                    Layout.fillWidth: true; height: 24; radius: 6; color: root.surfaceColor
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.left: parent.left; anchors.leftMargin: 8
                         text: "Model: " + root.selectedModel
-                        color: root.accentColor; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 10
+                        color: root.accentColor; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 12
                         elide: Text.ElideRight
                     }
                 }
 
                 Rectangle {
-                    height: 24; radius: 7; implicitWidth: toolsLbl.implicitWidth + 14
+                    height: 24; radius: 6; implicitWidth: toolsLbl.implicitWidth + 14
                     color: root.useTools ? "#3074c7ec" : root.surfaceColor
                     border.width: 1; border.color: root.useTools ? root.accentColor : "#45475a"
                     Text {
                         id: toolsLbl; anchors.centerIn: parent
                         text: root.useTools ? "Tools: ON" : "Tools: OFF"
                         color: root.useTools ? "#a6e3a1" : root.subtextColor
-                        font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 10; font.bold: true
+                        font.family: "Nunito"; font.pixelSize: 12; font.bold: true
                     }
                     MouseArea {
                         anchors.fill: parent; cursorShape: Qt.PointingHandCursor
@@ -598,12 +598,12 @@ PlasmoidItem {
                         visible: model.role === "assistant" && model.toolsUsed !== ""
                         width: Math.min(toolBadgeTxt.implicitWidth + 14, chatList.width * 0.92)
                         height: toolBadgeTxt.implicitHeight + 6
-                        radius: 7; color: "#2a45475a"; border.width: 1; border.color: "#5574c7ec"
+                        radius: 6; color: "#2a45475a"; border.width: 1; border.color: "#5574c7ec"
                         Text {
                             id: toolBadgeTxt; x: 7; y: 3
                             width: Math.min(implicitWidth, chatList.width * 0.92 - 14)
                             text: "󰒓 " + model.toolsUsed
-                            color: "#89dceb"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 9
+                            color: "#89dceb"; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 12
                             wrapMode: Text.Wrap
                         }
                     }
@@ -631,7 +631,7 @@ PlasmoidItem {
                                 text: model.content
                                 textFormat: bubble.isUser ? TextEdit.PlainText : TextEdit.MarkdownText
                                 color: bubble.isUser ? root.userBubbleTextColor : root.textColor
-                                font.family: "Nunito"; font.pixelSize: 12
+                                font.family: "Nunito"; font.pixelSize: 13
                                 wrapMode: TextEdit.Wrap
                                 readOnly: true; selectByMouse: true
                                 selectedTextColor: root.userBubbleTextColor; selectionColor: "#f5c2e7"
@@ -664,7 +664,7 @@ PlasmoidItem {
                         Layout.fillWidth: true
                         text: "Chino ingin menjalankan perintah ini:"
                         textFormat: Text.PlainText
-                        color: root.textColor; font.family: "Nunito"; font.pixelSize: 12; font.bold: true
+                        color: root.textColor; font.family: "Nunito"; font.pixelSize: 13; font.bold: true
                         wrapMode: Text.Wrap
                     }
                     ScrollView {
@@ -678,7 +678,7 @@ PlasmoidItem {
                             readOnly: true
                             selectByMouse: true
                             wrapMode: TextEdit.WrapAnywhere
-                            color: root.textColor; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 12
+                            color: root.textColor; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 13
                             background: Rectangle { radius: 8; color: root.inputBgColor; border.width: 1; border.color: root.borderColor }
                         }
                     }
@@ -700,7 +700,7 @@ PlasmoidItem {
                                     anchors.centerIn: parent
                                     text: modelData.label
                                     color: modelData.approve ? root.userBubbleTextColor : root.textColor
-                                    font.family: "Nunito"; font.pixelSize: 12; font.bold: true
+                                    font.family: "Nunito"; font.pixelSize: 13; font.bold: true
                                 }
                                 MouseArea {
                                     anchors.fill: parent
@@ -719,7 +719,7 @@ PlasmoidItem {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 46
                 height: 46
-                radius: 10
+                radius: 8
                 color: "#2a313244"
                 border.width: 1
                 border.color: "#74c7ec"
@@ -752,7 +752,7 @@ PlasmoidItem {
                     Text {
                         Layout.fillWidth: true
                         text: root.pendingImageLabel + " — siap dikirim!"
-                        color: "#cdd6f4"; font.family: "Nunito"; font.pixelSize: 11
+                        color: "#cdd6f4"; font.family: "Nunito"; font.pixelSize: 12
                         elide: Text.ElideRight
                     }
                     Rectangle {
@@ -782,7 +782,7 @@ PlasmoidItem {
                     delegate: Rectangle {
                         Layout.fillWidth: true
                         height: 22
-                        radius: 7
+                        radius: 6
                         color: chipMouse.containsMouse ? "#3374c7ec" : root.surfaceColor
                         border.width: 1
                         border.color: chipMouse.containsMouse ? root.accentColor : "#33585b70"
@@ -791,7 +791,7 @@ PlasmoidItem {
                             text: modelData.label
                             color: root.subtextColor
                             font.family: "Nunito"
-                            font.pixelSize: 10
+                            font.pixelSize: 12
                             font.bold: true
                         }
                         MouseArea {
@@ -815,7 +815,7 @@ PlasmoidItem {
 
                 // Screenshot button (#8 Vision - left-click fullscreen, right-click region)
                 Rectangle {
-                    radius: 10; width: 34; height: 34
+                    radius: 8; width: 34; height: 34
                     color: root.pendingImageB64 !== "" ? "#4074c7ec" : root.surfaceColor
                     border.width: 1; border.color: root.pendingImageB64 !== "" ? root.accentColor : "#45475a"
                     Text { anchors.centerIn: parent; text: "📷"; font.pixelSize: 14 }
@@ -831,7 +831,7 @@ PlasmoidItem {
 
                 // Paste image from clipboard button
                 Rectangle {
-                    radius: 10; width: 34; height: 34
+                    radius: 8; width: 34; height: 34
                     color: pasteBtnMouse.containsMouse ? "#4089dceb" : root.surfaceColor
                     border.width: 1; border.color: pasteBtnMouse.containsMouse ? root.accentColor : "#45475a"
                     Text { anchors.centerIn: parent; text: "📋"; font.pixelSize: 14 }
@@ -847,9 +847,9 @@ PlasmoidItem {
                     Layout.fillWidth: true
                     placeholderText: "Tanya / Ctrl+V gambar... (Enter kirim)"
                     placeholderTextColor: "#6c7086"
-                    color: root.textColor; font.family: "Nunito"; font.pixelSize: 12
+                    color: root.textColor; font.family: "Nunito"; font.pixelSize: 13
                     background: Rectangle {
-                        radius: 10; color: root.inputBgColor
+                        radius: 8; color: root.inputBgColor
                         border.width: 1; border.color: promptInput.activeFocus ? root.accentColor : "#45475a"
                     }
                     Keys.priority: Keys.BeforeItem
@@ -867,7 +867,7 @@ PlasmoidItem {
                 }
 
                 Rectangle {
-                    radius: 10; width: 38; height: 34
+                    radius: 8; width: 38; height: 34
                     color: root.busy ? "#45475a" : "#74c7ec"
                     Text { anchors.centerIn: parent; text: root.busy ? "…" : "➤"; color: "#11111b"; font.pixelSize: 14; font.bold: true }
                     MouseArea {

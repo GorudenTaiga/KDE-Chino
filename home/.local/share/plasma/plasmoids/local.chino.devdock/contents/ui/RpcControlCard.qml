@@ -114,7 +114,7 @@ Rectangle {
             text: parent.label
             color: parent.active ? rpcCard.accentColor : rpcCard.subtextColor
             font.family: "Nunito"
-            font.pixelSize: 9
+            font.pixelSize: 12
             font.bold: parent.active
         }
         MouseArea {
@@ -148,15 +148,15 @@ Rectangle {
                     text: "Vesktop Rich Presence"
                     color: "#b4befe"
                     font.family: "Nunito"
-                    font.pixelSize: 11
+                    font.pixelSize: 12
                     font.bold: true
                 }
                 Text {
                     Layout.fillWidth: true
                     text: rpcCard.activeSummary
                     color: rpcCard.subtextColor
-                    font.family: "JetBrainsMono Nerd Font"
-                    font.pixelSize: 9
+                    font.family: "Nunito"
+                    font.pixelSize: 12
                     elide: Text.ElideRight
                 }
             }
@@ -174,7 +174,7 @@ Rectangle {
                     text: rpcCard.rpcEnabled ? "ON" : "OFF"
                     color: rpcCard.rpcEnabled ? "#a6e3a1" : "#f38ba8"
                     font.family: "Nunito"
-                    font.pixelSize: 9
+                    font.pixelSize: 12
                     font.bold: true
                 }
                 MouseArea {
@@ -197,7 +197,7 @@ Rectangle {
                     text: rpcCard.expanded ? "▴" : "⚙"
                     color: rpcCard.textColor
                     font.family: "Nunito"
-                    font.pixelSize: 10
+                    font.pixelSize: 12
                     font.bold: true
                 }
                 MouseArea {
@@ -220,7 +220,7 @@ Rectangle {
                 text: "Sumber Aktivitas:"
                 color: rpcCard.subtextColor
                 font.family: "Nunito"
-                font.pixelSize: 9
+                font.pixelSize: 12
                 font.bold: true
             }
 
@@ -237,7 +237,7 @@ Rectangle {
                 text: "Detail & Privasi (Klik untuk Sembunyikan/Tampilkan):"
                 color: rpcCard.subtextColor
                 font.family: "Nunito"
-                font.pixelSize: 9
+                font.pixelSize: 12
                 font.bold: true
             }
 
@@ -261,7 +261,7 @@ Rectangle {
                     text: "Preset:"
                     color: rpcCard.subtextColor
                     font.family: "Nunito"
-                    font.pixelSize: 9
+                    font.pixelSize: 12
                     font.bold: true
                 }
                 Repeater {
@@ -278,7 +278,7 @@ Rectangle {
                             text: modelData
                             color: rpcCard.textColor
                             font.family: "Nunito"
-                            font.pixelSize: 9
+                            font.pixelSize: 12
                         }
                         MouseArea {
                             anchors.fill: parent

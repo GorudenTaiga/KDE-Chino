@@ -241,13 +241,13 @@ PlasmoidItem {
         id: btn
         required property string iconText
         property color iconColor: root.textColor
-        property int iconSize: 10
+        property int iconSize: 12
         property bool boldIcon: false
         signal clicked()
 
         Layout.preferredWidth: 20
         Layout.preferredHeight: 20
-        radius: 10
+        radius: height / 2
         color: btnMa.containsMouse ? root.surfaceColor : "transparent"
 
         Text {
@@ -287,9 +287,9 @@ PlasmoidItem {
             anchors.right: parent.right
             anchors.margins: 6
             height: Math.min(84, bubbleLabel.implicitHeight + 16)
-            radius: 13
+            radius: 12
             color: root.bgColor
-            border.width: 1.5
+            border.width: 1
             border.color: root.borderColor
             visible: root.bubbleVisible
             opacity: root.bubbleVisible ? 1 : 0
@@ -313,7 +313,7 @@ PlasmoidItem {
                     text: root.bubbleText
                     color: root.textColor
                     font.family: "Nunito"
-                    font.pixelSize: 11
+                    font.pixelSize: 12
                     wrapMode: Text.WordWrap
                     maximumLineCount: 4
                     elide: Text.ElideRight
@@ -322,7 +322,7 @@ PlasmoidItem {
                 Text {
                     text: "✕"
                     color: root.subtextColor
-                    font.pixelSize: 10
+                    font.pixelSize: 12
                     MouseArea {
                         anchors.fill: parent
                         anchors.margins: -4
@@ -439,7 +439,7 @@ PlasmoidItem {
             anchors.bottomMargin: 4
             height: 26
             width: barRow.implicitWidth + 14
-            radius: 13
+            radius: height / 2
             color: root.bgColor
             border.width: 1
             border.color: root.borderColor
@@ -468,7 +468,7 @@ PlasmoidItem {
                     text: root.activeCostume.name
                     color: root.textColor
                     font.family: "Nunito"
-                    font.pixelSize: 10
+                    font.pixelSize: 12
                     font.bold: true
                 }
 

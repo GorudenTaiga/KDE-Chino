@@ -145,7 +145,7 @@ PlasmoidItem {
                             anchors.centerIn: parent
                             text: root.useFit ? "⤢" : "⊞"
                             color: root.useFit ? "#11111b" : "#cdd6f4"
-                            font.pixelSize: 11
+                            font.pixelSize: 12
                             font.bold: true
                         }
                         MouseArea {
@@ -177,7 +177,7 @@ PlasmoidItem {
                             anchors.centerIn: parent
                             text: "♪"
                             color: plasmoid.configuration.followMedia ? "#11111b" : "#cdd6f4"
-                            font.pixelSize: 11
+                            font.pixelSize: 12
                             font.bold: true
                         }
                         MouseArea {
@@ -196,7 +196,7 @@ PlasmoidItem {
                     elide: Text.ElideRight
                     color: plasmoid.configuration.captionColor || "#313244"
                     font.family: "Nunito"
-                    font.pixelSize: 12
+                    font.pixelSize: 13
                     font.bold: true
                 }
             }

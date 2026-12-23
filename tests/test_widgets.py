@@ -1,6 +1,7 @@
 """Aturan untuk file widget dan script yang dilacak repo."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -39,6 +40,47 @@ class WidgetTest(unittest.TestCase):
                 self.assertEqual(entry.find("k:default", NS).text, "false")
                 (qml,) = tracked(f"*{name}/contents/ui/main.qml")
                 self.assertIn("configuration.scrumEnabled", qml.read_text())
+
+    def lines(self, pattern, skip=()):
+        """(widget, file:baris, angka) untuk setiap angka yang ditulis langsung di QML widget Chino."""
+        for f in tracked("*local.chino.*/*.qml"):
+            widget = f.relative_to(ROOT / "home/.local/share/plasma/plasmoids").parts[0].removeprefix("local.chino.")
+            if widget not in skip and not f.name.startswith("config"):
+                # radius milik DropShadow adalah tingkat kabur, bukan sudut
+                text = re.sub(r"DropShadow \{[^}]*\}", lambda m: "\n" * m.group().count("\n"), f.read_text())
+                for number, line in enumerate(text.splitlines(), 1):
+                    for match in re.finditer(pattern, line):
+                        for value in re.findall(r"(?<![\w.#\"])\d+(?:\.\d+)?(?![\w\"])", match.group(1)):
+                            yield widget, f"{widget}/{f.name}:{number}", float(value)
+
+    def test_text_is_large_enough(self):
+        found = list(self.lines(r"(?:pixelSize|iconSize):([^;}]*)"))
+        self.assertGreater(len(found), 60)
+        self.assertEqual([(where, size) for _, where, size in found if size < 12], [])
+
+    def test_borders_are_one_pixel(self):
+        """Bingkai foto adalah hiasan, jadi tetap 2 px."""
+        found = [(where, width) for widget, where, width in self.lines(r"border\.width:([^;}]*)") if width not in (0, 1)]
+        self.assertEqual([f for f in found if "photocard/" not in f[0]], [])
+
+    def test_corners_use_three_sizes(self):
+        """12 bingkai, 8 kartu, 6 tombol kecil. Sampai 4 px adalah titik status dan garis."""
+        found = self.lines(r"\bradius:([^;}]*)", skip=("photocard",))
+        self.assertEqual([(where, r) for _, where, r in found if r > 4 and r not in (6, 8, 12)], [])
+
+    def test_popups_have_no_second_frame(self):
+        """Plasma sudah menggambar bingkai popup."""
+        for name in ("ai", "devdock", "pomodoro"):
+            (qml,) = tracked(f"*local.chino.{name}/contents/ui/main.qml")
+            head = re.search(r"fullRepresentation: Rectangle \{(.*?)\n\n", qml.read_text(), re.S).group(1)
+            width = re.search(r"border\.width: (.*)", head)
+            self.assertIn(width and width.group(1), (None, "imgDropArea.containsDrag ? 1 : 0"), name)
+
+    def test_scrolled_lists_fill_their_width(self):
+        """parent.width di dalam ScrollView adalah lebar isinya, sehingga tombol di kanan tidak sejajar."""
+        for f in tracked("*local.chino.*/*.qml"):
+            for body in re.findall(r"ScrollView \{(.*?)(?:Repeater|ListView)", f.read_text(), re.S):
+                self.assertNotIn("width: parent.width", body, f)
 
     @unittest.skipUnless(plasma_session.available(), "butuh Plasma")
     def test_session_cannot_reach_system_services(self):

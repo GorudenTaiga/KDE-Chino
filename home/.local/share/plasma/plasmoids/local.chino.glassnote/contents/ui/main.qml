@@ -96,7 +96,7 @@ PlasmoidItem {
             id: card
             anchors.fill: parent
             anchors.margins: 4
-            radius: 18
+            radius: 12
             color: root.bgColor
             border.width: 1
             border.color: root.borderColor
@@ -151,7 +151,7 @@ PlasmoidItem {
                     Rectangle {
                         Layout.preferredWidth: 26
                         Layout.preferredHeight: 22
-                        radius: 7
+                        radius: 6
                         color: root.checklistMode ? "#33f5c2e7" : (modeMouse.containsMouse ? "#33b4befe" : "#1ab4befe")
                         border.width: 1
                         border.color: root.checklistMode ? "#77f5c2e7" : "#33b4befe"
@@ -161,7 +161,7 @@ PlasmoidItem {
                             text: root.checklistMode ? "✎" : "☑"
                             color: root.checklistMode ? "#f5c2e7" : root.accentColor
                             font.family: "Nunito"
-                            font.pixelSize: 12
+                            font.pixelSize: 13
                             font.bold: true
                         }
                         MouseArea {
@@ -177,7 +177,7 @@ PlasmoidItem {
                     Rectangle {
                         Layout.preferredWidth: 24
                         Layout.preferredHeight: 22
-                        radius: 7
+                        radius: 6
                         color: addMouse.containsMouse ? "#33b4befe" : "#1ab4befe"
                         border.width: 1
                         border.color: "#33b4befe"
@@ -210,7 +210,7 @@ PlasmoidItem {
                     Rectangle {
                         Layout.preferredWidth: 24
                         Layout.preferredHeight: 22
-                        radius: 7
+                        radius: 6
                         color: clrMouse.containsMouse ? "#33f38ba8" : "#18cdd6f4"
 
                         Text {
@@ -243,6 +243,7 @@ PlasmoidItem {
 
                 // Checklist interactive mode
                 ScrollView {
+                    id: checklist
                     visible: root.checklistMode
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -250,7 +251,7 @@ PlasmoidItem {
                     ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
 
                     ColumnLayout {
-                        width: parent.width
+                        width: checklist.availableWidth
                         spacing: 4
 
                         Repeater {
@@ -274,16 +275,16 @@ PlasmoidItem {
                                         visible: modelData.isTask
                                         width: 15
                                         height: 15
-                                        radius: 5
+                                        radius: 6
                                         color: modelData.checked ? "#a6e3a1" : "transparent"
-                                        border.width: 1.5
+                                        border.width: 1
                                         border.color: modelData.checked ? "#a6e3a1" : root.accentColor
                                         Text {
                                             anchors.centerIn: parent
                                             visible: modelData.checked
                                             text: "✓"
                                             color: "#11111b"
-                                            font.pixelSize: 10
+                                            font.pixelSize: 12
                                             font.bold: true
                                         }
                                     }
@@ -293,7 +294,7 @@ PlasmoidItem {
                                         text: modelData.body
                                         color: modelData.checked ? "#7f849c" : root.textColor
                                         font.family: "Nunito"
-                                        font.pixelSize: 12
+                                        font.pixelSize: 13
                                         font.bold: !modelData.isTask
                                         font.strikeout: modelData.checked
                                         wrapMode: Text.Wrap
@@ -366,14 +367,14 @@ PlasmoidItem {
                         text: editor.text.length === 0 ? "Kosong · klik untuk menulis" : (editor.text.split("\n").filter(function(l) { return l.trim().length > 0 }).length + " baris")
                         color: "#7f849c"
                         font.family: "Nunito"
-                        font.pixelSize: 10
+                        font.pixelSize: 12
                     }
                     Item { Layout.fillWidth: true }
                     Text {
                         text: root.dirty ? "menyimpan…" : "tersimpan"
                         color: root.dirty ? "#f9e2af" : "#7f849c"
                         font.family: "Nunito"
-                        font.pixelSize: 10
+                        font.pixelSize: 12
                     }
                 }
             }
