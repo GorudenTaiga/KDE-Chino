@@ -5,6 +5,7 @@ import re
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -21,7 +22,8 @@ SCRIPT = ROOT / "home/.local/bin/chino-heat-guard.py"
 def load():
     loader = SourceFileLoader("heat_guard", str(SCRIPT))
     module = importlib.util.module_from_spec(importlib.util.spec_from_loader("heat_guard", loader))
-    loader.exec_module(module)
+    with mock.patch.object(sys, "path", [str(SCRIPT.parent), *sys.path]):
+        loader.exec_module(module)
     return module
 
 

@@ -1,0 +1,15 @@
+[Unit]
+Description=Pengumpul kabar untuk maskot (RAM, backup, istirahat)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 %h/.local/bin/chino-watch.py
+# Kabar lama tidak boleh tertinggal di maskot.
+ExecStopPost=-/usr/bin/rm -f %t/chino/kabar.json
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=graphical-session.target

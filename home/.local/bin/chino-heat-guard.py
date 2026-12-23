@@ -5,12 +5,14 @@ Tidak ada yang ditutup atau dimatikan tanpa klik. Kipas manual dijaga terpisah o
 """
 import json
 import os
-import re
 import signal
 import subprocess
 import sys
 import time
 from pathlib import Path
+
+sys.dont_write_bytecode = True
+from chino_apps import APPS, folders, owners  # noqa: E402
 
 HOT = 100  # CPU melambat sendiri; laptop mati paksa di 110
 NEAR = 97  # CPU yang melambat berayun di sekitar 100, jadi hitungan baru diulang di bawah ini
@@ -22,7 +24,6 @@ SHARE = 0.25  # aplikasi yang memakai kurang dari ini bukan penyebab panasnya
 MEASURE = 1  # detik untuk membandingkan pemakaian CPU aplikasi
 
 SYS = Path("/sys")
-APPS = SYS / "fs/cgroup/user.slice/user-{0}.slice/user@{0}.service/app.slice".format(os.getuid())
 
 
 def read_temp() -> int:
@@ -69,9 +70,7 @@ def usage() -> dict:
         out["total"] = int((SYS / "fs/cgroup/cpu.stat").read_text().split()[1]), []
     except (OSError, ValueError, IndexError):
         pass
-    for folder in [*APPS.glob("app-*.scope"), *APPS.glob("app-*.service"), *APPS.glob("kitty-*.scope")]:
-        if folder.name.endswith("@autostart.service"):
-            continue  # berjalan di latar, tanpa jendela
+    for folder in folders(APPS):
         try:
             usec = int((folder / "cpu.stat").read_text().split()[1])
             out[folder.name] = usec, [int(p) for p in (folder / "cgroup.procs").read_text().split()]
@@ -80,34 +79,15 @@ def usage() -> dict:
     return out
 
 
-def app_name(unit: str) -> str:
-    """app-org.chromium.Chromium-123.scope -> Chromium"""
-    app = re.sub(r"^app-(flatpak-)?|(@[^@]*\.service|-\d+\.scope|\.service|\.scope)$", "", unit)
-    app = re.sub(r"\\x([0-9a-f]{2})", lambda m: chr(int(m[1], 16)), app)
-    home = os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share"
-    for data in (home, *(os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":")):
-        try:
-            for line in (Path(data) / f"applications/{app}.desktop").read_text().splitlines():
-                if line.startswith("Name="):
-                    return line[5:].strip()
-        except (OSError, UnicodeDecodeError):
-            pass
-    return app.rsplit(".", 1)[-1]
-
-
 def heaviest(before: dict, after: dict):
     """(nama, pid) aplikasi yang paling banyak memakai CPU di antara dua pembacaan.
 
     None jika penyebabnya bukan aplikasi, misalnya Docker, Ollama, atau Plasma sendiri."""
-    names = {unit: app_name(unit) for unit in after if unit.startswith("app-")}
-    owner = {pid: names[unit] for unit in names for pid in after[unit][1]}
     total, pids = {}, {}
-    for unit, (usec, members) in after.items():
-        # Isi terminal kitty ada di unit sendiri: kitty-<pid kitty>-<nomor>.scope
-        name = names.get(unit) or owner.get(int(re.match(r"kitty-(\d+)|", unit)[1] or 0))
-        if name:
-            total[name] = total.get(name, 0) + usec - before.get(unit, (usec,))[0]
-            pids.setdefault(name, []).extend(members)
+    for unit, name in owners({unit: members for unit, (_, members) in after.items()}).items():
+        usec, members = after[unit]
+        total[name] = total.get(name, 0) + usec - before.get(unit, (usec,))[0]
+        pids.setdefault(name, []).extend(members)
     name = max(total, key=total.get, default=None)
     whole = after["total"][0] - before["total"][0] if "total" in before and "total" in after else sum(total.values())
     return (name, sorted(pids[name])) if name and total[name] > 0 and total[name] >= SHARE * whole else None
