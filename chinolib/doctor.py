@@ -1,4 +1,5 @@
 """Pemeriksaan kesehatan laptop. Hanya membaca."""
+import os
 import shutil
 import subprocess
 from dataclasses import dataclass
@@ -71,6 +72,20 @@ def acer(root: Path = Path("/")) -> Check | None:
                 for name in root.glob("sys/class/hwmon/hwmon*/name"))
     return Check("Kontrol Acer", found, "mode dan kipas siap" if found else "driver Acer tidak membuka kendali kipas",
                  "reboot. Jika tetap sama, lihat: journalctl -k | grep acer_wmi")
+
+
+def boot(root: Path = Path("/")) -> Check | None:
+    """Boot Chino di partisi terpisah. Isinya hanya terbaca root, jadi yang dilihat adalah salinan asalnya."""
+    uki, kernel, target = root / "var/lib/chino/boot/arch-chino.efi", root / "boot/vmlinuz-linux", root / "boot/chino"
+    if not uki.exists():
+        return None
+    if not os.path.ismount(target):
+        return Check("Boot Chino", False, "partisi boot tidak terpasang, jadi pembaruan kernel tidak sampai ke sana", "sudo mount /boot/chino")
+    if uki.stat().st_ctime < kernel.stat().st_ctime:
+        return Check("Boot Chino", False, "berkas boot lebih lama dari kernel", "sudo mkinitcpio -P")
+    free = shutil.disk_usage(target).free
+    return Check("Boot Chino", free > 60 * 2**20, "siap" if free > 60 * 2**20 else f"ruang di partisi boot tinggal {free // 2**20} MB",
+                 "lihat isinya: sudo ls -R /boot/chino")
 
 
 def git(repo: Path) -> Check:

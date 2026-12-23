@@ -3,6 +3,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
 from collections import namedtuple
 from pathlib import Path
@@ -69,6 +70,29 @@ class DoctorTest(unittest.TestCase):
         self.bad(doctor.acer(self.tmp), "reboot")  # tanpa kendali kipas
         (hwmon / "pwm1").touch()
         self.assertTrue(doctor.acer(self.tmp).ok)
+
+    def test_boot(self):
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root)
+        self.assertIsNone(doctor.boot(root))  # belum dipasang: bukan masalah
+        for name in ("var/lib/chino/boot/arch-chino.efi", "boot/vmlinuz-linux", "boot/chino/x"):
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / "boot/vmlinuz-linux").write_text("kernel")
+        time.sleep(0.02)
+        uki = root / "var/lib/chino/boot/arch-chino.efi"
+        uki.write_text("uki")
+        os.utime(uki, (0, 0))  # mkinitcpio memberi tanggal tetap, jadi mtime tidak bisa dipakai
+        self.assertIn("tidak terpasang", doctor.boot(root).text)
+        with mock.patch("os.path.ismount", return_value=True):
+            self.assertTrue(doctor.boot(root).ok, doctor.boot(root).text)
+            with mock.patch("shutil.disk_usage", return_value=mock.Mock(free=20 * 2**20)):
+                self.assertIn("ruang", doctor.boot(root).text)
+            time.sleep(0.02)
+            (root / "boot/vmlinuz-linux").write_text("kernel baru")
+            late = doctor.boot(root)
+        self.assertFalse(late.ok)
+        self.assertIn("lebih lama dari kernel", late.text)
+        self.assertIn("mkinitcpio -P", late.fix)
 
     def test_services(self):
         self.fake("systemctl", 'for a; do l=$a; done\necho LoadState=loaded; echo UnitFileState=enabled; echo ConditionResult=yes\n'
