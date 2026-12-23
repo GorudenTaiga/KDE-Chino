@@ -96,6 +96,45 @@ class ThemeTest(unittest.TestCase):
             self.assertEqual(set(corners.values()), {0})
             self.assertEqual(attached, floating, mode)
 
+    def test_update_recolors_installed_panels(self):
+        """Pembaruan mempertahankan warna panel yang terpasang, jadi warna baru harus ditulis lagi sesuai tema."""
+        palette = json.loads((ROOT / "theme/palette.json").read_text())
+        for mode in ("mocha", "latte"):
+            self.install()
+            self.theme(mode)
+            for name in ("TopBar", "Dock"):
+                path = self.home / f".config/panel-colorizer/presets/Catppuccin-Chino-{name}/settings.json"
+                old = json.loads(path.read_text())
+                old["globalSettings"]["panel"]["normal"]["backgroundColor"]["alpha"] = 0.5
+                path.write_text(json.dumps(old, indent=2))
+            shutil.rmtree(self.home / ".config/panel-colorizer/presets/Catppuccin-Chino-TopBar-Menempel")
+            r = subprocess.run(["python3", ROOT / "chino", "apply", "--yes", "--only", "files"], env=self.env,
+                               capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            for name in ("TopBar", "TopBar-Menempel", "Dock"):
+                color = self.preset(name, self.home)["globalSettings"]["panel"]["normal"]["backgroundColor"]
+                self.assertEqual((color["custom"], color["alpha"]), (palette[mode]["panel_bg"], palette[mode]["panel_alpha"]), (mode, name))
+
+    @unittest.skipUnless(shutil.which("qml6"), "butuh qml6")
+    def test_theme_switch_keeps_attached_panel_square(self):
+        self.install()
+        script = self.tmp / "script.js"
+        (self.fake / "qdbus6").write_text(f"#!/bin/sh\nfor a; do :; done\nprintf %s \"$a\" > '{script}'\n")
+        self.theme("latte")
+        now = json.dumps({"panel": {"normal": {"radius": {"corner": {"topLeft": 0}}}}})
+        page = self.tmp / "uji.qml"
+        page.write_text("""import QtQuick
+Item { Component.onCompleted: {
+    var saved = {globalSettings: %s}
+    var w = {type: "luisbocanegra.panel.colorizer", readConfig: k => saved[k], writeConfig: (k, v) => { saved[k] = v }}
+    new Function("panels", "desktops", %s)(() => [{location: "top", widgets: () => [w]}], () => [])
+    var n = JSON.parse(saved.globalSettings).panel.normal
+    console.warn("HASIL " + n.radius.corner.topLeft + " " + n.backgroundColor.custom)
+    Qt.exit(0) } }""" % (json.dumps(now), json.dumps(script.read_text())))
+        r = subprocess.run(["qml6", page], env={**self.env, "QT_QPA_PLATFORM": "offscreen", "QT_FORCE_STDERR_LOGGING": "1"},
+                           capture_output=True, text=True, timeout=20)
+        self.assertIn("HASIL 0 #eff1f5", r.stderr)
+
     def test_panel_text_is_readable_over_white_wallpaper(self):
         mocha = json.loads((ROOT / "theme/palette.json").read_text())["mocha"]
 

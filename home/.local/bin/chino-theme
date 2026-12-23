@@ -89,6 +89,40 @@ def update_gtk_settings(path: Path, dark_val: str, gtk_theme: str, cursor_name: 
     path.write_text(txt, encoding="utf-8")
 
 
+def write_panel_presets(t: dict) -> tuple:
+    """Chino Frosted Glass + Sakura/Sapphire pastel border. Hanya menulis file, tanpa menyentuh Plasma."""
+    top_cfg = dock_cfg = None
+    if TOP_PRESET.is_file():
+        top_cfg = json.loads(TOP_PRESET.read_text(encoding="utf-8"))
+        gs = top_cfg["globalSettings"]
+        pn = gs["panel"]["normal"]
+        pn["blurBehind"] = True
+        pn["backgroundColor"]["custom"] = t["panel_bg"]
+        pn["backgroundColor"]["alpha"] = t["panel_alpha"]
+        pn["border"]["color"]["custom"] = t["top_border"]
+        wn = gs["widgets"]["normal"]
+        wn["blurBehind"] = True
+        wn["backgroundColor"]["custom"] = t["widget_bg"]
+        wn["backgroundColor"]["alpha"] = t["widget_alpha"]
+        wn["border"]["color"]["custom"] = t["widget_border"]
+        wn["border"]["color"]["alpha"] = 0.34
+        TOP_PRESET.write_text(json.dumps(top_cfg, indent=2), encoding="utf-8")
+        if ATTACHED_PRESET.is_file():
+            attached = json.loads(json.dumps(top_cfg))
+            corners = attached["globalSettings"]["panel"]["normal"]["radius"]["corner"]
+            corners.update(dict.fromkeys(corners, 0))
+            ATTACHED_PRESET.write_text(json.dumps(attached, indent=2), encoding="utf-8")
+    if DOCK_PRESET.is_file():
+        dock_cfg = json.loads(DOCK_PRESET.read_text(encoding="utf-8"))
+        pn = dock_cfg["globalSettings"]["panel"]["normal"]
+        pn["blurBehind"] = True
+        pn["backgroundColor"]["custom"] = t["panel_bg"]
+        pn["backgroundColor"]["alpha"] = t["panel_alpha"]
+        pn["border"]["color"]["custom"] = t["dock_border"]
+        DOCK_PRESET.write_text(json.dumps(dock_cfg, indent=2), encoding="utf-8")
+    return top_cfg, dock_cfg
+
+
 def apply_mode(mode: str, quiet: bool = False) -> None:
     t = THEMES[mode]
 
@@ -156,36 +190,8 @@ def apply_mode(mode: str, quiet: bool = False) -> None:
     sync_fastfetch(mode)
     sync_chromium(mode)
 
-    # 6. Panel Colorizer presets (Chino Frosted Glass + Sakura/Sapphire pastel border)
-    top_cfg = dock_cfg = None
-    if TOP_PRESET.is_file():
-        top_cfg = json.loads(TOP_PRESET.read_text(encoding="utf-8"))
-        gs = top_cfg["globalSettings"]
-        pn = gs["panel"]["normal"]
-        pn["blurBehind"] = True
-        pn["backgroundColor"]["custom"] = t["panel_bg"]
-        pn["backgroundColor"]["alpha"] = t["panel_alpha"]
-        pn["border"]["color"]["custom"] = t["top_border"]
-        wn = gs["widgets"]["normal"]
-        wn["blurBehind"] = True
-        wn["backgroundColor"]["custom"] = t["widget_bg"]
-        wn["backgroundColor"]["alpha"] = t["widget_alpha"]
-        wn["border"]["color"]["custom"] = t["widget_border"]
-        wn["border"]["color"]["alpha"] = 0.34
-        TOP_PRESET.write_text(json.dumps(top_cfg, indent=2), encoding="utf-8")
-        if ATTACHED_PRESET.is_file():
-            attached = json.loads(json.dumps(top_cfg))
-            corners = attached["globalSettings"]["panel"]["normal"]["radius"]["corner"]
-            corners.update(dict.fromkeys(corners, 0))
-            ATTACHED_PRESET.write_text(json.dumps(attached, indent=2), encoding="utf-8")
-    if DOCK_PRESET.is_file():
-        dock_cfg = json.loads(DOCK_PRESET.read_text(encoding="utf-8"))
-        pn = dock_cfg["globalSettings"]["panel"]["normal"]
-        pn["blurBehind"] = True
-        pn["backgroundColor"]["custom"] = t["panel_bg"]
-        pn["backgroundColor"]["alpha"] = t["panel_alpha"]
-        pn["border"]["color"]["custom"] = t["dock_border"]
-        DOCK_PRESET.write_text(json.dumps(dock_cfg, indent=2), encoding="utf-8")
+    # 6. Panel Colorizer presets
+    top_cfg, dock_cfg = write_panel_presets(t)
 
     # 7. Sync Panels + All Custom Chino Plasmoids + Dynamic Island live via Plasma JS
     top_js = json.dumps(json.dumps(top_cfg["globalSettings"])) if top_cfg else "null"
@@ -478,6 +484,9 @@ def main() -> None:
         sub = sys.argv[2].lower() if len(sys.argv) > 2 else "toggle"
         set_vesktop_blur(sub)
         return
+    if arg == "panel":  # dipakai chino apply setelah file baru dipasang
+        write_panel_presets(THEMES[current_mode()])
+        return
     if arg == "toggle":
         mode = "latte" if current_mode() == "mocha" else "mocha"
     elif arg == "auto":
@@ -488,7 +497,7 @@ def main() -> None:
     elif arg in THEMES:
         mode = arg
     else:
-        print("Usage: chino-theme [latte|mocha|toggle|auto|vesktop-blur <on|off|toggle|status>]")
+        print("Usage: chino-theme [latte|mocha|toggle|auto|panel|vesktop-blur <on|off|toggle|status>]")
         sys.exit(1)
     apply_mode(mode, quiet=(arg == "auto"))
 

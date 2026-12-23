@@ -54,169 +54,175 @@ PlasmoidItem {
         implicitWidth: 200
         implicitHeight: 230
         rotation: plasmoid.configuration.cardRotation
-        // Kartu digambar dua kali lebih besar lalu dikecilkan, supaya tepi yang miring halus. Fotonya ikut dua kali agar tetap tajam.
-        layer.enabled: true
-        layer.smooth: true
-        layer.textureSize: Qt.size(width * 2, height * 2)
 
-        DropShadow {
-            anchors.fill: frame
-            horizontalOffset: 0
-            verticalOffset: 4
-            radius: 14
-            samples: 25
-            color: "#33313244"
-            source: frame
-        }
-
-        Rectangle {
-            id: frame
+        Item {
+            id: canvas
             anchors.fill: parent
-            anchors.margins: 8
-            radius: 16
-            color: plasmoid.configuration.cardBgColor || "#eef6fb"
-            border.width: plasmoid.configuration.borderWidth > 0 ? plasmoid.configuration.borderWidth : 2
-            border.color: plasmoid.configuration.accentColor || "#74c7ec"
-            antialiasing: true
+            anchors.margins: -16  // ruang untuk bayangan
+            // Kartu digambar dua kali lebih besar lalu dikecilkan, supaya tepi yang miring halus. Fotonya ikut dua kali agar tetap tajam.
+            layer.enabled: true
+            layer.smooth: true
+            layer.textureSize: Qt.size(width * 2, height * 2)
 
-            ColumnLayout {
+            DropShadow {
+                anchors.fill: frame
+                horizontalOffset: 0
+                verticalOffset: 4
+                radius: 14
+                samples: 25
+                color: "#33313244"
+                source: frame
+            }
+
+            Rectangle {
+                id: frame
                 anchors.fill: parent
-                anchors.margins: 8
-                spacing: 6
+                anchors.margins: 24
+                radius: 16
+                color: plasmoid.configuration.cardBgColor || "#eef6fb"
+                border.width: plasmoid.configuration.borderWidth > 0 ? plasmoid.configuration.borderWidth : 2
+                border.color: plasmoid.configuration.accentColor || "#74c7ec"
+                antialiasing: true
 
-                Item {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    spacing: 6
 
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 11
-                        visible: root.useFit
-                        color: {
-                            var ac = Qt.color(plasmoid.configuration.accentColor || "#74c7ec")
-                            return Qt.rgba(ac.r, ac.g, ac.b, 0.14)
-                        }
-                    }
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
 
-                    Rectangle {
-                        id: maskRect
-                        anchors.fill: parent
-                        radius: 11
-                        visible: false
-                    }
-
-                    Image {
-                        id: photo
-                        anchors.fill: parent
-                        anchors.margins: root.useFit ? 4 : 0
-                        source: root.activeImage
-                        sourceSize.width: 480
-                        sourceSize.height: 480
-                        fillMode: root.useFit ? Image.PreserveAspectFit : Image.PreserveAspectCrop
-                        smooth: true
-                        asynchronous: true
-                        cache: !root.isMediaPlaying
-                        layer.enabled: true
-                        layer.textureSize: Qt.size(width * 2, height * 2)
-                        layer.effect: OpacityMask {
-                            maskSource: maskRect
-                        }
-                    }
-
-                    // Soft subtle pastel sheen border on photo
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 11
-                        color: "transparent"
-                        border.width: 1
-                        border.color: "#40ffffff"
-                    }
-
-                    // Toggle Fit/Crop mode on hover (great for transparent sprite cutouts!)
-                    Rectangle {
-                        anchors.top: parent.top
-                        anchors.left: parent.left
-                        anchors.margins: 6
-                        width: 22
-                        height: 22
-                        radius: 11
-                        visible: !root.isMediaPlaying && cardHover.containsMouse
-                        color: root.useFit ? "#cc74c7ec" : "#aa1e1e2e"
-                        border.width: 1
-                        border.color: "#66ffffff"
-                        z: 5
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: root.useFit ? "⤢" : "⊞"
-                            color: root.useFit ? "#11111b" : "#cdd6f4"
-                            font.pixelSize: 12
-                            font.bold: true
-                        }
-                        MouseArea {
+                        Rectangle {
                             anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                if (root.fitMode === "auto") plasmoid.configuration.fitMode = root.useFit ? "crop" : "fit"
-                                else if (root.fitMode === "fit") plasmoid.configuration.fitMode = "crop"
-                                else plasmoid.configuration.fitMode = "auto"
+                            radius: 11
+                            visible: root.useFit
+                            color: {
+                                var ac = Qt.color(plasmoid.configuration.accentColor || "#74c7ec")
+                                return Qt.rgba(ac.r, ac.g, ac.b, 0.14)
+                            }
+                        }
+
+                        Rectangle {
+                            id: maskRect
+                            anchors.fill: parent
+                            radius: 11
+                            visible: false
+                        }
+
+                        Image {
+                            id: photo
+                            anchors.fill: parent
+                            anchors.margins: root.useFit ? 4 : 0
+                            source: root.activeImage
+                            sourceSize.width: 480
+                            sourceSize.height: 480
+                            fillMode: root.useFit ? Image.PreserveAspectFit : Image.PreserveAspectCrop
+                            smooth: true
+                            asynchronous: true
+                            cache: !root.isMediaPlaying
+                            layer.enabled: true
+                            layer.textureSize: Qt.size(width * 2, height * 2)
+                            layer.effect: OpacityMask {
+                                maskSource: maskRect
+                            }
+                        }
+
+                        // Soft subtle pastel sheen border on photo
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: 11
+                            color: "transparent"
+                            border.width: 1
+                            border.color: "#40ffffff"
+                        }
+
+                        // Toggle Fit/Crop mode on hover (great for transparent sprite cutouts!)
+                        Rectangle {
+                            anchors.top: parent.top
+                            anchors.left: parent.left
+                            anchors.margins: 6
+                            width: 22
+                            height: 22
+                            radius: 11
+                            visible: !root.isMediaPlaying && cardHover.containsMouse
+                            color: root.useFit ? "#cc74c7ec" : "#aa1e1e2e"
+                            border.width: 1
+                            border.color: "#66ffffff"
+                            z: 5
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: root.useFit ? "⤢" : "⊞"
+                                color: root.useFit ? "#11111b" : "#cdd6f4"
+                                font.pixelSize: 12
+                                font.bold: true
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    if (root.fitMode === "auto") plasmoid.configuration.fitMode = root.useFit ? "crop" : "fit"
+                                    else if (root.fitMode === "fit") plasmoid.configuration.fitMode = "crop"
+                                    else plasmoid.configuration.fitMode = "auto"
+                                }
+                            }
+                        }
+
+                        // Toggle "Follow Now Playing" badge (visible on hover or when active)
+                        Rectangle {
+                            anchors.top: parent.top
+                            anchors.right: parent.right
+                            anchors.margins: 6
+                            width: 22
+                            height: 22
+                            radius: 11
+                            visible: cardHover.containsMouse || plasmoid.configuration.followMedia
+                            color: plasmoid.configuration.followMedia ? "#cc74c7ec" : "#aa1e1e2e"
+                            border.width: 1
+                            border.color: "#66ffffff"
+                            z: 5
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: "♪"
+                                color: plasmoid.configuration.followMedia ? "#11111b" : "#cdd6f4"
+                                font.pixelSize: 12
+                                font.bold: true
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: plasmoid.configuration.followMedia = !plasmoid.configuration.followMedia
                             }
                         }
                     }
 
-                    // Toggle "Follow Now Playing" badge (visible on hover or when active)
-                    Rectangle {
-                        anchors.top: parent.top
-                        anchors.right: parent.right
-                        anchors.margins: 6
-                        width: 22
-                        height: 22
-                        radius: 11
-                        visible: cardHover.containsMouse || plasmoid.configuration.followMedia
-                        color: plasmoid.configuration.followMedia ? "#cc74c7ec" : "#aa1e1e2e"
-                        border.width: 1
-                        border.color: "#66ffffff"
-                        z: 5
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: "♪"
-                            color: plasmoid.configuration.followMedia ? "#11111b" : "#cdd6f4"
-                            font.pixelSize: 12
-                            font.bold: true
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: plasmoid.configuration.followMedia = !plasmoid.configuration.followMedia
-                        }
+                    Text {
+                        Layout.fillWidth: true
+                        Layout.bottomMargin: 2
+                        text: root.activeCaption
+                        horizontalAlignment: Text.AlignHCenter
+                        elide: Text.ElideRight
+                        color: plasmoid.configuration.captionColor || "#313244"
+                        font.family: "Nunito"
+                        font.pixelSize: 13
+                        font.bold: true
                     }
                 }
 
-                Text {
-                    Layout.fillWidth: true
-                    Layout.bottomMargin: 2
-                    text: root.activeCaption
-                    horizontalAlignment: Text.AlignHCenter
-                    elide: Text.ElideRight
-                    color: plasmoid.configuration.captionColor || "#313244"
-                    font.family: "Nunito"
-                    font.pixelSize: 13
-                    font.bold: true
+                HoverHandler {
+                    id: cardHover
                 }
-            }
 
-            HoverHandler {
-                id: cardHover
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                z: -1
-                cursorShape: root.imageList.length > 1 ? Qt.PointingHandCursor : Qt.ArrowCursor
-                onClicked: {
-                    if (!root.isMediaPlaying && root.imageList.length > 1) {
-                        root.currentIndex = (root.currentIndex + 1) % root.imageList.length
+                MouseArea {
+                    anchors.fill: parent
+                    z: -1
+                    cursorShape: root.imageList.length > 1 ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onClicked: {
+                        if (!root.isMediaPlaying && root.imageList.length > 1) {
+                            root.currentIndex = (root.currentIndex + 1) % root.imageList.length
+                        }
                     }
                 }
             }

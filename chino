@@ -118,6 +118,9 @@ def cmd_apply(args) -> int:
     backup = backup_dir()
     try:
         files.apply(changes, backup)
+        if any("/panel-colorizer/presets/" in str(c.entry.dst) or c.entry.dst.name == "palette.json" for c in changes):
+            # Warna panel yang terpasang dipertahankan saat memasang, jadi ditulis ulang sesuai tema yang dipakai.
+            subprocess.run([sys.executable, HOME / ".local/bin/chino-theme", "panel"], check=True)
         kde.apply(settings, backup, HOME)
         if moved:
             apply_layout(data, backup, reset=False)
@@ -135,8 +138,8 @@ def cmd_apply(args) -> int:
               f"  systemctl --user daemon-reload && systemctl --user restart {' '.join(units)}")
     if settings:
         print("Pengaturan KDE berlaku sepenuhnya setelah login ulang.")
-    elif not moved and any("/plasma/plasmoids/" in n for n in names):
-        print("Widget berubah dan tampil setelah login ulang, atau jalankan: "
+    elif not moved and any("/plasma/plasmoids/" in n or "/panel-colorizer/" in n or n.endswith("/palette.json") for n in names):
+        print("Widget atau panel berubah dan tampil setelah login ulang, atau jalankan: "
               "systemctl --user restart plasma-plasmashell")
     return 0
 

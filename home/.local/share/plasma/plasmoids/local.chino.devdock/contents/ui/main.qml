@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasmoid
 
@@ -129,9 +130,6 @@ PlasmoidItem {
             onClicked: root.expanded = !root.expanded
         }
     }
-
-    // Slider tanpa stepSize supaya tidak digambari garis-garis kecil. Nilainya tetap kelipatan 5.
-    function step5(value) { return Math.round(value / 5) * 5 }
 
     fullRepresentation: Rectangle {
         Layout.preferredWidth: 420
@@ -350,13 +348,14 @@ PlasmoidItem {
                         Slider {
                             id: laptopSlider
                             Layout.fillWidth: true
-                            from: 5; to: 100
+                            from: 5; to: 100; stepSize: 5
+                            Kirigami.StyleHints.tickMarkStepSize: -1  // tanpa garis-garis kecil
                             value: root.laptopBrightness >= 0 ? root.laptopBrightness : 60
-                            onMoved: root.laptopBrightness = root.step5(value)
-                            onPressedChanged: if (!pressed) root.runHelper("brightness_laptop " + root.step5(value), "bright_l")
+                            onMoved: root.laptopBrightness = Math.round(value)
+                            onPressedChanged: if (!pressed) root.runHelper("brightness_laptop " + Math.round(value), "bright_l")
                         }
                         Text {
-                            text: root.step5(laptopSlider.value) + "%"
+                            text: Math.round(laptopSlider.value) + "%"
                             color: root.textColor
                             font.family: "JetBrainsMono Nerd Font"
                             font.pixelSize: 12
@@ -379,13 +378,14 @@ PlasmoidItem {
                         Slider {
                             id: extSlider
                             Layout.fillWidth: true
-                            from: 0; to: 100
+                            from: 0; to: 100; stepSize: 5
+                            Kirigami.StyleHints.tickMarkStepSize: -1  // tanpa garis-garis kecil
                             value: root.ddcBrightness >= 0 ? root.ddcBrightness : 70
-                            onMoved: root.ddcBrightness = root.step5(value)
-                            onPressedChanged: if (!pressed) root.runHelper("brightness_ext " + root.step5(value), "bright_e")
+                            onMoved: root.ddcBrightness = Math.round(value)
+                            onPressedChanged: if (!pressed) root.runHelper("brightness_ext " + Math.round(value), "bright_e")
                         }
                         Text {
-                            text: root.step5(extSlider.value) + "%"
+                            text: Math.round(extSlider.value) + "%"
                             color: root.textColor
                             font.family: "JetBrainsMono Nerd Font"
                             font.pixelSize: 12

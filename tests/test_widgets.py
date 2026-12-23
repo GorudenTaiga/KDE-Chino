@@ -76,6 +76,16 @@ class WidgetTest(unittest.TestCase):
             width = re.search(r"border\.width: (.*)", head)
             self.assertIn(width and width.group(1), (None, "imgDropArea.containsDrag ? 1 : 0"), name)
 
+    def test_photo_shadow_is_not_cut(self):
+        """Gambar yang dihaluskan harus lebih besar dari bayangannya: offset 4 + kabur 14."""
+        (qml,) = tracked("*local.chino.photocard/contents/ui/main.qml")
+        text = qml.read_text()
+        canvas = re.search(r"id: canvas\n.*?anchors\.margins: -(\d+)", text, re.S)
+        frame = re.search(r"id: frame\n.*?anchors\.margins: (\d+)", text, re.S)
+        self.assertIsNotNone(canvas)
+        self.assertGreaterEqual(int(frame.group(1)), 18)
+        self.assertEqual(int(frame.group(1)) - int(canvas.group(1)), 8)  # letak bingkai tidak bergeser
+
     def test_scrolled_lists_fill_their_width(self):
         """parent.width di dalam ScrollView adalah lebar isinya, sehingga tombol di kanan tidak sejajar."""
         for f in tracked("*local.chino.*/*.qml"):
@@ -109,6 +119,33 @@ class WidgetTest(unittest.TestCase):
             errors = {line[:300] for line in s.output().splitlines()
                       if "/plasmoids/" in line and ("Error" in line or "is not a type" in line or "error" in line)}
         self.assertEqual(errors, set())
+
+
+@unittest.skipUnless(shutil.which("qml6"), "butuh qml6")
+class BrightnessSliderTest(unittest.TestCase):
+    def test_moves_by_five_without_tick_marks(self):
+        """Tanpa stepSize satu tekanan tombol hanya menggeser 0,1, jadi kecerahan tidak pernah berubah."""
+        source = (ROOT / "home/.local/share/plasma/plasmoids/local.chino.devdock/contents/ui/main.qml").read_text()
+        sliders = re.findall(r"^( +)(Slider \{\n.*?\n)\1\}", source, re.S | re.M)
+        self.assertEqual(len(sliders), 2)
+        with tempfile.TemporaryDirectory() as tmp:
+            page = Path(tmp) / "uji.qml"
+            page.write_text("""import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+Item { id: root
+    property int laptopBrightness: 60
+    property int ddcBrightness: 60
+    function runHelper() {}
+    ColumnLayout { id: all; %s }
+    Component.onCompleted: { for (const s of all.children) {
+        s.increase(); s.increase(); s.increase()
+        console.warn("HASIL " + s.value + " " + s.Kirigami.StyleHints.tickMarkStepSize) }
+        Qt.exit(0) } }""" % "\n".join(body + "}" for _, body in sliders))
+            env = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "QT_FORCE_STDERR_LOGGING": "1"}
+            r = subprocess.run(["qml6", page], env=env, capture_output=True, text=True, timeout=20)
+        self.assertEqual(r.stderr.count("HASIL 75 -1"), 2, r.stderr)
 
 
 @unittest.skipUnless(shutil.which("qml6"), "butuh qml6")
