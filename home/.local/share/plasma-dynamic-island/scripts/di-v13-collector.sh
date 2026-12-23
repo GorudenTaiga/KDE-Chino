@@ -39,9 +39,12 @@ write_json() {
     if [[ "${WRITTEN[$path]:-}" == "$body" && -f "$path" ]]; then
         return
     fi
-    printf '%s\n' "$body" > "$tmp"
-    mv -f "$tmp" "$path"
-    WRITTEN[$path]=$body
+    # On a full disk, keep the old file and try again on the next tick.
+    if printf '%s\n' "$body" > "$tmp" && mv -f "$tmp" "$path"; then
+        WRITTEN[$path]=$body
+    else
+        rm -f "$tmp"
+    fi
 }
 
 # Parse DI_USER_NAME from the env file. Grep-parsed, never sourced, so a

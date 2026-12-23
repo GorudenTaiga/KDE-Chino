@@ -55,6 +55,23 @@ class CollectorTest(unittest.TestCase):
     def cache(self, name):
         return json.loads((self.home / f".cache/dynamic-island-{name}.json").read_text())
 
+    def test_full_disk_keeps_old_file_and_recovers(self):
+        """Batas ukuran file 0 membuat setiap penulisan gagal, seperti disk penuh."""
+        function = SCRIPT.read_text().split("write_json() {", 1)[1].split("\n}\n", 1)[0]
+        path = self.tmp / "status.json"
+        code = f"""set -euo pipefail; declare -A WRITTEN=()
+write_json() {{{function}
+}}
+write_json "{path}" lama
+trap '' XFSZ; ulimit -S -f 0
+write_json "{path}" baru 2>/dev/null
+cat "{path}"
+ulimit -S -f unlimited
+write_json "{path}" baru
+cat "{path}"; ls "{self.tmp}" | grep -c status"""
+        r = subprocess.run(["bash", "-c", code], capture_output=True, text=True)
+        self.assertEqual(r.stdout.split(), ["lama", "baru", "1"], r.stderr)
+
     def test_ollama_without_model_is_not_called(self):
         self.process(100, "ollama")
         self.process(200, "bash", "300 ")

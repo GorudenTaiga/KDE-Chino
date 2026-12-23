@@ -1,4 +1,5 @@
 import QtQuick
+import org.kde.kwindowsystem
 import org.kde.taskmanager as TaskManager
 
 // `covered` bernilai true jika jendela maximize atau layar penuh menutupi desktop di layar ini.
@@ -6,7 +7,9 @@ Item {
     id: root
 
     property rect screenGeometry
-    property bool covered: false
+    // "Tampilkan desktop" menyembunyikan jendela tanpa meminimalkannya.
+    readonly property bool covered: hasCover && !KWindowSystem.showingDesktop
+    property bool hasCover: false
 
     TaskManager.ActivityInfo { id: activityInfo }
 
@@ -22,8 +25,9 @@ Item {
         screenGeometry: root.screenGeometry
         filterByScreen: true
         filterMinimized: true
-        onDataChanged: check.restart()
-        onCountChanged: check.restart()
+        // Bukan restart(): judul yang terus berubah akan menunda pemeriksaan selamanya.
+        onDataChanged: check.start()
+        onCountChanged: check.start()
     }
 
     // Satu perubahan jendela mengirim banyak sinyal sekaligus.
@@ -38,7 +42,7 @@ Item {
                 found = !!(tasks.data(task, TaskManager.AbstractTasksModel.IsMaximized)
                         || tasks.data(task, TaskManager.AbstractTasksModel.IsFullScreen))
             }
-            root.covered = found
+            root.hasCover = found
         }
     }
 }

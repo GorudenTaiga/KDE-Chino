@@ -1,7 +1,9 @@
 """Aturan untuk file widget dan script yang dilacak repo."""
 import json
+import os
 import shutil
 import subprocess
+import tempfile
 import time
 import unittest
 import xml.etree.ElementTree as ET
@@ -67,6 +69,51 @@ class WidgetTest(unittest.TestCase):
         self.assertEqual(errors, set())
 
 
+@unittest.skipUnless(shutil.which("qml6"), "butuh qml6")
+class OllamaStarterTest(unittest.TestCase):
+    """Teks status di popup AI, dengan bridge palsu yang menjawab saat disuruh."""
+    COMPONENT = ROOT / "home/.local/share/plasma/plasmoids/local.chino.ai/contents/ui"
+
+    def run_steps(self, steps):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "uji.qml"
+            path.write_text("""import QtQuick
+import "file://%s"
+Item {
+    property var waiting: []
+    function reply(i, status, body) { waiting[i]({status: status, responseText: JSON.stringify(body)}) }
+    function say(text) { console.log("HASIL " + text) }
+    OllamaStarter {
+        id: starter
+        provider: "ollama"
+        request: function(method, path, body, done) { say(method + " " + path); waiting.push(done) }
+        onFinished: say("selesai")
+    }
+    Component.onCompleted: { %s; Qt.exit(0) }
+}""" % (self.COMPONENT, "; ".join(steps)))
+            env = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "QT_FORCE_STDERR_LOGGING": "1"}
+            r = subprocess.run(["qml6", str(path)], env=env, capture_output=True, text=True, timeout=20)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return [line.split("HASIL ", 1)[1] for line in r.stderr.splitlines() if "HASIL " in line]
+
+    def test_waiting_text_until_started(self):
+        self.assertEqual(self.run_steps([
+            "starter.start()", "say(starter.status)",
+            'reply(0, 200, {ok: true, started: true, error: ""})', 'say("[" + starter.status + "]")',
+        ]), ["POST /ollama/start", "Menyalakan Ollama...", "selesai", "[]"])
+
+    def test_refusal_is_shown(self):
+        self.assertEqual(self.run_steps([
+            "starter.start()", 'reply(0, 200, {ok: false, started: false, error: "Ollama mati"})', "say(starter.status)",
+        ]), ["POST /ollama/start", "selesai", "Ollama mati"])
+
+    def test_late_reply_is_ignored_after_switching_provider(self):
+        self.assertEqual(self.run_steps([
+            "starter.start()", 'starter.provider = "openrouter"', "starter.start()",
+            'reply(0, 200, {ok: false, started: false, error: "Ollama mati"})', 'say("[" + starter.status + "]")',
+        ]), ["POST /ollama/start", "[]"])
+
+
 @unittest.skipUnless(plasma_session.available(), "butuh Plasma")
 class CpuTest(unittest.TestCase):
     """Widget yang diam tidak boleh terus menggambar. Batasnya longgar: bergerak sekitar 3%, diam 0%."""
@@ -83,6 +130,21 @@ class CpuTest(unittest.TestCase):
             self.assertLess(self.cpu(s), self.LIMIT)
             window.terminate()
             self.assertGreater(self.cpu(s), self.LIMIT)
+
+    def test_mascot_moves_while_showing_desktop(self):
+        """"Tampilkan desktop" menyembunyikan jendela tanpa meminimalkannya."""
+        with ukur_widget.session(ukur_widget.arrangement(lambda n: "mascot" in n)) as s:
+            s.open_window("Maximized")
+            self.assertLess(self.cpu(s), self.LIMIT)
+            s.toggle_show_desktop()
+            self.assertGreater(self.cpu(s), self.LIMIT)
+            s.toggle_show_desktop()
+            self.assertLess(self.cpu(s), self.LIMIT)
+
+    def test_mascot_stops_under_window_with_busy_title(self):
+        with ukur_widget.session(ukur_widget.arrangement(lambda n: "mascot" in n)) as s:
+            s.open_window("Maximized", busy_title=True)
+            self.assertLess(self.cpu(s), self.LIMIT)
 
     def test_mascot_ignores_window_on_other_screen(self):
         data = ukur_widget.arrangement(lambda n: "mascot" in n, screens=2)

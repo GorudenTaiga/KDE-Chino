@@ -84,12 +84,19 @@ class PlasmaSession:
             return code == 0 and out.strip().isdigit() and int(out) >= self.outputs
         self._wait(ready, "plasmashell")
 
-    def open_window(self, visibility: str):
+    def toggle_show_desktop(self):
+        # Lewat pintasan, bukan showDesktop: KWin membatalkannya begitu pemanggil D-Bus-nya selesai.
+        subprocess.run(["qdbus6", "org.kde.kglobalaccel", "/component/kwin",
+                        "org.kde.kglobalaccel.Component.invokeShortcut", "Show Desktop"],
+                       env=self.env, check=True, capture_output=True, timeout=10)
+
+    def open_window(self, visibility: str, busy_title: bool = False):
         """Jendela kosong di layar pertama, misalnya "Maximized" atau "FullScreen"."""
         path = self.tmp / f"jendela-{visibility}.qml"
         path.write_text(f"""import QtQuick
 import QtQuick.Window
-Window {{ visibility: Window.{visibility}; color: "gray"; title: "uji" }}
+Window {{ visibility: Window.{visibility}; color: "gray"; id: w; title: "uji"
+    Timer {{ interval: 50; repeat: true; running: {str(busy_title).lower()}; onTriggered: w.title = "uji " + Date.now() }} }}
 """)
         return self._start("qml6", str(path))
 
