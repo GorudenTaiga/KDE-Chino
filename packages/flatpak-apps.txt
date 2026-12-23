@@ -1,3 +1,0 @@
-com.dbxio.dbx
-org.kde.konsole
-org.localsend.localsend_app

@@ -1,0 +1,118 @@
+"""`chino system` dan `chino install` dengan program palsu; tidak ada sudo atau systemd asli yang dipanggil."""
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SERVICE = """#!/bin/sh
+echo "systemctl $*" >> "$LOG"
+case "$*" in
+  *show*) for a; do last=$a; done
+     case "$last" in tidak-ada*) echo LoadState=not-found; exit;; esac
+     echo LoadState=loaded; echo UnitFileState=enabled; echo ConditionResult=yes
+     if [ "$last" = "$DOWN" ] ; then echo ActiveState=failed; else echo ActiveState=active; fi;;
+esac
+"""
+
+
+class SystemTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.repo, self.root, self.home, self.bin = (self.tmp / n for n in ("repo", "akar", "rumah", "bin"))
+        for d in (self.repo, self.root, self.home, self.bin):
+            d.mkdir()
+        shutil.copy(ROOT / "chino", self.repo)
+        shutil.copytree(ROOT / "chinolib", self.repo / "chinolib", ignore=shutil.ignore_patterns("__pycache__"))
+        (self.repo / "manifest.toml").write_text(
+            '[services]\nuser = ["satu.service"]\nsystem = ["earlyoom", "tidak-ada"]\nnvidia = []\n')
+        self.put("system/etc/default/earlyoom", "baru\n")
+        self.put("system/etc/systemd/zram-generator.conf", "zram\n")
+        self.put("home/.config/a", "a\n")
+        self.put("packages/inti.txt", "kitty\naur/gagal\naur/sukses\n")
+        self.log = self.tmp / "log"
+        self.log.touch()
+        self.fake("systemctl", SERVICE)
+        self.fake("sudo", '#!/bin/sh\necho "sudo $*" >> "$LOG"\nexec "$@"\n')
+        self.fake("id", "#!/bin/sh\necho kelompok docker\n")
+        self.fake("pacman", '#!/bin/sh\necho "pacman $*" >> "$LOG"\n')
+        self.fake("yay", '#!/bin/sh\necho "yay $*" >> "$LOG"\ncase "$*" in *gagal*) exit 1;; esac\n')
+        for name in ("firewall-cmd", "sysctl", "chsh", "uv", "nvim", "code", "flatpak", "modprobe", "usermod"):
+            self.fake(name, f'#!/bin/sh\necho "{name} $*" >> "$LOG"\n')
+
+    def put(self, name, text):
+        path = self.repo / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    def fake(self, name, text):
+        (self.bin / name).write_text(text)
+        (self.bin / name).chmod(0o755)
+
+    def chino(self, *args, answer="", down=""):
+        env = {"PATH": f"{self.bin}:/usr/bin", "HOME": str(self.home), "LANG": "C.UTF-8", "LOG": str(self.log), "DOWN": down,
+               "SHELL": "/usr/bin/zsh", "USER": "uji", "CHINO_ROOT": str(self.root), "PYTHONDONTWRITEBYTECODE": "1"}
+        r = subprocess.run([self.repo / "chino", *args], env=env, input=answer, capture_output=True, text=True)
+        return r.returncode, r.stdout + r.stderr
+
+    def test_system_dry_run_needs_no_sudo(self):
+        code, out = self.chino("system", "--dry-run")
+        self.assertEqual(code, 0, out)
+        self.assertIn("etc/default/earlyoom", out)
+        self.assertNotIn("sudo", self.log.read_text())
+        self.assertFalse((self.root / "etc").exists())
+
+    def test_system_installs_backs_up_and_restarts(self):
+        old = self.root / "etc/default/earlyoom"
+        old.parent.mkdir(parents=True)
+        old.write_text("lama\n")
+        code, out = self.chino("system", "--yes")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(old.read_text(), "baru\n")
+        self.assertEqual(old.stat().st_mode & 0o777, 0o644)
+        (saved,) = (self.home / ".local/state/chino/backup").rglob("earlyoom")
+        self.assertEqual(saved.read_text(), "lama\n")
+        log = self.log.read_text()
+        self.assertIn("sudo systemctl restart earlyoom", log)
+        self.assertIn("--add-service=kdeconnect", log)
+        self.assertIn("--add-port=53317/udp", log)
+        self.assertNotIn("swapoff", log)
+        self.assertIn("reboot", out)
+        self.assertIn("tidak-ada", out)
+
+    def test_system_stops_when_service_stays_down(self):
+        code, out = self.chino("system", "--yes", down="earlyoom")
+        self.assertEqual(code, 1, out)
+        self.assertIn("earlyoom", out.splitlines()[-1])
+
+    def test_system_refuses_without_answer(self):
+        code, out = self.chino("system", answer="n\n")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("sudo", self.log.read_text())
+
+    def test_install_continues_after_failed_aur_package(self):
+        code, out = self.chino("install", "--yes")
+        self.assertEqual(code, 1, out)
+        log = self.log.read_text()
+        self.assertIn("pacman -Syu --needed --noconfirm kitty", log)
+        self.assertLess(log.index("yay -S --needed --noconfirm gagal"), log.index("yay -S --needed --noconfirm sukses"))
+        self.assertIn("systemctl --user enable --now satu.service", log)
+        self.assertEqual((self.home / ".config/a").read_text(), "a\n")
+        end = out[out.index("Yang gagal"):]
+        self.assertIn("gagal", end)
+        self.assertNotIn("sukses", end)
+        self.assertIn("chino system", out)
+
+    def test_install_dry_run_changes_nothing(self):
+        code, out = self.chino("install", "--dry-run")
+        self.assertEqual(code, 0, out)
+        self.assertIn("kitty", out)
+        self.assertNotRegex(self.log.read_text(), "sudo|yay|enable")
+        self.assertFalse((self.home / ".config").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -175,3 +175,5 @@ user = [
     "chino-backup.timer",
 ]
 system = ["docker", "earlyoom", "firewalld", "thermald", "power-profiles-daemon", "bluetooth", "paccache.timer"]
+# Hanya dinyalakan jika driver NVIDIA terpasang.
+nvidia = ["nvidia-suspend", "nvidia-hibernate", "nvidia-resume"]

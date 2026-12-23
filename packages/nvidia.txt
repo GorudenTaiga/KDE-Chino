@@ -1,0 +1,7 @@
+# Hanya untuk laptop dengan GPU NVIDIA. Lewati dengan: chino install --tanpa nvidia
+# Satu nama per baris. aur/ dan flatpak/ menandai sumbernya.
+# Path di kolom kedua: paket dilewati jika path itu sudah ada.
+nvidia-open
+libva-nvidia-driver
+nvtop
+ollama-cuda

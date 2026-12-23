@@ -4,6 +4,8 @@ import argparse
 import json
 import os
 import pwd
+import re
+import shutil
 import subprocess
 import sys
 import time
@@ -12,10 +14,11 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO))
 
-from chinolib import files, kde, layout, manifest  # noqa: E402
+from chinolib import files, kde, layout, manifest, packages, system  # noqa: E402
 from chinolib.errors import ChinoError  # noqa: E402
 
 HOME = Path.home()
+ROOT = Path(os.environ.get("CHINO_ROOT", "/"))  # diganti oleh tes
 KDE_JSON = REPO / "layout/kde.json"
 PLASMA_JSON = REPO / "layout/plasma.json"
 SHELL = "plasma-plasmashell.service"
@@ -133,6 +136,108 @@ def cmd_apply(args) -> int:
     return 0
 
 
+def cmd_system(args) -> int:
+    m = manifest.load(REPO)
+    changes = files.diff(m.system_entries(ROOT), [])
+    services = m.data["services"]["system"]
+    nvidia = [n for n in m.data["services"]["nvidia"] if system.unit(n).get("LoadState") == "loaded"]
+    off = [(n, p) for n in services + nvidia if (p := system.problem(n))]
+    for c in changes:
+        print(files.describe(c, args.detail))
+    for name, p in off:
+        print(f"  layanan {name}: {p}")
+    if shutil.which("docker") and not system.in_docker_group():
+        print("  pengguna belum masuk grup docker")
+    if not changes and not off:
+        print("File dan layanan sudah sama dengan repo.")
+    if args.dry_run:
+        return 0
+    if not (args.yes or confirm("Terapkan, dan buka port KDE Connect dan LocalSend di firewall? (memakai sudo)")):
+        return 0
+    backup = backup_dir()
+    try:
+        notes = system.apply(changes, services + nvidia, os.environ.get("USER") or pwd.getpwuid(os.getuid()).pw_name,
+                             ROOT, backup)
+    finally:
+        if backup.is_dir():
+            print(f"Versi lama disimpan di {backup}")
+    print("\n".join([*notes, "Selesai."]))
+    return 0
+
+
+def cmd_install(args) -> int:
+    m = manifest.load(REPO)
+    skip = [g for g in args.tanpa.split(",") if g]
+    wanted = packages.missing(REPO / "packages", HOME, skip)
+    print(f"{len(wanted)} paket belum terpasang: {' '.join(map(str, wanted)) or '-'}")
+    print("Setelah itu: file dan pengaturan KDE, susunan panel, service pengguna, tema Vesktop dan Chromium, "
+          "plugin Neovim, aider, ekstensi Code, dan zsh sebagai shell.")
+    if args.dry_run or not (args.yes or confirm("Mulai? (password sudo akan diminta)")):
+        return 0
+    failed = []
+
+    def step(name, action) -> None:
+        print(f"\n==> {name}", flush=True)
+        try:
+            ok = action() if callable(action) else subprocess.run(list(map(str, action))).returncode == 0
+        except (OSError, ChinoError) as e:
+            print(f"GAGAL: {e}", file=sys.stderr)
+            ok = False
+        if ok is False:
+            failed.append(name)
+
+    for name, action in packages.install_steps(wanted):
+        step(name, action)
+
+    def chino(*words):
+        return lambda: subprocess.run([sys.executable, __file__, *words, *(["--yes"] if args.yes else [])]).returncode == 0
+
+    step("file", lambda: subprocess.run([sys.executable, __file__, "apply", "--yes", "--only", "files"]).returncode == 0)
+    if KDE_JSON.is_file():
+        step("pengaturan KDE", lambda: subprocess.run([sys.executable, __file__, "apply", "--yes", "--only", "kde"]).returncode == 0)
+    panels = PLASMA_JSON.is_file() and (HOME / ".config" / layout.APPLETS).is_file()
+    if panels:
+        step("susunan panel", chino("layout", "apply", "--reset"))
+    step("daftar service", ["systemctl", "--user", "daemon-reload"])
+    for name in m.data["services"]["user"]:
+        step(name, ["systemctl", "--user", "enable", "--now", name])
+    for script in (REPO / "tools/build-vesktop-theme.py", REPO / "tools/build-chromium-theme.py",
+                   HOME / ".local/bin/build-zsh-cmd-clues.py"):
+        if script.is_file():
+            step(script.name, [sys.executable, script])
+    if shutil.which("nvim"):
+        step("plugin Neovim", ["nvim", "--headless", "+Lazy! restore", "+qa"])
+    if shutil.which("uv") and not shutil.which("aider"):
+        step("aider", ["uv", "tool", "install", "--python", "3.12", "aider-chat"])
+    extensions = REPO / "packages/code-oss-extensions.txt"
+    if shutil.which("code") and extensions.is_file():
+        have = set(subprocess.run(["code", "--list-extensions"], capture_output=True, text=True).stdout.lower().split())
+        for line in extensions.read_text().split():
+            name = extension_id(line)
+            if name.lower() not in have:
+                step(f"ekstensi {name}", ["code", "--install-extension", name])
+    zsh = shutil.which("zsh")
+    if zsh and Path(pwd.getpwuid(os.getuid()).pw_shell).name != "zsh":
+        step("shell zsh", ["chsh", "-s", "/usr/bin/zsh"])
+
+    print("\nLangkah yang tersisa:")
+    if not panels:
+        print("  - login ke Plasma sekali, lalu: chino layout apply --reset")
+    print("  - pengaturan sistem (memakai sudo): chino system\n"
+          "  - password backup: simpan yang lama ke ~/.config/chino/restic-password, lalu: chino-backup status\n"
+          "  - Daily Scrum: jalankan installer di repo aplikasinya\n"
+          "  - model AI (besar): ollama pull qwen2.5-coder:7b, dan docker compose up -d di ~/Projects/open-webui\n"
+          "  - login ulang")
+    if failed:
+        print("\nYang gagal: " + ", ".join(failed) + "\nPerbaiki penyebabnya, lalu jalankan chino install lagi.")
+    return 1 if failed else 0
+
+
+def extension_id(line: str) -> str:
+    """`penerbit.nama-1.2.3-universal` menjadi `penerbit.nama`."""
+    return re.split(r"-\d+\.\d+", line)[0]
+
+
 def cmd_sync(args) -> int:
     m = manifest.load(REPO)
     entries = files.resolve_new(m, HOME, args.path) if args.path else m.entries(HOME) + m.extras(HOME)
@@ -161,6 +266,8 @@ def cmd_sync(args) -> int:
         for e in new:
             if e.src not in skip:
                 print(f"  belum disimpan: {e.dst}  (simpan dengan: chino sync '{e.dst}')")
+        if extra := packages.unlisted(REPO / "packages"):
+            print(f"  paket belum terdaftar di packages/: {' '.join(extra)}")
     print("Periksa dengan `git diff`, lalu commit." if changed else "Repo sudah sama dengan laptop.")
     return 0
 
@@ -183,6 +290,16 @@ def main() -> int:
     p.add_argument("--dry-run", action="store_true", help="hanya tampilkan perbedaan")
     p.add_argument("--yes", action="store_true", help="jangan bertanya")
     p.set_defaults(func=cmd_layout)
+    p = sub.add_parser("install", help="pasang semuanya di laptop baru")
+    p.add_argument("--tanpa", default="", metavar="KELOMPOK", help="lewati kelompok paket, misalnya: nvidia,aplikasi")
+    p.add_argument("--dry-run", action="store_true", help="hanya tampilkan yang akan dipasang")
+    p.add_argument("--yes", action="store_true", help="jangan bertanya")
+    p.set_defaults(func=cmd_install)
+    p = sub.add_parser("system", help="pasang file /etc, layanan, dan firewall (memakai sudo)")
+    p.add_argument("--dry-run", action="store_true", help="hanya tampilkan perbedaan; tanpa sudo")
+    p.add_argument("--detail", action="store_true", help="tampilkan isi perbedaan")
+    p.add_argument("--yes", action="store_true", help="jangan bertanya")
+    p.set_defaults(func=cmd_system)
     args = parser.parse_args()
     try:
         return args.func(args)

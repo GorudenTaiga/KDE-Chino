@@ -1,0 +1,1 @@
+EARLYOOM_ARGS="-m 5,2 -s 10,5 -r 3600 -n --avoid '(^|/)(init|systemd|Xorg|kwin_wayland|plasmashell|kitty|agy|dockerd|containerd|postgres|sshd)$' --prefer '(^|/)(chromium|vesktop|claude|electron)$'"
