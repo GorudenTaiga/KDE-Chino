@@ -1,0 +1,269 @@
+# Animasi boot. Desainnya mengikuti Splash.qml; gambarnya dibuat oleh tools/gambar_boot.py.
+# tokoh-*.png berasal dari koleksi di laptop dan tidak ada di repo. Tanpa itu, Tippy yang tampil.
+
+PI = 3.14159;
+FPS = 50;
+W = Window.GetWidth();
+H = Window.GetHeight();
+CX = W / 2;
+CY = H / 2 - 30;
+R = 128;
+mode = Plymouth.GetMode();
+menyala = 1;
+if (mode == "shutdown" || mode == "reboot") menyala = 0;
+
+waktu = 0;
+target = 0.05;
+maju = 0;
+pesan_kini = -1;
+
+Window.SetBackgroundTopColor(0.078, 0.078, 0.153);
+Window.SetBackgroundBottomColor(0.227, 0.184, 0.361);
+
+fun batas(x) {
+    if (x < 0) return 0;
+    if (x > 1) return 1;
+    return x;
+}
+
+# Melewati tujuan sedikit lalu kembali, seperti Easing.OutBack.
+fun pantul(x, lebih) {
+    x = batas(x) - 1;
+    return 1 + x * x * ((lebih + 1) * x + lebih);
+}
+
+fun halus(x) {
+    return 0.5 - 0.5 * Math.Cos(PI * batas(x));
+}
+
+fun pecahan(x) {
+    return x - Math.Int(x);
+}
+
+# --- latar ---
+cahaya_x[0] = 0.16; cahaya_y[0] = 0.22;
+cahaya_x[1] = 0.84; cahaya_y[1] = 0.30;
+cahaya_x[2] = 0.72; cahaya_y[2] = 0.86;
+cahaya_x[3] = 0.24; cahaya_y[3] = 0.84;
+for (i = 0; i < 4; i++) {
+    gambar = Image("cahaya-" + i + ".png"); # 4
+    cahaya[i] = Sprite(gambar);
+    cahaya[i].SetPosition(W * cahaya_x[i] - gambar.GetWidth() / 2, H * cahaya_y[i] - gambar.GetHeight() / 2, 1);
+}
+
+gambar_bintang = Image("bintang.png");
+for (i = 0; i < 22; i++) {
+    bintang[i] = Sprite(gambar_bintang);
+    bintang[i].SetPosition(W * pecahan(i * 0.7549), H * pecahan(i * 0.5698 + 0.05), 2);
+}
+
+# Setiap kelopak punya 12 posisi putar yang disiapkan sekali.
+for (w = 0; w < 2; w++) {
+    gambar = Image("kelopak-" + w + ".png"); # 2
+    for (k = 0; k < 12; k++) putar_kelopak[w][k] = gambar.Rotate(k * PI / 6);
+}
+for (i = 0; i < 16; i++) {
+    kelopak[i].acak = pecahan(i * 0.5698 + 0.3);
+    kelopak[i].warna = 1;
+    if (i % 3 == 0) kelopak[i].warna = 0;
+    kelopak[i].sprite = Sprite();
+    kelopak[i].sprite.SetOpacity(0.3 + 0.4 * kelopak[i].acak);
+}
+
+# --- lencana ---
+gambar = Image("telinga.png");
+for (k = 0; k < 9; k++) {
+    kiri[k] = gambar.Rotate((-29 + k * 2.4) * PI / 180);
+    kanan[k] = gambar.Rotate((29 - k * 2.4) * PI / 180);
+}
+telinga_kiri = Sprite();
+telinga_kanan = Sprite();
+
+gambar_lencana = Image("lencana.png");
+lencana = Sprite();
+
+jumlah = 0;
+while (jumlah < 60) {
+    gambar = Image("tokoh-" + jumlah + ".png");
+    if (!gambar) break;
+    semua[jumlah] = gambar;
+    jumlah++;
+}
+if (jumlah > 0) {
+    nomor = Math.Int(Math.Random() * jumlah);
+    if (nomor >= jumlah) nomor = jumlah - 1;
+    tokoh = Sprite(semua[nomor]);
+} else {
+    tokoh = Sprite(Image("tippy-besar.png"));
+}
+tokoh.SetOpacity(0);
+
+# --- proses ---
+jalur = Sprite(Image("jalur.png"));
+jalur.SetPosition(CX - 149, CY - 30, 12);
+jalur.SetOpacity(0);
+TITIK = 100;
+gambar_titik = Image("titik.png");
+for (i = 0; i < TITIK; i++) {
+    sudut = (190 - 2 * i) * PI / 180;
+    titik[i] = Sprite(gambar_titik);
+    titik[i].SetPosition(CX + (R + 16) * Math.Cos(sudut) - 4.5, CY + (R + 16) * Math.Sin(sudut) - 4.5, 13);
+    titik[i].SetOpacity(0);
+}
+gambar = Image("tippy.png");
+for (k = 0; k < 5; k++) putar_tippy[k] = gambar.Rotate((k - 2) * 4 * PI / 180);
+tippy = Sprite();
+
+# --- tulisan ---
+lebar = 0;
+for (i = 0; i < 12; i++) {
+    gambar_huruf[i] = Image("huruf-" + i + ".png"); # 12
+    lebar += gambar_huruf[i].GetWidth();
+}
+x = CX - lebar / 2;
+JUDUL = CY + R + 54;
+for (i = 0; i < 12; i++) {
+    huruf[i].sprite = Sprite(gambar_huruf[i]);
+    huruf[i].x = x;
+    huruf[i].sprite.SetOpacity(0);
+    x += gambar_huruf[i].GetWidth();
+}
+for (i = 0; i < 7; i++) gambar_pesan[i] = Image("pesan-" + i + ".png"); # 7
+pesan = Sprite();
+
+fun gambar_ulang() {
+    global.waktu = waktu + 1 / FPS;
+    t = waktu;
+
+    for (i = 0; i < 4; i++) cahaya[i].SetOpacity(0.75 + 0.25 * Math.Sin(t * 2 * PI / (4.8 + i)));
+    for (i = 0; i < 22; i++) bintang[i].SetOpacity(0.45 + 0.35 * Math.Sin(t * 2 * PI / (1.6 + 0.24 * (i % 7)) + i));
+    for (i = 0; i < 16; i++) {
+        a = kelopak[i].acak;
+        jatuh = pecahan(t / (6 + 4 * a));
+        k = Math.Int(pecahan(a + t / 4.2) * 12) % 12;
+        kelopak[i].sprite.SetImage(putar_kelopak[kelopak[i].warna][k]);
+        kelopak[i].sprite.SetPosition(W * pecahan(i * 0.7549 + 0.1) + 30 * Math.Sin(2 * PI * (jatuh * 2 + a)) - 13, -40 + (H + 80) * pecahan(a + jatuh), 3);
+    }
+
+    # Lencana mengembang, telinga menyembul, lalu tokoh naik.
+    besar = pantul(t / 0.65, 1.6);
+    if (t < 0.7) {
+        sisi = Math.Int(2 * R * besar);
+        if (sisi < 2) sisi = 2;
+        lencana.SetImage(gambar_lencana.Scale(sisi, sisi));
+        lencana.SetPosition(CX - sisi / 2, CY - sisi / 2, 11);
+    } else if (!lencana_jadi) {
+        global.lencana_jadi = 1;
+        lencana.SetImage(gambar_lencana);
+        lencana.SetPosition(CX - R, CY - R, 11);
+    }
+
+    # Telinga bergerak sebentar setiap dua detik. Nomor 5 adalah posisi diam.
+    detik = pecahan(t / 2.3) * 2.3;
+    k = 5;
+    if (detik > 1.25 && detik <= 1.38) k = 5 - Math.Int(5 * (detik - 1.25) / 0.13);
+    else if (detik > 1.38 && detik <= 1.51) k = Math.Int(7 * (detik - 1.38) / 0.13);
+    else if (detik > 1.51 && detik <= 1.7) k = 7 - Math.Int(2 * (detik - 1.51) / 0.19);
+    naik = 0;
+    if (t > 0.52) naik = pantul((t - 0.52) / 0.52, 2);
+    telinga_kiri.SetImage(kiri[k]);
+    telinga_kanan.SetImage(kanan[k]);
+    y = CY - 106 + 130 * (1 - naik) - 160;
+    telinga_kiri.SetPosition(CX - 64 - 160, y, 10);
+    telinga_kanan.SetPosition(CX + 64 - 160, y, 10);
+    telinga_kiri.SetOpacity(batas((t - 0.5) * 8));
+    telinga_kanan.SetOpacity(batas((t - 0.5) * 8));
+
+    naik = 0;
+    if (t > 0.5) naik = pantul((t - 0.5) / 0.6, 1.1);
+    tokoh.SetOpacity(batas((t - 0.5) / 0.25));
+    tokoh.SetPosition(CX - R, CY - R - 90 + 40 * (1 - naik) - 3 * halus(Math.Abs(pecahan(t / 3) * 2 - 1)), 12);
+
+    if (menyala) {
+        global.maju = maju + (target - maju) * 0.06;
+        muncul = batas((t - 0.6) / 0.4);
+        jalur.SetOpacity(muncul);
+        for (i = 0; i < TITIK; i++) {
+            if (i <= maju * TITIK) titik[i].SetOpacity(muncul);
+        }
+        s = 200 * maju;
+        sudut = (190 - s) * PI / 180;
+        lompat = Math.Abs(Math.Sin(t * PI / 0.54));
+        k = Math.Int(2.5 + 2 * Math.Sin(t * PI / 0.54));
+        tippy.SetImage(putar_tippy[k]);
+        tippy.SetPosition(CX + (R + 16) * Math.Cos(sudut) - 30, CY + (R + 16) * Math.Sin(sudut) - 32 - 9 * lompat, 14);
+        tippy.SetOpacity(muncul);
+    }
+
+    muncul = batas((t - 0.5) / 0.45);
+    for (i = 0; i < 12; i++) {
+        giliran = pecahan((t + 3 - 0.9 - 0.07 * i) / 3) * 3;
+        geser = 0;
+        if (giliran < 0.43) geser = -9 * Math.Sin(PI * giliran / 0.43);
+        huruf[i].sprite.SetPosition(huruf[i].x, JUDUL + geser, 12);
+        huruf[i].sprite.SetOpacity(muncul);
+    }
+
+    nomor = 6;
+    if (menyala) nomor = Math.Int(maju * 6);
+    if (menyala && nomor > 5) nomor = 5;
+    if (nomor != pesan_kini) {
+        global.pesan_kini = nomor;
+        pesan.SetImage(gambar_pesan[nomor]);
+        pesan.SetPosition(CX - gambar_pesan[nomor].GetWidth() / 2, JUDUL + 58, 12);
+    }
+    pesan.SetOpacity(muncul * terlihat);
+}
+terlihat = 1;
+lencana_jadi = 0;
+Plymouth.SetRefreshFunction(gambar_ulang);
+
+fun saat_maju(lama, bagian) {
+    if (bagian > target) global.target = batas(bagian);
+}
+Plymouth.SetBootProgressFunction(saat_maju);
+
+# --- pertanyaan dan pesan sistem ---
+tanya = Sprite();
+jawab = Sprite();
+sistem = Sprite();
+
+fun tampilkan(sprite, kalimat, y) {
+    gambar = Image.Text(kalimat, 0.957, 0.953, 1);
+    sprite.SetImage(gambar);
+    sprite.SetPosition(CX - gambar.GetWidth() / 2, y, 20);
+    sprite.SetOpacity(1);
+}
+
+fun saat_password(kalimat, banyak) {
+    global.terlihat = 0;
+    isi = "";
+    for (i = 0; i < banyak; i++) isi = isi + "* ";
+    tampilkan(tanya, kalimat, JUDUL + 58);
+    tampilkan(jawab, isi + "_", JUDUL + 90);
+}
+Plymouth.SetDisplayPasswordFunction(saat_password);
+
+fun saat_ditanya(kalimat, isi) {
+    global.terlihat = 0;
+    tampilkan(tanya, kalimat, JUDUL + 58);
+    tampilkan(jawab, isi + "_", JUDUL + 90);
+}
+Plymouth.SetDisplayQuestionFunction(saat_ditanya);
+
+fun saat_biasa() {
+    global.terlihat = 1;
+    tanya.SetOpacity(0);
+    jawab.SetOpacity(0);
+}
+Plymouth.SetDisplayNormalFunction(saat_biasa);
+
+fun saat_pesan(kalimat) {
+    tampilkan(sistem, kalimat, H - 80);
+}
+Plymouth.SetDisplayMessageFunction(saat_pesan);
+
+fun saat_pesan_hilang(kalimat) {
+    sistem.SetOpacity(0);
+}
+Plymouth.SetHideMessageFunction(saat_pesan_hilang);

@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Chino Rabbit House
+Description=Splash Rabbit House, sama dengan splash setelah login
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/chino-rabbit-house
+ScriptFile=/usr/share/plymouth/themes/chino-rabbit-house/chino-rabbit-house.script
