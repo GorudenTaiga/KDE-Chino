@@ -207,6 +207,21 @@ class LayoutTest(unittest.TestCase):
         self.assertEqual(self.text(fresh).count("activityId=aktivitas-baru"), 2)
         self.assertTrue(any("layar 2" in m and "terhubung" in m for m in messages), messages)
 
+    def test_costume_chosen_by_user_survives_apply(self):
+        data, home = json.loads(REPO_LAYOUT.read_text()), self.new_home(APPLETS)
+        layout.apply(data, home, home / "cadangan", reset=True)
+        ini = layout.Ini.parse(self.text(home))
+        mascot = next(g for g, kv in ini.items() if kv.get("plugin") == "local.chino.mascot") + ("Configuration", "General")
+        self.assertEqual(ini[mascot]["costumeIndex"], "2")  # pemasangan baru tetap mendapat kostum awal
+        ini[mascot].update(costumeIndex="5", costumeDay="20810", costumeStyle="2")
+        (home / ".config" / layout.APPLETS).write_text(ini.dump())
+        self.assertNotIn("costumeDay", json.dumps(layout.export(home)))
+        for reset in (False, True):
+            plan = layout.plan(data, home, reset=reset)
+            self.assertEqual([m for m in plan.messages if "mascot" in m], [])
+            after = layout.Ini.parse(plan.applets_text)[mascot]
+            self.assertEqual((after["costumeIndex"], after["costumeDay"], after["costumeStyle"]), ("5", "20810", "2"))
+
     def test_missing_files_give_clear_error(self):
         home = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, home)

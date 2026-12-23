@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -13,10 +14,12 @@ ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "home/.local/bin/chino-salin-teks"
 LINES = ["Pesanan Anda sudah dikirim pagi ini.", "The build finished without errors.", "Total: Rp 125.000"]
 SHOT = """#!/usr/bin/python3
-import os, pathlib, shutil, sys
+import os, pathlib, shutil, sys, time
 args = sys.argv[1:]
 open(os.environ["LOG"], "a").write("spectacle " + " ".join(args) + "\\n")
 picture = os.environ.get("GAMBAR")
+if os.environ.get("TERBUKA") and not {"-i", "--new-instance"} & set(args): sys.exit(0)  # diserahkan ke Spectacle yang sudah terbuka
+if os.environ.get("LAMA"): time.sleep(float(os.environ["LAMA"]))
 if picture: shutil.copy(picture, args[args.index("-o") + 1])
 sys.exit(int(os.environ.get("KODE", "0")))
 """
@@ -52,7 +55,7 @@ class CopyTextTest(unittest.TestCase):
             **os.environ, "PATH": f"{self.tmp}/bin:/usr/bin", "LOG": str(self.log), "CLIP": str(self.clip),
             "XDG_RUNTIME_DIR": str(self.run_dir), "TMPDIR": str(self.tmp), "GAMBAR": str(picture or ""), **env})
         self.assertNotIn("Traceback", r.stderr)
-        self.assertEqual(list(self.run_dir.iterdir()), [])  # gambar layar tidak pernah tertinggal
+        self.assertEqual(list(self.run_dir.rglob("*.png")) + list(self.run_dir.glob("chino-teks-*")), [])  # gambar layar tidak pernah tertinggal
         return r
 
     def told(self, prefix="busctl"):
@@ -70,6 +73,24 @@ class CopyTextTest(unittest.TestCase):
         self.run_script(self.picture("Halo"))
         target = re.search(r"-o (\S+)", self.log.read_text())[1]
         self.assertTrue(target.startswith(str(self.run_dir)))  # RAM, bukan disk
+
+    def test_works_while_spectacle_is_open(self):
+        self.run_script(self.picture("Halo semuanya"), TERBUKA="1")
+        self.assertEqual(self.clip.read_text().strip(), "Halo semuanya")
+
+    def test_second_press_while_selecting_is_ignored(self):
+        env = {**os.environ, "PATH": f"{self.tmp}/bin:/usr/bin", "LOG": str(self.log), "CLIP": str(self.clip), "XDG_RUNTIME_DIR": str(self.run_dir),
+               "GAMBAR": str(self.picture("Halo semuanya")), "LAMA": "1.5"}
+        first = subprocess.Popen([sys.executable, SCRIPT], env=env)
+        self.addCleanup(first.kill)
+        deadline = time.time() + 8
+        while not self.told("spectacle"):
+            self.assertLess(time.time(), deadline)
+            time.sleep(0.02)
+        self.assertEqual(subprocess.run([sys.executable, SCRIPT], env=env, timeout=10).returncode, 0)
+        self.assertEqual(first.wait(15), 0)
+        self.assertEqual(len(self.told("spectacle")), 1)
+        self.assertEqual(self.clip.read_text().strip(), "Halo semuanya")
 
     def test_cancelled_selection_is_silent(self):
         for code in ("0", "1"):

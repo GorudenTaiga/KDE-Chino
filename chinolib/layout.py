@@ -19,9 +19,11 @@ ROOT = "Containments"
 
 # Keadaan sementara, atau teks pribadi. Tidak masuk repo dan tidak diubah saat memasang.
 IGNORED_KEYS = {"popupHeight", "popupWidth", "LastVideo", "LastVideoPosition", "DarkLightScheduleState",
-                "panelWidgets", "pluginFound", "globalSettings", "lastPreset", "noteText", "favoritesPortedToKAstats"}
+                "panelWidgets", "pluginFound", "globalSettings", "lastPreset", "noteText", "favoritesPortedToKAstats", "costumeDay"}
 IGNORED_GROUPS = {"ConfigDialog"}
 SECRET_KEY = re.compile(r"token|secret|passw|api_?key", re.I)
+# Hanya nilai awal untuk widget baru; sesudahnya milik pengguna.
+FIRST_ONLY = {"local.chino.mascot": {"costumeIndex", "costumeStyle"}}
 # Ditulis oleh chino-theme.
 _GLASS = {"bgColor", "surfaceColor", "inputBgColor", "borderColor", "accentColor", "textColor", "subtextColor",
           "dimColor", "weekendColor", "userBubbleTextColor"}
@@ -167,18 +169,21 @@ def plan(data: dict, home: Path, reset: bool = False) -> Plan:
         last += 1
         return str(last)
 
-    def set_config(prefix, plugin, config):
+    def set_config(prefix, plugin, config, new=True):
+        first = set() if new else FIRST_ONLY.get(plugin, set())
         changed = False
         for group, kv in config.items():
             target = ini.setdefault(prefix + tuple(x for x in group.split("/") if x), {})
             for k, v in kv.items():
+                if k in first and k in target:
+                    continue
                 v = v.replace("@HOME@", str(home))
                 changed |= target.get(k) != v
                 target[k] = v
         if reset:
             for group, kv in ini.under(prefix).items():
                 wanted = config.get("/".join(group), {})
-                for k in [k for k in kv if k not in wanted and not _ignored(plugin, group, k)]:
+                for k in [k for k in kv if k not in wanted and k not in first and not _ignored(plugin, group, k)]:
                     del kv[k]
                     changed = True
         return changed
@@ -217,7 +222,7 @@ def plan(data: dict, home: Path, reset: bool = False) -> Plan:
             ids.append(aid)
             if new:
                 ini[(ROOT, cid, "Applets", aid)] = {"immutability": "1", "plugin": name}
-            changed = set_config((ROOT, cid, "Applets", aid, "Configuration"), name, w["config"])
+            changed = set_config((ROOT, cid, "Applets", aid, "Configuration"), name, w["config"], new)
             if "geometry" in w:
                 changed |= set_geometry(cid, aid, w["geometry"])
             if new:
