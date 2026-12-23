@@ -1,0 +1,120 @@
+#!/bin/bash
+# Mode dan kipas laptop Acer. Satu-satunya bagian yang menulis ke driver, jadi berjalan sebagai root.
+#   mode NAMA              low-power, quiet, balanced, balanced-performance, performance
+#   fan auto|50|75|100     Otomatis, atau kipas manual yang dijaga chino-fan.service
+#   apply, guard, reset    hanya untuk chino-fan.service
+set -u
+SYS=/sys
+LEVEL=/run/chino-fan-level
+LOCK=/run/chino-fan.lock
+INTERVAL=2
+
+HOT=100    # CPU melambat sendiri; laptop mati paksa di 110
+NEAR=97    # CPU yang melambat berayun di sekitar 100, jadi hitungan baru diulang di bawah ini
+COOL=90
+HOT_TICKS=5    # 10 detik
+COOL_TICKS=30  # 1 menit
+
+fail() {
+    echo "$1" >&2
+    exit 1
+}
+
+hwmon() {  # nama -> folder
+    local name dir
+    for dir in "$SYS"/class/hwmon/hwmon*; do
+        read -r name 2>/dev/null < "$dir/name" && [ "$name" = "$1" ] && { echo "$dir"; return; }
+    done
+    return 1
+}
+
+read_level() {
+    local value=""
+    read -r value 2>/dev/null < "$LEVEL"
+    case "$value" in
+        50 | 75 | 100) echo "$value" ;;
+        *) fail "Pilihan kipas tidak terbaca." ;;
+    esac
+}
+
+set_fans() {  # persen
+    local fan
+    for fan in 1 2; do
+        echo 1 > "$ACER/pwm${fan}_enable" && echo $(($1 * 255 / 100)) > "$ACER/pwm$fan" || return 1
+    done
+}
+
+set_auto() {
+    local fan status=0
+    rm -f "$LEVEL"
+    for fan in 1 2; do
+        echo 2 > "$ACER/pwm${fan}_enable" || status=1
+    done
+    return $status
+}
+
+# Suhu tertinggi. Sensor Intel berhenti di 100, sensor Acer bisa lebih tinggi.
+read_temp() {
+    local file value
+    TEMP=0
+    for file in "$ACER/temp1_input" "$CORE/temp1_input"; do
+        read -r value 2>/dev/null < "$file" && ((value / 1000 > TEMP)) && TEMP=$((value / 1000))
+    done
+    ((TEMP > 0))
+}
+
+guard() {
+    local level hot=0 cool=0 full=0
+    level=$(read_level) || exit 1
+    while sleep "$INTERVAL"; do
+        read_temp || fail "Sensor suhu tidak terbaca."
+        if ((full)); then
+            ((cool = TEMP < COOL ? cool + 1 : 0))
+            ((cool >= COOL_TICKS)) || continue
+            set_fans "$level" || exit 1
+            full=0 hot=0
+        elif ((TEMP >= HOT || (hot && TEMP >= NEAR))); then
+            ((++hot >= HOT_TICKS)) || continue
+            set_fans 100 || exit 1
+            full=1 cool=0
+        else
+            hot=0
+        fi
+    done
+}
+
+fan() {
+    exec 9> "$LOCK" && flock 9  # dua klik cepat: yang terakhir berlaku
+    systemctl stop chino-fan.service || exit 1
+    if [ "$1" = auto ]; then
+        set_auto || fail "Kipas gagal kembali ke Otomatis. Reboot laptop."
+        return
+    fi
+    echo "$1" > "$LEVEL"
+    systemctl start chino-fan.service 9>&- && return
+    set_auto
+    fail "Kipas gagal diatur. Lihat: systemctl status chino-fan"
+}
+
+[ -z "${PKEXEC_UID:-}" ] || case "${1:-}" in
+    mode | fan) ;;
+    *) fail "Perintah ini tidak tersedia." ;;
+esac
+
+case "$#:$*" in
+    "2:mode low-power" | "2:mode quiet" | "2:mode balanced" | "2:mode balanced-performance" | "2:mode performance")
+        echo "$2" > "$SYS/firmware/acpi/platform_profile"
+        exit
+        ;;
+    "2:fan auto" | "2:fan 50" | "2:fan 75" | "2:fan 100" | 1:apply | 1:guard | 1:reset) ;;
+    *) fail "Pemakaian: acer-control mode NAMA | fan auto|50|75|100" ;;
+esac
+
+ACER=$(hwmon acer) && [ -e "$ACER/pwm1" ] || fail "Kendali kipas Acer tidak tersedia. Coba reboot."
+CORE=$(hwmon coretemp) || CORE=/tidak-ada
+case "$1" in
+    fan) fan "$2" ;;
+    apply) level=$(read_level) && set_fans "$level" ;;
+    guard) guard ;;
+    reset) set_auto ;;
+esac

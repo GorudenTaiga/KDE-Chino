@@ -1,0 +1,8 @@
+// DevDock boleh mengatur mode dan kipas Acer tanpa password. Script-nya hanya menerima pilihan yang tetap.
+// Hanya untuk admin yang sedang duduk di depan laptop.
+polkit.addRule(function (action, subject) {
+    if (action.id === "org.freedesktop.policykit.exec" &&
+            action.lookup("program") === "/usr/local/lib/chino/acer-control" && action.lookup("user") === "root" &&
+            subject.local && subject.active && subject.isInGroup("wheel"))
+        return polkit.Result.YES;
+});

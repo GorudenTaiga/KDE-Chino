@@ -1,0 +1,2 @@
+# Kipas Otomatis setiap kali driver Acer dimuat, supaya tidak terkunci di putaran lama.
+ACTION=="add", SUBSYSTEM=="hwmon", ATTR{name}=="acer", ATTR{pwm1_enable}="2", ATTR{pwm2_enable}="2"

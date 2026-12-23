@@ -1,0 +1,11 @@
+[Unit]
+Description=Kipas Acer manual, dengan penjaga suhu
+# Kipas kembali ke Otomatis sebelum laptop tidur.
+Conflicts=sleep.target
+Before=sleep.target
+
+[Service]
+Type=exec
+ExecStartPre=/usr/local/lib/chino/acer-control apply
+ExecStart=/usr/local/lib/chino/acer-control guard
+ExecStopPost=/usr/local/lib/chino/acer-control reset
