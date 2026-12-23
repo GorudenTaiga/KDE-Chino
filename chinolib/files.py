@@ -50,6 +50,8 @@ def _for_repo(entry: Entry) -> bytes:
 
 
 def _same(entry: Entry) -> bool:
+    if entry.src.is_symlink() or entry.dst.is_symlink():
+        return entry.src.is_symlink() and entry.dst.is_symlink() and os.readlink(entry.src) == os.readlink(entry.dst)
     if not entry.dst.is_file() or _executable(entry.src) != _executable(entry.dst):
         return False
     want, have = wanted(entry), entry.dst.read_bytes()
@@ -70,7 +72,7 @@ def describe(change: Change, detail: bool = False) -> str:
     """Satu baris per perubahan; dengan `detail`, isi perbedaannya ikut ditampilkan."""
     e = change.entry
     line = f"  {change.kind:<5} {e.dst}"
-    if change.kind != "beda" or not e.dst.is_file():
+    if change.kind != "beda" or not e.dst.is_file() or e.src.is_symlink():
         return line
     try:
         old, new = e.dst.read_text().splitlines(), wanted(e).decode().splitlines()
@@ -100,6 +102,13 @@ def write(dst: Path, data: bytes, executable: bool) -> None:
         raise
 
 
+def link(dst: Path, target: str) -> None:
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(f".chino-tmp-{os.getpid()}-{dst.name}")
+    tmp.symlink_to(target)
+    os.replace(tmp, dst)
+
+
 def save_backup(path: Path, root: Path, backup: Path) -> None:
     target = backup / path.relative_to(root)
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -115,6 +124,8 @@ def apply(changes: list[Change], backup: Path, root: Path | None = None) -> None
                 save_backup(dst, root if dst.is_relative_to(root) else Path("/"), backup)
             if c.kind == "hapus":
                 dst.unlink()
+            elif c.entry.src.is_symlink():
+                link(dst, os.readlink(c.entry.src))
             else:
                 write(dst, wanted(c.entry), _executable(c.entry.src))
         except OSError as e:

@@ -8,7 +8,7 @@
   {"file": "kdeglobals", "group": ["General"], "key": "TerminalService", "value": "kitty.desktop"},
   {"file": "kdeglobals", "group": ["WM"], "key": "activeFont", "value": "Nunito,10,-1,5,600,0,0,0,0,0,0,0,0,0,0,1"},
   {"file": "kdeglobals", "group": ["KDE"], "key": "widgetStyle", "value": "Breeze"},
-  {"file": "kcminputrc", "group": ["Mouse"], "key": "cursorTheme", "value": "breeze_cursors"},
+  {"file": "kcminputrc", "group": ["Mouse"], "key": "cursorTheme", "value": "chino-kelinci-malam"},
   {"file": "kwinrc", "group": ["org.kde.kdecoration2"], "key": "library", "value": "org.kde.breeze"},
   {"file": "kwinrc", "group": ["org.kde.kdecoration2"], "key": "theme", "value": "Breeze"},
   {"file": "kwinrc", "group": ["org.kde.kdecoration2"], "key": "BorderSize", "value": "None"},
