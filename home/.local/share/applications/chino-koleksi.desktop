@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Koleksi Chino
+Comment=Pilih gambar dari Google Drive untuk wallpaper, foto, dan splash
+Exec=@HOME@/.local/bin/chino-koleksi buka
+Icon=folder-pictures
+Terminal=false
+Type=Application
+Categories=Graphics;Viewer;
+StartupWMClass=org.qt-project.qml

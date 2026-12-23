@@ -216,6 +216,8 @@ class Handler(BaseHTTPRequestHandler):
         return page
 
     def details(self, ask: dict) -> dict:
+        if "lokal" in ask:  # gambar tersimpan tidak memanggil Google
+            return drive.describe(self.server.catalog or {}, "", ask.get("nama", ""))
         with self.server.lock:
             if self.server.catalog is None:
                 self.server.catalog = drive.catalog()

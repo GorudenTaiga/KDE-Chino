@@ -119,6 +119,11 @@ class ChinoFallbackRunner(dbus.service.Object):
             if low == "rekam" or low == words:
                 results.append((f"rekam:{command}", label, "media-record", 100, 0.96, {"subtext": sub, "category": "Rekam Layar"}))
 
+        if low.split()[0] == "koleksi":
+            words = q[len("koleksi"):].strip()
+            return results + [(f"koleksi:{words}", f"Cari \"{words}\" di koleksi" if words else "Buka koleksi gambar", "folder-pictures", 100, 0.96,
+                               {"subtext": "Gambar tersimpan dan Google Drive", "category": "Koleksi Chino"})]
+
         if low.split()[0] == "proyek":
             part = low[len("proyek"):].strip()
             found = [(f"proyek:{name}", f"Buka proyek {name}", "folder-development", 100, 0.96,
@@ -245,6 +250,10 @@ class ChinoFallbackRunner(dbus.service.Object):
             return
         if match_id.startswith("proyek:"):
             subprocess.Popen([str(Path.home() / ".local/bin/chino-proyek"), "open", match_id[7:]])
+            return
+        if match_id.startswith("koleksi:"):
+            subprocess.Popen(["systemd-run", "--user", "--quiet", "--collect", "--slice=app.slice", str(Path.home() / ".local/bin/chino-koleksi"),
+                              "buka", *([match_id[8:]] if match_id[8:] else [])])
             return
         if match_id.startswith("rekam:"):
             if match_id[6:] in RECORDING:

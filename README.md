@@ -106,7 +106,7 @@ Aturan tampilannya: Nunito untuk kata dan JetBrains Mono untuk angka, teks minim
 | `Meta + Shift + C` | Pilih area layar, teksnya masuk clipboard ([`chino-salin-teks`](home/.local/bin/chino-salin-teks), diproses di laptop) |
 | `Meta + Shift + R` | Mulai atau hentikan rekaman layar ke `~/Videos/Rekaman` ([`chino-rekam`](home/.local/bin/chino-rekam)); island menampilkan durasinya, klik untuk berhenti |
 | `Ctrl + Alt + T` | Terminal yang turun dari atas layar |
-| `Alt + Space` / `Meta + P` | KRunner (`ai: <tanya>`, `balas: <arahan>`, `ringkas`, `mocha`, `latte`, `devenv`, `vesktop`, nama mode kerja, `proyek <nama>`, `rekam`) |
+| `Alt + Space` / `Meta + P` | KRunner (`ai: <tanya>`, `balas: <arahan>`, `ringkas`, `mocha`, `latte`, `devenv`, `vesktop`, nama mode kerja, `proyek <nama>`, `rekam`, `koleksi <kata>`) |
 
 `proyek <nama>` membuka folder di `~/Projects` di editor dan terminal ([`chino-proyek`](home/.local/bin/chino-proyek)). Container dan editornya bisa diatur di `~/.config/chino/projects.json`: `{"toko": {"services": ["postgres"], "editor": "code"}}`.
 
@@ -118,6 +118,12 @@ Aturan tampilannya: Nunito untuk kata dan JetBrains Mono untuk angka, teks minim
 - **Splash** bergerak dan berganti setiap login. Gambarnya diambil dari `~/.local/share/chino/splash`; folder itu tidak ada di repo. Jika kosong, yang tampil Tippy.
 - **Layar kunci** memakai latar [`local.chino.lockscreen`](home/.local/share/plasma/wallpapers/local.chino.lockscreen); jam dan kolom password tetap milik KDE.
 - **Notifikasi, popup, tooltip, dan dock** transparan dengan blur, dibuat oleh [`tools/gambar_tema.py`](tools/gambar_tema.py).
+
+---
+
+## 🖼️ Koleksi Gambar dari Google Drive
+
+`koleksi <kata>` di KRunner membuka galeri untuk satu folder Google Drive yang privat. Daftarnya dimuat hanya saat diminta, dan hanya gambar yang dipilih yang diunduh ke `~/Pictures/Koleksi-Chino`. Gambar itu bisa dijadikan wallpaper, dipasang di kartu foto, atau dipotong untuk splash. Cara mengatur izinnya ada di [`docs/koleksi-drive.md`](docs/koleksi-drive.md).
 
 ---
 

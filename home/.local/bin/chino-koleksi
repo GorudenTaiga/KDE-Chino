@@ -1,19 +1,42 @@
 #!/usr/bin/env python3
 """Koleksi Chino di Google Drive.
 
+chino-koleksi buka [KATA]   galeri; dengan KATA langsung mencari di Drive
 chino-koleksi atur      simpan client ID Google dan tautan folder (ditanya satu per satu)
 chino-koleksi masuk     beri izin baca lewat browser
 chino-koleksi keluar    cabut izin itu dan hapus token
 """
+import json
+import os
+import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import chino_drive as drive  # noqa: E402
+import chino_galeri as galeri  # noqa: E402
+
+WINDOW = Path(__file__).resolve().parent.parent / "share/chino/koleksi/Jendela.qml"
+
+
+def show(words: str) -> int:
+    """Buka jendela. Alamat server (berisi kunci acak) lewat file 0600, bukan argumen perintah."""
+    server = galeri.serve()
+    note = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "chino/koleksi.json"
+    note.parent.mkdir(parents=True, exist_ok=True)
+    note.unlink(missing_ok=True)
+    with os.fdopen(os.open(note, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
+        json.dump({"alamat": f"http://127.0.0.1:{server.server_address[1]}/{server.secret}", "kata": words}, f)
+    try:
+        return subprocess.run(["qml6", str(WINDOW)], env={**os.environ, "QML_XHR_ALLOW_FILE_READ": "1"}).returncode
+    finally:
+        note.unlink(missing_ok=True)
 
 
 def main(args: list) -> int:
     try:
+        if args[:1] == ["buka"]:
+            return show(" ".join(args[1:]))
         if args == ["atur"]:
             print("Cara membuat client ID ada di docs/koleksi-drive.md.")
             file = input("Berkas JSON dari Google Cloud: ").strip().strip("'\"")

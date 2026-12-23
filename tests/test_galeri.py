@@ -135,6 +135,128 @@ class ServerTest(GalleryCase):
         self.assertFalse(self.ask("aksi", {"aksi": "potong", "nama": "ramai.png", "tajam": 4})[1]["polos"])
 
 
+@unittest.skipUnless(RUNNER.exists(), "butuh qmltestrunner")
+class LookTest(GalleryCase):
+    """Galeri.qml sungguhan, bicara dengan server sungguhan dan Google tiruan."""
+
+    def qml(self, body, setup=""):
+        path = self.state / "tst_galeri.qml"
+        path.write_text(f'''import QtQuick
+import QtTest
+import "file://{QML.parent}"
+Item {{ width: 1240; height: 780
+    Galeri {{ id: g; anchors.fill: parent; alamat: "http://127.0.0.1:{self.port}/{self.secret}"; {setup} }}
+    TestCase {{ name: "Galeri"; when: windowShown
+        function cari(nama, dari) {{ return findChild(dari || g, nama) }}
+        function ada(nama) {{ tryVerify(() => {{ const x = findChild(g, nama); return x && x.visible }}, 5000, nama) }}
+        function tekan(nama) {{ ada(nama); wait(50); mouseClick(findChild(g, nama)) }}
+        {body}
+    }}
+}}''')
+        r = subprocess.run([RUNNER, "-input", path], capture_output=True, text=True, timeout=50,
+                           env={**os.environ, "QT_QPA_PLATFORM": "offscreen", "QT_FORCE_STDERR_LOGGING": "1"})
+        self.assertEqual(r.returncode, 0, r.stdout[-2500:] + r.stderr[-1500:])
+        self.assertNotIn("QWARN", r.stdout)
+
+    def test_first_use_then_login(self):
+        self.gallery.mkdir(parents=True, exist_ok=True)
+        (self.gallery / "a_danbooru_77_kuena.png").write_bytes(png())
+        source = HOME / "client_secret_uji.json"
+        source.write_text(json.dumps({"installed": {"client_id": "klien", "client_secret": "rahasia"}}))
+        self.addCleanup(source.unlink)
+        self.qml(f"""function test_a() {{
+            tryCompare(cari("kisi"), "count", 1)
+            tekan("tabDrive"); ada("isianBerkas")
+            mouseClick(cari("isianBerkas")); cari("isianBerkas").text = "{source}"
+            cari("isianFolder").text = "https://drive.google.com/drive/folders/folderUji_123"
+            tekan("tombolSimpanAtur"); ada("tombolMasuk")
+            compare(g.pesan, "")
+        }}""")
+        self.assertEqual((self.google.requests, self.google.log), ([], []))
+
+    def test_browse_search_and_details(self):
+        self.configure()
+        self.qml("""function test_a() {
+            tekan("tabDrive"); ada("tombolMuat"); wait(200)
+            compare(cari("kisi").count, 0)
+            tekan("tombolMuat"); tryCompare(cari("kisi"), "count", 60)
+            cari("kisi").positionViewAtEnd(); tryCompare(cari("kisi"), "count", 120)
+            cari("kisi").positionViewAtEnd(); tryCompare(cari("kisi"), "count", 130)
+            const k = cari("kolomCari"); mouseClick(k); k.text = "nakkar"; keyClick(Qt.Key_Return)
+            tryCompare(cari("kisi"), "count", 13)
+            compare(cari("rinci").visible, false)
+            keyClick(Qt.Key_Right); keyClick(Qt.Key_Return)
+            ada("rinci"); compare(g.pilih.id, "id11"); tryCompare(g, "ilustrator", "neki (wakiko)")
+            ada("tombolSumber")
+            keyClick(Qt.Key_Escape); tryCompare(cari("rinci"), "visible", false)
+            k.text = "kosongsekali"; k.forceActiveFocus(); keyClick(Qt.Key_Return); ada("tombolSemua")
+            verify(cari("kabar").text.indexOf("kata utuh") > 0)
+            tekan("tombolSemua"); tryCompare(cari("kisi"), "count", 60)
+        }""")
+
+    def test_problems_have_a_way_out(self):
+        self.configure()
+        self.google.status = (404, "notFound")
+        self.qml("""function test_a() {
+            tekan("tabDrive"); tekan("tombolMuat"); ada("tombolUlang")
+            verify(cari("kabar").text.indexOf("pemilik folder") > 0)
+            ada("tombolKeluar")
+        }""")
+        self.google.status = None
+        self.google.access.clear()
+        self.google.refresh = "dicabut"
+        self.qml("""function test_b() { tekan("tabDrive"); tekan("tombolMuat"); ada("tombolMasuk"); verify(cari("kabar").text.indexOf("dicabut") > 0) }""")
+
+    def test_opens_with_search(self):
+        self.configure()
+        self.qml("""function test_a() { tryCompare(cari("kisi"), "count", 13); compare(g.halaman, "drive"); compare(cari("kolomCari").text, "nakkar") }""",
+                 setup='kataAwal: "nakkar"')
+
+    def test_download_then_splash(self):
+        self.configure()
+        self.google.files[0]["data"] = figure(self.state / "t.png").read_bytes()
+        self.qml("""function test_a() {
+            tekan("tabDrive"); tekan("tombolMuat"); tryCompare(cari("kisi"), "count", 60)
+            keyClick(Qt.Key_Home); cari("kisi").forceActiveFocus(); keyClick(Qt.Key_Return)
+            tekan("tombolUnduh"); tryVerify(() => g.kabarAksi.indexOf("Tersimpan") === 0)
+            tekan("tombolSplash"); ada("potongan"); tryCompare(cari("potongan"), "status", Image.Ready)
+            tekan("tombolPakaiSplash"); tryVerify(() => g.kabarAksi.indexOf("Ditambahkan") === 0)
+            tekan("tabTersimpan"); tryCompare(cari("kisi"), "count", 1)
+        }""")
+        self.assertEqual([p.name for p in self.galeri.SPLASH.iterdir()], ["chino_danbooru_7001_nakkar.webp"])
+
+
+class LaunchTest(GalleryCase):
+    def test_open_tells_the_window_where_to_ask_and_cleans_up(self):
+        self.configure()
+        tool = load("chino_koleksi", "chino-koleksi")
+        run, seen = self.state / "run", {}
+        run.mkdir()
+
+        def window(args, env):
+            f = run / "chino/koleksi.json"
+            seen.update(json.loads(f.read_text()), mode=f.stat().st_mode & 0o777, args=args, allowed=env["QML_XHR_ALLOW_FILE_READ"])
+            return subprocess.CompletedProcess(args, 0)
+        tool.subprocess = mock.Mock(run=window)
+        with mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": str(run)}):
+            self.assertEqual(tool.main(["buka", "nakkar", "yottacc"]), 0)
+        self.assertEqual((seen["kata"], seen["mode"], seen["allowed"]), ("nakkar yottacc", 0o600, "1"))
+        self.assertRegex(seen["alamat"], r"^http://127\.0\.0\.1:\d+/[\w-]{32,}$")
+        self.assertNotIn(seen["alamat"].split("/")[-1], " ".join(map(str, seen["args"])))
+        self.assertFalse((run / "chino/koleksi.json").exists())
+        self.assertEqual(self.google.requests, [])
+
+    def test_krunner(self):
+        krunner, calls = load("chino_krunner", "chino-krunner-service.py"), []
+        krunner.subprocess = mock.Mock(Popen=lambda args, **k: calls.append(args))
+        runner = next(c for c in vars(krunner).values() if isinstance(c, type) and hasattr(c, "Run"))
+        for typed, want in (("koleksi", "koleksi:"), ("koleksi nakkar", "koleksi:nakkar"), ("Koleksi Haru Konomi", "koleksi:Haru Konomi")):
+            self.assertEqual([r[0] for r in runner.Match(None, typed) if r[0].startswith("koleksi:")], [want])
+            runner.Run(None, want, "")
+        self.assertEqual([c[c.index("buka"):] for c in calls], [["buka"], ["buka", "nakkar"], ["buka", "Haru Konomi"]])
+        self.assertTrue(all(c[0] == "systemd-run" for c in calls))  # tetap terbuka saat layanan KRunner dimulai ulang
+
+
 @unittest.skipUnless(plasma_session.available(), "butuh Plasma")
 class DesktopTest(unittest.TestCase):
     def test_wallpaper_and_photo_in_real_plasma(self):
