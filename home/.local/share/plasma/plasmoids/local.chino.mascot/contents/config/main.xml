@@ -17,6 +17,15 @@
     <entry name="autoQuoteMinutes" type="Int">
       <default>20</default>
     </entry>
+    <entry name="remindRam" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="remindBackup" type="Bool">
+      <default>true</default>
+    </entry>
+    <entry name="breakMinutes" type="Int">
+      <default>90</default>
+    </entry>
     <entry name="bubbleDurationMs" type="Int">
       <default>6500</default>
     </entry>

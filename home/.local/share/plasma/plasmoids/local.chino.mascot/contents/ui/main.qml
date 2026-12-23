@@ -63,6 +63,7 @@ PlasmoidItem {
     property bool tippyBlinking: false
     property bool bubbleVisible: false
     property string bubbleText: ""
+    readonly property string shownText: reminders.text || (bubbleVisible ? bubbleText : "")
     property real bobY: 0
     property real tippyBobY: 0
     property real jumpOffset: 0
@@ -91,6 +92,15 @@ PlasmoidItem {
         }
     }
 
+    function localPath(place) {
+        return decodeURIComponent(Platform.StandardPaths.writableLocation(place).toString().replace("file://", ""))
+    }
+
+    function closeBubble() {
+        if (reminders.text) reminders.dismiss()
+        else bubbleVisible = false
+    }
+
     function timeGreeting() {
         var h = new Date().getHours()
         if (h >= 5 && h < 11) return "Selamat pagi! Kopi hangat dulu sebelum mulai beraktivitas ☕"
@@ -102,6 +112,8 @@ PlasmoidItem {
     function showQuote(customText) {
         if (customText && customText.length > 0) {
             bubbleText = customText
+        } else if (reminders.text) {
+            return  // sapaan biasa tidak menimpa kabar
         } else {
             const pool = [timeGreeting(), activeCostume.line].concat(generalLines)
             const pick = Math.floor(Math.random() * pool.length)
@@ -142,6 +154,24 @@ PlasmoidItem {
         screenGeometry: Plasmoid.containment.screenGeometry
     }
 
+    Reminders {
+        id: reminders
+        runtimeDir: root.localPath(Platform.StandardPaths.RuntimeLocation)
+        cacheDir: root.localPath(Platform.StandardPaths.GenericCacheLocation)
+        covered: cover.covered
+        primary: Plasmoid.containment.screen === 0
+        remindRam: plasmoid.configuration.remindRam
+        remindBackup: plasmoid.configuration.remindBackup
+        breakMinutes: plasmoid.configuration.breakMinutes
+        onNotify: (kind, text) => {
+            // Yang penting saja menembus "jangan ganggu".
+            const options = kind === "ram" ? "--urgency=critical --icon=dialog-warning" : "--icon=appointment-soon"
+            const title = kind === "ram" ? "RAM hampir penuh" : "Waktunya istirahat"
+            const body = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/'/g, "'\\''")
+            cmdSource.connectSource("notify-send --app-name=Chino " + options + " '" + title + "' '" + body + "'")
+        }
+    }
+
     Timer {
         id: bubbleHideTimer
         interval: root.bubbleDurationMs
@@ -152,7 +182,7 @@ PlasmoidItem {
     Timer {
         id: autoQuoteTimer
         interval: Math.max(1, root.autoQuoteMinutes) * 60000
-        running: root.autoQuoteMinutes > 0
+        running: root.autoQuoteMinutes > 0 && !reminders.quiet
         repeat: true
         onTriggered: root.showQuote("")
     }
@@ -291,12 +321,18 @@ PlasmoidItem {
             color: root.bgColor
             border.width: 1
             border.color: root.borderColor
-            visible: root.bubbleVisible
-            opacity: root.bubbleVisible ? 1 : 0
+            visible: root.shownText !== ""
+            opacity: root.shownText !== "" ? 1 : 0
             z: 20
 
             Behavior on opacity {
                 NumberAnimation { duration: 180 }
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.closeBubble()
             }
 
             RowLayout {
@@ -310,7 +346,8 @@ PlasmoidItem {
                 Text {
                     id: bubbleLabel
                     Layout.fillWidth: true
-                    text: root.bubbleText
+                    text: root.shownText
+                    textFormat: Text.PlainText
                     color: root.textColor
                     font.family: "Nunito"
                     font.pixelSize: 12
@@ -327,7 +364,7 @@ PlasmoidItem {
                         anchors.fill: parent
                         anchors.margins: -4
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: root.bubbleVisible = false
+                        onClicked: root.closeBubble()
                     }
                 }
             }
@@ -444,7 +481,7 @@ PlasmoidItem {
             border.width: 1
             border.color: root.borderColor
             visible: opacity > 0.02
-            opacity: (stageHover.hovered || root.bubbleVisible) ? 1.0 : 0.0
+            opacity: (stageHover.hovered || root.shownText !== "") ? 1.0 : 0.0
             z: 25
 
             Behavior on opacity {

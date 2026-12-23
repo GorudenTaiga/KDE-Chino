@@ -10,6 +10,9 @@ Kirigami.FormLayout {
     property alias cfg_companionIndex: companionCombo.currentIndex
     property alias cfg_animateFloat: floatCheck.checked
     property alias cfg_autoQuoteMinutes: quoteSpin.value
+    property alias cfg_remindRam: ramCheck.checked
+    property alias cfg_remindBackup: backupCheck.checked
+    property alias cfg_breakMinutes: breakSpin.value
 
     ComboBox {
         id: costumeCombo
@@ -56,6 +59,33 @@ Kirigami.FormLayout {
     Label {
         Layout.fillWidth: true
         text: "Set 0 menit untuk mematikan balon sapaan otomatis (klik Chino kapan saja untuk memunculkan dialog)."
+        opacity: 0.72
+        wrapMode: Text.WordWrap
+        font: Kirigami.Theme.smallFont
+    }
+
+    CheckBox {
+        id: ramCheck
+        Kirigami.FormData.label: "Kabar"
+        text: "RAM hampir penuh"
+    }
+
+    CheckBox {
+        id: backupCheck
+        text: "Backup gagal atau lebih dari 3 hari"
+    }
+
+    SpinBox {
+        id: breakSpin
+        Kirigami.FormData.label: "Ingatkan istirahat setelah (menit)"
+        from: 0
+        to: 240
+        stepSize: 15
+    }
+
+    Label {
+        Layout.fillWidth: true
+        text: "Set 0 menit untuk mematikan. Lima menit tanpa mouse dan keyboard dihitung sebagai istirahat."
         opacity: 0.72
         wrapMode: Text.WordWrap
         font: Kirigami.Theme.smallFont
