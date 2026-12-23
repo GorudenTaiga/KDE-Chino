@@ -5,6 +5,7 @@ import Qt5Compat.GraphicalEffects
 import Qt.labs.platform as Platform
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasmoid
+import org.kde.plasma.plasma5support as P5Support
 
 PlasmoidItem {
     id: root
@@ -44,6 +45,52 @@ PlasmoidItem {
     property string statusText: "Siap membantu ☕"
     property var chatListRef: null
     property bool historyLoaded: false
+    property string pendingConfirmId: ""
+    property string pendingConfirmCommand: ""
+
+    // Token dibaca ulang setelah 401, jadi widget tetap jalan walaupun token diganti.
+    property string bridgeToken: ""
+    property var tokenCallbacks: []
+
+    function refreshBridgeToken(callback) {
+        tokenCallbacks.push(callback)
+        tokenSource.connectSource("cat \"$HOME/.config/chino/bridge-token\"")
+    }
+
+    function bridgeRequest(method, path, body, onDone, onProgress) {
+        function attempt(isRetry) {
+            var xhr = new XMLHttpRequest()
+            xhr.open(method, root.bridgeUrl + path, true)
+            xhr.setRequestHeader("X-Chino-Token", root.bridgeToken)
+            if (body !== null) xhr.setRequestHeader("Content-Type", "application/json")
+            xhr.onreadystatechange = function() {
+                if (xhr.readyState === 3 && xhr.status === 200 && onProgress) onProgress(xhr)
+                if (xhr.readyState !== 4) return
+                if (xhr.status === 401 && !isRetry) {
+                    root.refreshBridgeToken(function() { attempt(true) })
+                } else {
+                    onDone(xhr)
+                }
+            }
+            if (body !== null) xhr.send(JSON.stringify(body))
+            else xhr.send()
+        }
+        if (root.bridgeToken) attempt(false)
+        else refreshBridgeToken(function() { attempt(true) })
+    }
+
+    P5Support.DataSource {
+        id: tokenSource
+        engine: "executable"
+        connectedSources: []
+        onNewData: function(sourceName, data) {
+            disconnectSource(sourceName)
+            root.bridgeToken = (data["stdout"] || "").trim()
+            var waiting = root.tokenCallbacks
+            root.tokenCallbacks = []
+            for (var i = 0; i < waiting.length; i++) waiting[i]()
+        }
+    }
 
     ListModel {
         id: chatModel
@@ -54,10 +101,7 @@ PlasmoidItem {
     }
 
     function checkBridgeHealth() {
-        var xhr = new XMLHttpRequest()
-        xhr.open("GET", root.bridgeUrl + "/health", true)
-        xhr.onreadystatechange = function() {
-            if (xhr.readyState !== 4) return
+        bridgeRequest("GET", "/health", null, function(xhr) {
             if (xhr.status === 200) {
                 try {
                     var data = JSON.parse(xhr.responseText)
@@ -79,15 +123,11 @@ PlasmoidItem {
                 root.bridgeOnline = false
                 if (!root.busy) root.statusText = "Bridge offline (chino-ai-agent.service)"
             }
-        }
-        xhr.send()
+        })
     }
 
     function loadHistory() {
-        var xhr = new XMLHttpRequest()
-        xhr.open("GET", root.bridgeUrl + "/history", true)
-        xhr.onreadystatechange = function() {
-            if (xhr.readyState !== 4) return
+        bridgeRequest("GET", "/history", null, function(xhr) {
             root.historyLoaded = true
             chatModel.clear()
             if (xhr.status === 200) {
@@ -112,32 +152,23 @@ PlasmoidItem {
                 content: "Halo! Aku **Chino AI v2** ☕\nSekarang dilengkapi **23 OS tools**, **memori catatan**, **streaming**, **riwayat persisten**, & **Vision screenshot (📷)**!\n- *\"Ingat bahwa proyek utamaku ada di ~/Projects\"*\n- *\"Di mana folder instalasi dolphin?\"*\n- *\"Klik 📷 lalu tanya error di layar ini\"*",
                 toolsUsed: ""
             })
-        }
-        xhr.send()
+        })
     }
 
     function clearHistory() {
-        var xhr = new XMLHttpRequest()
-        xhr.open("DELETE", root.bridgeUrl + "/history", true)
-        xhr.onreadystatechange = function() {
-            if (xhr.readyState !== 4) return
+        bridgeRequest("DELETE", "/history", null, function(xhr) {
             chatModel.clear()
             root.pendingImageB64 = ""
             root.pendingImagePath = ""
             root.statusText = "Riwayat dibersihkan"
-        }
-        xhr.send()
+        })
     }
 
     function captureScreenshot(mode) {
         if (root.busy) return
         var shotMode = mode || "fullscreen"
         root.statusText = shotMode === "region" ? "Pilih area layar..." : "Mengambil screenshot..."
-        var xhr = new XMLHttpRequest()
-        xhr.open("POST", root.bridgeUrl + "/screenshot", true)
-        xhr.setRequestHeader("Content-Type", "application/json")
-        xhr.onreadystatechange = function() {
-            if (xhr.readyState !== 4) return
+        bridgeRequest("POST", "/screenshot", { mode: shotMode }, function(xhr) {
             if (xhr.status === 200) {
                 try {
                     var res = JSON.parse(xhr.responseText)
@@ -152,17 +183,12 @@ PlasmoidItem {
             } else {
                 root.statusText = "Gagal ambil screenshot"
             }
-        }
-        xhr.send(JSON.stringify({ mode: shotMode }))
+        })
     }
 
     function pasteFromClipboard(targetInput, fallbackTextPaste) {
         if (root.busy) return
-        var xhr = new XMLHttpRequest()
-        xhr.open("POST", root.bridgeUrl + "/clipboard_image", true)
-        xhr.setRequestHeader("Content-Type", "application/json")
-        xhr.onreadystatechange = function() {
-            if (xhr.readyState !== 4) return
+        bridgeRequest("POST", "/clipboard_image", {}, function(xhr) {
             if (xhr.status === 200) {
                 try {
                     var res = JSON.parse(xhr.responseText)
@@ -185,17 +211,12 @@ PlasmoidItem {
             } else {
                 root.statusText = "Tidak ada gambar di clipboard"
             }
-        }
-        xhr.send("{}")
+        })
     }
 
     function attachImageFile(fileUrl) {
         if (root.busy || !fileUrl) return
-        var xhr = new XMLHttpRequest()
-        xhr.open("POST", root.bridgeUrl + "/image_file", true)
-        xhr.setRequestHeader("Content-Type", "application/json")
-        xhr.onreadystatechange = function() {
-            if (xhr.readyState !== 4) return
+        bridgeRequest("POST", "/image_file", { path: String(fileUrl) }, function(xhr) {
             try {
                 var res = JSON.parse(xhr.responseText)
                 if (res.has_image && res.image_b64) {
@@ -211,8 +232,7 @@ PlasmoidItem {
             } catch (e) {
                 root.statusText = "Gagal membaca file gambar"
             }
-        }
-        xhr.send(JSON.stringify({ path: String(fileUrl) }))
+        })
     }
 
     function cycleProvider() {
@@ -256,7 +276,6 @@ PlasmoidItem {
             msgs.push({ role: item.role, content: item.content })
         }
 
-        var xhr = new XMLHttpRequest()
         var lastLen = 0
         var buf = ""
         var accText = ""
@@ -277,6 +296,11 @@ PlasmoidItem {
                         toolsArr.push(ev.name)
                         chatModel.setProperty(assistantIdx, "toolsUsed", toolsArr.join("  ·  "))
                         root.statusText = "Menjalankan " + ev.name
+                    } else if (ev.type === "confirm") {
+                        root.pendingConfirmId = ev.id
+                        root.pendingConfirmCommand = ev.command
+                        root.statusText = "Menunggu persetujuanmu"
+                        confirmTimeout.restart()
                     } else if (ev.type === "status") {
                         root.statusText = ev.text
                     } else if (ev.type === "delta") {
@@ -299,31 +323,47 @@ PlasmoidItem {
             }
         }
 
-        xhr.open("POST", root.bridgeUrl + "/chat_stream", true)
-        xhr.setRequestHeader("Content-Type", "application/json")
-        xhr.onreadystatechange = function() {
-            if (xhr.readyState === 3) {
-                handleChunk(xhr.responseText)
-            } else if (xhr.readyState === 4) {
-                handleChunk(xhr.responseText)
-                root.busy = false
-                if (xhr.status === 0 || xhr.status >= 400) {
-                    if (!accText) {
-                        chatModel.setProperty(assistantIdx, "content", "Gagal (" + xhr.status + "): pastikan `chino-ai-agent.service` & Ollama aktif.")
-                        root.statusText = "Koneksi gagal (" + xhr.status + ")"
-                    }
-                }
-                root.scrollToBottom()
-            }
-        }
-        xhr.send(JSON.stringify({
+        var request = {
             provider: root.activeProvider,
             model: root.selectedModel,
             messages: msgs,
             use_tools: root.useTools,
             image_b64: imgB64,
             image_mime: imgMime
-        }))
+        }
+        bridgeRequest("POST", "/chat_stream", request, function(xhr) {
+            if (xhr.status === 200) handleChunk(xhr.responseText)
+            root.busy = false
+            root.closeConfirm()
+            if (xhr.status !== 200 && !accText) {
+                chatModel.setProperty(assistantIdx, "content", "Gagal (" + xhr.status + "): pastikan `chino-ai-agent.service` & Ollama aktif.")
+                root.statusText = "Koneksi gagal (" + xhr.status + ")"
+            }
+            root.scrollToBottom()
+        }, function(xhr) {
+            handleChunk(xhr.responseText)
+        })
+    }
+
+    function closeConfirm() {
+        confirmTimeout.stop()
+        root.pendingConfirmId = ""
+        root.pendingConfirmCommand = ""
+    }
+
+    function answerConfirm(approve) {
+        var answer = { id: root.pendingConfirmId, approve: approve }
+        closeConfirm()
+        root.statusText = approve ? "Menjalankan perintah..." : "Perintah dibatalkan"
+        bridgeRequest("POST", "/confirm", answer, function(xhr) {
+            if (xhr.status !== 200) root.statusText = "Konfirmasi sudah tidak berlaku"
+        })
+    }
+
+    Timer {
+        id: confirmTimeout
+        interval: 60000
+        onTriggered: root.closeConfirm()
     }
 
     Component.onCompleted: checkBridgeHealth()
@@ -584,6 +624,77 @@ PlasmoidItem {
                                 readOnly: true; selectByMouse: true
                                 selectedTextColor: root.userBubbleTextColor; selectionColor: "#f5c2e7"
                                 onLinkActivated: function(link) { Qt.openUrlExternally(link) }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Persetujuan sebelum run_command dijalankan
+            Rectangle {
+                visible: root.pendingConfirmId !== ""
+                Layout.fillWidth: true
+                Layout.preferredHeight: confirmCol.implicitHeight + 20
+                radius: 12
+                color: root.surfaceColor
+                border.width: 1
+                border.color: "#f9e2af"
+
+                ColumnLayout {
+                    id: confirmCol
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.margins: 10
+                    spacing: 8
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: "Chino ingin menjalankan perintah ini:"
+                        textFormat: Text.PlainText
+                        color: root.textColor; font.family: "Nunito"; font.pixelSize: 12; font.bold: true
+                        wrapMode: Text.Wrap
+                    }
+                    ScrollView {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: Math.min(confirmCmd.implicitHeight, 140)
+                        ScrollBar.vertical.policy: confirmCmd.implicitHeight > 140 ? ScrollBar.AlwaysOn : ScrollBar.AsNeeded
+                        TextArea {
+                            id: confirmCmd
+                            text: root.pendingConfirmCommand
+                            textFormat: TextEdit.PlainText
+                            readOnly: true
+                            selectByMouse: true
+                            wrapMode: TextEdit.WrapAnywhere
+                            color: root.textColor; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 12
+                            background: Rectangle { radius: 8; color: root.inputBgColor; border.width: 1; border.color: root.borderColor }
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        Item { Layout.fillWidth: true }
+                        Repeater {
+                            model: [{ label: "Batal", approve: false }, { label: "Jalankan", approve: true }]
+                            delegate: Rectangle {
+                                implicitWidth: confirmLbl.implicitWidth + 24
+                                implicitHeight: 28
+                                radius: 8
+                                color: modelData.approve ? root.accentColor : "transparent"
+                                border.width: 1
+                                border.color: modelData.approve ? root.accentColor : root.subtextColor
+                                Text {
+                                    id: confirmLbl
+                                    anchors.centerIn: parent
+                                    text: modelData.label
+                                    color: modelData.approve ? root.userBubbleTextColor : root.textColor
+                                    font.family: "Nunito"; font.pixelSize: 12; font.bold: true
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.answerConfirm(modelData.approve)
+                                }
                             }
                         }
                     }
