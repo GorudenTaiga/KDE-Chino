@@ -106,6 +106,20 @@ class SystemTest(unittest.TestCase):
         self.assertNotIn("sukses", end)
         self.assertIn("chino system", out)
 
+    def test_install_sets_theme_and_command_once(self):
+        self.put("home/.local/bin/chino-theme", '#!/bin/sh\necho "tema $*" >> "$LOG"\necho "$1" > "$HOME/.config/chino-theme-state"\n')
+        (self.repo / "home/.local/bin/chino-theme").chmod(0o755)
+        self.chino("install", "--yes")
+        self.assertEqual((self.home / ".local/bin/chino").resolve(), (self.repo / "chino").resolve())
+        self.chino("install", "--yes")
+        self.assertEqual(self.log.read_text().count("tema mocha"), 1)
+
+    def test_apply_names_services_to_restart(self):
+        self.put("home/.config/systemd/user/satu.service", "[Service]\n")
+        code, out = self.chino("apply", "--yes")
+        self.assertEqual(code, 0, out)
+        self.assertIn("systemctl --user daemon-reload && systemctl --user restart satu.service", out)
+
     def test_install_dry_run_changes_nothing(self):
         code, out = self.chino("install", "--dry-run")
         self.assertEqual(code, 0, out)

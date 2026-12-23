@@ -126,8 +126,13 @@ def cmd_apply(args) -> int:
             print(f"Versi lama disimpan di {backup}")
     print("Selesai.")
     names = [str(c.entry.dst) for c in changes]
-    if any("/systemd/user/" in n for n in names):
-        print("Service berubah. Jalankan: systemctl --user daemon-reload")
+    if any("/systemd/user/" in n or "/.local/bin/" in n for n in names):
+        units = [u for u in m.data.get("services", {}).get("user", []) if u.endswith(".service")]
+    else:
+        units = []
+    if units:
+        print("Service memakai versi lama sampai dimulai ulang:\n"
+              f"  systemctl --user daemon-reload && systemctl --user restart {' '.join(units)}")
     if settings:
         print("Pengaturan KDE berlaku sepenuhnya setelah login ulang.")
     elif not moved and any("/plasma/plasmoids/" in n for n in names):
@@ -198,6 +203,10 @@ def cmd_install(args) -> int:
     panels = PLASMA_JSON.is_file() and (HOME / ".config" / layout.APPLETS).is_file()
     if panels:
         step("susunan panel", chino("layout", "apply", "--reset"))
+    theme = HOME / ".local/bin/chino-theme"
+    if theme.is_file() and not (HOME / ".config/chino-theme-state").is_file():
+        step("warna tema", [theme, "mocha"])
+    step("perintah chino", link_command)
     step("daftar service", ["systemctl", "--user", "daemon-reload"])
     for name in m.data["services"]["user"]:
         step(name, ["systemctl", "--user", "enable", "--now", name])
@@ -218,7 +227,7 @@ def cmd_install(args) -> int:
                 step(f"ekstensi {name}", ["code", "--install-extension", name])
     zsh = shutil.which("zsh")
     if zsh and Path(pwd.getpwuid(os.getuid()).pw_shell).name != "zsh":
-        step("shell zsh", ["chsh", "-s", "/usr/bin/zsh"])
+        step("shell zsh", ["sudo", "chsh", "-s", "/usr/bin/zsh", pwd.getpwuid(os.getuid()).pw_name])
 
     print("\nLangkah yang tersisa:")
     if not panels:
@@ -244,6 +253,17 @@ def cmd_doctor(args) -> int:
               *doctor.services(m.data["services"]), doctor.ollama(), doctor.differences(count), doctor.git(REPO)]
     print("\n".join(map(str, checks)))
     return 0 if all(c.ok for c in checks) else 1
+
+
+def link_command() -> bool:
+    link = HOME / ".local/bin/chino"
+    if link.resolve() != REPO / "chino":
+        link.parent.mkdir(parents=True, exist_ok=True)
+        if link.exists():
+            print(f"{link} sudah ada dan bukan milik repo ini. Pindahkan dulu, lalu ulangi.")
+            return False
+        link.symlink_to(REPO / "chino")
+    return True
 
 
 def extension_id(line: str) -> str:
