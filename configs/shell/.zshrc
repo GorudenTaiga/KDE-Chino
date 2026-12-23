@@ -8,12 +8,20 @@ export PATH="$HOME/.local/bin:$HOME/.bun/bin:$PATH"
 export EDITOR="nvim"
 export VISUAL="code"
 
-# Load BYOK AI Agent API keys (if present)
-if [ -f "$HOME/.config/ai-agents/providers.env" ]; then
-    set -a
-    source "$HOME/.config/ai-agents/providers.env"
-    set +a
-fi
+# API key AI hanya diberikan ke alat AI, tidak diekspor ke semua program
+_with_ai_env() {
+    (
+        if [ -f "$HOME/.config/ai-agents/providers.env" ]; then
+            set -a
+            source "$HOME/.config/ai-agents/providers.env"
+            set +a
+        fi
+        command "$@"
+    )
+}
+aider() { _with_ai_env aider "$@" }
+goose() { _with_ai_env goose "$@" }
+opencode() { _with_ai_env opencode "$@" }
 
 # History
 HISTFILE="$HOME/.zsh_history"
