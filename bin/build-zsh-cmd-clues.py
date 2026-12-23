@@ -60,6 +60,8 @@ CURATED: dict[str, str] = {
     "kitty": "Emulator terminal GPU-accelerated dengan dukungan gambar",
     "devenv": "Kelola container DB lokal (Postgres, MySQL, Redis, Mongo, Mailpit)",
     "chino-theme": "Ganti tema desktop & terminal (mocha / latte / vesktop-blur)",
+    "chino-rpc": "Konfigurasi & monitor Vesktop Rich Presence (toggle/preset/setup)",
+    "chino-discord-rpc.py": "Daemon Vesktop Rich Presence (Pomodoro, MPRIS, Coding)",
     "chino-ai-agent.py": "Bridge HTTP lokal AI Agent dengan OS tools & plugin loader",
     "chino-krunner-service.py": "Layanan KRunner untuk query Chino AI & aksi cepat",
     "toggle-scratchpad.sh": "Tampilkan/sembunyikan terminal drop-down Kitty",

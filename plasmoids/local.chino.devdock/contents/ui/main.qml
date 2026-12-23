@@ -475,6 +475,14 @@ PlasmoidItem {
                 }
             }
 
+            RpcControlCard {
+                surfaceColor: root.surfaceColor
+                inputBgColor: root.inputBgColor
+                accentColor: root.accentColor
+                textColor: root.textColor
+                subtextColor: root.subtextColor
+            }
+
             // DevEnv Docker Databases
             RowLayout {
                 Layout.fillWidth: true

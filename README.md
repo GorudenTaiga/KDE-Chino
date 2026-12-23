@@ -84,7 +84,7 @@ flowchart LR
 - **`local.chino.mascot`** — Maskot interaktif Kafuu Chino & Tippy transparan di desktop (8 kostum cutout, animasi mengambang, Tippy berkedip, dan balon dialog).
 - **`local.chino.photocard`** — Kartu Polaroid Chino dengan mode *Follow Now Playing* (`♪`) dan toggle Fit/Crop (`⤢/⊞`).
 - **`local.chino.glasscalendar`** & **`local.chino.glassnote`** — Kalender dan catatan kaca transparan di desktop.
-- **`local.chino.discord-rpc`** ([`chino-discord-rpc.py`](bin/chino-discord-rpc.py)) — Rich Presence ringan untuk Vesktop (Pomodoro, MPRIS `playerctl`, dan konteks IDE/DevEnv aktif).
+- **`local.chino.discord-rpc`** ([`chino-discord-rpc.py`](bin/chino-discord-rpc.py) / [`chino-rpc`](bin/chino-rpc)) — Rich Presence kustom untuk Vesktop (Pomodoro, MPRIS `playerctl`, dan konteks IDE/DevEnv) dengan ikon tematik ([`assets/rpc-icons`](assets/rpc-icons)), kontrol toggle langsung di **DevDock**, preset privasi (`full`, `balanced`, `privacy`, `minimal`), serta dukungan *custom* Discord Application ID.
 
 ---
 

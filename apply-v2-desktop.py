@@ -102,6 +102,11 @@ def deploy_configs() -> None:
         (CFG_SRC / "zsh/completions/_path_commands", CFG_DST / "zsh/completions/_path_commands"),
         (CFG_SRC / "zsh/completions/_command_names", CFG_DST / "zsh/completions/_command_names"),
     ]
+    rpc_cfg_dst = CFG_DST / "chino-rpc-config.json"
+    rpc_cfg_src = CFG_SRC / "rpc/chino-rpc-config.json"
+    if not rpc_cfg_dst.is_file() and rpc_cfg_src.is_file():
+        rpc_cfg_dst.parent.mkdir(parents=True, exist_ok=True)
+        rpc_cfg_dst.write_text(rpc_cfg_src.read_text(encoding="utf-8"), encoding="utf-8")
     for src, dst in pairs:
         if src.is_file():
             dst.parent.mkdir(parents=True, exist_ok=True)

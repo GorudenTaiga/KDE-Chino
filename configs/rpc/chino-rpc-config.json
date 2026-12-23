@@ -1,0 +1,80 @@
+{
+  "enabled": true,
+  "client_id": "383226320970055681",
+  "poll_interval": 4.0,
+  "priority": [
+    "pomodoro",
+    "mpris",
+    "dev_context"
+  ],
+  "display": {
+    "pomodoro": true,
+    "pomodoro_note": true,
+    "pomodoro_timer": true,
+    "mpris": true,
+    "mpris_title": true,
+    "mpris_artist": true,
+    "mpris_album_art": true,
+    "mpris_timestamps": true,
+    "mpris_player_name": true,
+    "dev_context": true,
+    "dev_app_name": true,
+    "dev_project_name": false,
+    "dev_devenv_count": true,
+    "dev_timestamps": true,
+    "small_icon": true,
+    "idle_fallback": false,
+    "status_display_type": 2
+  },
+  "privacy": {
+    "redact_project_names": [],
+    "redact_keywords": [
+      "secret",
+      "private",
+      "token",
+      "password"
+    ],
+    "skip_players": [
+      "vesktop",
+      "discord",
+      "chromium"
+    ],
+    "allowed_dev_apps": [
+      "code-oss",
+      "code",
+      "kitty",
+      "kitty-scratchpad",
+      "neovim",
+      "neovide",
+      "zed",
+      "jetbrains",
+      "antigravity",
+      "obsidian"
+    ]
+  },
+  "branding": {
+    "app_name_pomodoro": "Rabbit House Timer",
+    "app_name_mpris": "Rabbit House Audio",
+    "app_name_dev": "Chino Workstation",
+    "idle_details": "Chino Workstation",
+    "idle_state": "Arch Linux · KDE Plasma",
+    "asset_mode": "auto",
+    "github_raw_base": "https://raw.githubusercontent.com/GorudenTaiga/KDE-Chino/main/assets/rpc-icons",
+    "github_repo_public": false,
+    "images": {
+      "workstation": "",
+      "pomodoro_focus": "",
+      "pomodoro_break": "",
+      "mpris_fallback": "",
+      "code_oss": "",
+      "kitty": "",
+      "neovim": "",
+      "jetbrains": "",
+      "obsidian": "",
+      "antigravity": "",
+      "devenv": "",
+      "arch_kde": ""
+    },
+    "buttons": []
+  }
+}

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+SELF_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+if [ "$#" -eq 0 ]; then
+    set -- status
+fi
+exec /usr/bin/python3 "${SELF_DIR}/chino-discord-rpc.py" "$@"
