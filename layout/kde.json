@@ -35,7 +35,7 @@
   {"file": "krunnerrc", "group": ["Plugins"], "key": "chino-fallbackEnabled", "value": "true"},
   {"file": "kscreenlockerrc", "group": ["Greeter", "Wallpaper", "org.kde.image", "General"], "key": "Image", "value": "file://@HOME@/Pictures/Wallpapers/chino-kafuu-mocha-16x10.png"},
   {"file": "ksplashrc", "group": ["KSplash"], "key": "Engine", "value": "KSplashQML"},
-  {"file": "ksplashrc", "group": ["KSplash"], "key": "Theme", "value": "org.kde.breeze.desktop"},
+  {"file": "ksplashrc", "group": ["KSplash"], "key": "Theme", "value": "Chino-Rabbit-House"},
   {"file": "plasmarc", "group": ["Theme"], "key": "name", "value": "chino"},
   {"file": "kglobalshortcutsrc", "group": ["kwin"], "key": "Krohnkite*", "value": null},
   {"file": "kglobalshortcutsrc", "group": ["kwin"], "key": "karousel-*", "value": null},

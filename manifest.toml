@@ -192,7 +192,7 @@ dst = "usr/share/sddm/themes/chino-rabbit-house/backgrounds/chino-live.mp4"
 root = "system"
 
 [[link]]
-src = "home/.local/share/plasma/look-and-feel/Chino-Rabbit-House/contents/splash/images/chino-avatar.png"
+src = "assets/login/chino-avatar.png"
 dst = "usr/share/sddm/themes/chino-rabbit-house/assets/chino-avatar.png"
 root = "system"
 
