@@ -12,6 +12,7 @@ RELOAD = {
     "etc/default/earlyoom": ["systemctl", "restart", "earlyoom"],
     "etc/systemd/journald.conf.d/99-size.conf": ["systemctl", "restart", "systemd-journald"],
     "etc/systemd/system/ollama.service.d/override.conf": ["systemctl", "try-restart", "ollama"],
+    "usr/local/share/polkit-1/rules.d/49-chino-ollama.rules": ["systemctl", "try-restart", "polkit"],
     "etc/sysctl.d/99-zram-tuning.conf": ["sysctl", "--system"],
 }
 ZRAM = "etc/systemd/zram-generator.conf"

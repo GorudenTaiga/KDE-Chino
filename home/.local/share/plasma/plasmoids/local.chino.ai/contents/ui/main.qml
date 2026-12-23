@@ -42,6 +42,7 @@ PlasmoidItem {
     property string pendingImagePath: ""
     property string pendingImageMime: "image/png"
     property string pendingImageLabel: "Gambar terlampir"
+    property string ollamaStatus: ""
     property string statusText: "Siap membantu ☕"
     property var chatListRef: null
     property bool historyLoaded: false
@@ -114,7 +115,9 @@ PlasmoidItem {
                             root.selectedModel = data.ollama_models[0]
                         }
                     }
-                    if (!root.busy) {
+                    if (!root.busy && root.ollamaStatus) {
+                        root.statusText = root.ollamaStatus
+                    } else if (!root.busy) {
                         root.statusText = root.toolCount + " tools · " + root.memCount + " memori ☕"
                     }
                     if (!root.historyLoaded) loadHistory()
@@ -123,6 +126,20 @@ PlasmoidItem {
                 root.bridgeOnline = false
                 if (!root.busy) root.statusText = "Bridge offline (chino-ai-agent.service)"
             }
+        })
+    }
+
+    // Ollama sengaja mati saat tidak dipakai. Dinyalakan hanya jika memang itu yang dipilih.
+    function ensureOllama() {
+        root.ollamaStatus = ""
+        if (root.activeProvider !== "ollama") return
+        if (root.ollamaModels.length === 0) root.ollamaStatus = "Menyalakan Ollama..."
+        bridgeRequest("POST", "/ollama/start", {}, function(xhr) {
+            root.ollamaStatus = ""
+            if (xhr.status === 200) {
+                try { root.ollamaStatus = JSON.parse(xhr.responseText).error || "" } catch (e) {}
+            }
+            checkBridgeHealth()
         })
     }
 
@@ -248,6 +265,7 @@ PlasmoidItem {
         }
         Plasmoid.configuration.provider = root.activeProvider
         root.statusText = "Provider: " + root.activeProvider
+        ensureOllama()
     }
 
     function sendMessage(text) {
@@ -369,7 +387,9 @@ PlasmoidItem {
     Component.onCompleted: checkBridgeHealth()
 
     onExpandedChanged: {
-        if (root.expanded) checkBridgeHealth()
+        if (!root.expanded) return
+        ensureOllama()
+        checkBridgeHealth()
     }
 
     compactRepresentation: Item {

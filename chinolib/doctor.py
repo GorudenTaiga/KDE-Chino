@@ -59,7 +59,7 @@ def services(units: dict) -> list[Check]:
 
 def ollama() -> Check:
     on = subprocess.run(["systemctl", "--quiet", "is-active", "ollama"], stderr=subprocess.DEVNULL).returncode == 0
-    return Check("Ollama", True, "aktif" if on else "mati. Nyalakan saat dibutuhkan: sudo systemctl start ollama")
+    return Check("Ollama", True, "aktif" if on else "mati. Menyala sendiri saat popup Chino AI dibuka")
 
 
 def git(repo: Path) -> Check:

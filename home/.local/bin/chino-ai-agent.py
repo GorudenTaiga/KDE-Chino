@@ -22,6 +22,7 @@ import subprocess
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -1093,6 +1094,36 @@ def get_ollama_models(ollama_url: str) -> list[str]:
         return []
 
 
+def ollama_answers(url: str) -> bool:
+    try:
+        with urllib.request.urlopen(f"{url}/api/version", timeout=1):
+            return True
+    except (OSError, ValueError):
+        return False
+
+
+def ensure_ollama(url: str, timeout: float = 15) -> dict:
+    """Nyalakan layanan Ollama jika belum menjawab. Izinnya dari 49-chino-ollama.rules, tanpa password."""
+    if ollama_answers(url):
+        return {"ok": True, "started": False, "error": ""}
+    if urllib.parse.urlsplit(url).hostname not in ("127.0.0.1", "localhost", "::1"):
+        return {"ok": False, "started": False, "error": f"Ollama di {url} tidak menjawab"}
+    failed = {"ok": False, "started": False, "error": "Ollama mati. Nyalakan dengan: sudo systemctl start ollama"}
+    try:
+        r = subprocess.run(["systemctl", "--no-ask-password", "start", "ollama.service"],
+                           capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired):
+        return failed
+    if r.returncode:
+        return failed
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        if ollama_answers(url):
+            return {"ok": True, "started": True, "error": ""}
+        time.sleep(0.2)
+    return {"ok": False, "started": True, "error": "Ollama belum menjawab. Lihat: systemctl status ollama"}
+
+
 def take_screenshot(mode: str = "fullscreen") -> dict:
     if not shutil.which("spectacle"):
         return {"error": "spectacle tidak ditemukan."}
@@ -1446,6 +1477,9 @@ class Handler(BaseHTTPRequestHandler):
             req_body = json.loads(raw)
         except Exception as e:
             return self.send_json(400, {"error": f"Invalid JSON: {e}"})
+
+        if self.path == "/ollama/start":
+            return self.send_json(200, ensure_ollama(load_env()["OLLAMA_BASE_URL"]))
 
         if self.path == "/screenshot":
             mode = str(req_body.get("mode") or "fullscreen")

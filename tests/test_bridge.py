@@ -3,6 +3,7 @@ import http.client
 import importlib.util
 import json
 import os
+import socket
 import subprocess
 import sys
 import tempfile
@@ -10,8 +11,9 @@ import threading
 import time
 import types
 import unittest
-from http.server import ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 # Bridge membuat folder datanya saat diimpor, jadi HOME harus dialihkan lebih dulu.
 _TMP = tempfile.TemporaryDirectory()
@@ -88,13 +90,84 @@ class AccessTest(BridgeCase):
     def test_every_route_needs_token(self):
         agent.save_history([{"role": "user", "content": "rahasia"}])
         routes = [("GET", "/health"), ("GET", "/history"), ("GET", "/memories"), ("DELETE", "/history")]
-        routes += [("POST", p) for p in ("/chat", "/chat_stream", "/screenshot", "/clipboard_image", "/image_file", "/plugin_uji", "/confirm")]
+        routes += [("POST", p) for p in ("/chat", "/chat_stream", "/screenshot", "/clipboard_image", "/image_file", "/plugin_uji", "/confirm", "/ollama/start")]
         for method, path in routes:
             with self.subTest(route=f"{method} {path}"):
                 status, body = self.request(method, path, "{}" if method == "POST" else None, X_Chino_Token=None)
                 self.assertEqual(status, 401)
                 self.assertNotIn("rahasia", body)
         self.assertEqual(len(agent.load_history()), 1)
+
+
+class OllamaStartTest(BridgeCase):
+    """systemctl palsu mencatat panggilannya; Ollama palsu adalah server HTTP kecil."""
+
+    def setUp(self):
+        super().setUp()
+        self.tmp = Path(tempfile.mkdtemp(dir=HOME))
+        self.log = self.tmp / "log"
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            self.ollama_port = s.getsockname()[1]
+        env = {"PATH": f"{self.tmp}:{os.environ['PATH']}", "LOG": str(self.log)}
+        patch = mock.patch.dict(os.environ, env)
+        patch.start()
+        self.addCleanup(patch.stop)
+        original = agent.load_env
+        self.addCleanup(setattr, agent, "load_env", original)
+        agent.load_env = lambda: {**original(), "OLLAMA_BASE_URL": f"http://127.0.0.1:{self.ollama_port}"}
+
+    def systemctl(self, code):
+        (self.tmp / "systemctl").write_text(f'#!/bin/sh\necho "$*" >> "$LOG"\nexit {code}\n')
+        (self.tmp / "systemctl").chmod(0o755)
+
+    def ollama(self):
+        class Reply(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b'{"models": []}')
+
+            def log_message(self, *args):
+                pass
+        srv = ThreadingHTTPServer(("127.0.0.1", self.ollama_port), Reply)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+
+    def start(self):
+        status, body = self.request("POST", "/ollama/start", "{}")
+        self.assertEqual(status, 200, body)
+        return json.loads(body)
+
+    def test_started_when_down(self):
+        self.systemctl(0)
+        late = threading.Timer(1, self.ollama)
+        late.start()
+        self.addCleanup(late.join)
+        self.assertEqual(self.start(), {"ok": True, "started": True, "error": ""})
+        self.assertEqual(self.log.read_text(), "--no-ask-password start ollama.service\n")
+
+    def test_running_ollama_is_left_alone(self):
+        self.systemctl(0)
+        self.ollama()
+        self.assertEqual(self.start(), {"ok": True, "started": False, "error": ""})
+        self.assertFalse(self.log.exists())
+
+    def test_refused_start_answers_at_once(self):
+        self.systemctl(1)
+        begin = time.monotonic()
+        result = self.start()
+        self.assertLess(time.monotonic() - begin, 2)
+        self.assertIs(result["ok"], False)
+        self.assertIn("sudo systemctl start ollama", result["error"])
+
+    def test_other_computer_is_never_started(self):
+        self.systemctl(0)
+        agent.load_env = lambda: {"OLLAMA_BASE_URL": "http://192.0.2.1:11434"}
+        with mock.patch.object(agent, "ollama_answers", return_value=False):
+            self.assertIs(self.start()["ok"], False)
+        self.assertFalse(self.log.exists())
 
 
 class TokenFileTest(unittest.TestCase):

@@ -1,4 +1,5 @@
 """`chino system` dan `chino install` dengan program palsu; tidak ada sudo atau systemd asli yang dipanggil."""
+import json
 import os
 import shutil
 import subprocess
@@ -84,6 +85,27 @@ class SystemTest(unittest.TestCase):
         self.assertNotIn("swapoff", log)
         self.assertIn("reboot", out)
         self.assertIn("tidak-ada", out)
+
+    @unittest.skipUnless(shutil.which("node"), "butuh node")
+    def test_polkit_rule_only_allows_starting_ollama(self):
+        rule = (ROOT / "system/usr/local/share/polkit-1/rules.d/49-chino-ollama.rules").read_text()
+        ok = {"id": "org.freedesktop.systemd1.manage-units", "unit": "ollama.service", "verb": "start",
+              "local": True, "active": True, "group": "wheel"}
+        cases = [({}, "YES"), ({"verb": "stop"}, None), ({"verb": "restart"}, None), ({"unit": "docker.service"}, None),
+                 ({"unit": "ollama.service.evil"}, None), ({"active": False}, None), ({"local": False}, None),
+                 ({"group": "users"}, None), ({"id": "org.freedesktop.systemd1.manage-unit-files"}, None)]
+        code = """const polkit = {Result: {YES: "YES"}, addRule: f => { globalThis.rule = f }}
+            %s
+            const out = %s.map(c => rule({id: c.id, lookup: k => c[k]},
+                {local: c.local, active: c.active, isInGroup: g => g === c.group}) ?? null)
+            console.log(JSON.stringify(out))""" % (rule, json.dumps([{**ok, **c} for c, _ in cases]))
+        out = subprocess.run(["node", "-e", code], capture_output=True, text=True)
+        self.assertEqual(json.loads(out.stdout or "null"), [want for _, want in cases], out.stderr)
+
+    def test_new_polkit_rule_is_loaded(self):
+        self.put("system/usr/local/share/polkit-1/rules.d/49-chino-ollama.rules", "x\n")
+        self.chino("system", "--yes")
+        self.assertIn("sudo systemctl try-restart polkit", self.log.read_text())
 
     def test_system_without_ollama_reaches_the_end(self):
         self.put("system/etc/systemd/system/ollama.service.d/override.conf", "x\n")
