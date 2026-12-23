@@ -342,12 +342,13 @@ class HandoverTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp)
         for folder in ("bin", "proc", "sys/class/tty/tty0", "dev"):
             (self.tmp / folder).mkdir(parents=True)
-        self.fail = self.tmp / "gagal"
+        self.broken = self.tmp / "gagal"
         self.calls = self.tmp / "catatan"
         self.calls.touch()
         for name in ("plymouth", "systemctl", "sleep"):
-            self.program(name, f'echo "{name} $*" >> {self.calls}; ! grep -qsx "{name} $1" {self.fail}')
+            self.program(name, f'echo "{name} $*" >> {self.calls}; ! grep -qsx "{name} $1" {self.broken}')
         self.program("pgrep", f'echo "pgrep $*" >> {self.calls}; [ $(grep -c ^pgrep {self.calls}) -gt 3 ]')
+        self.program("python3", f'for last; do :; done; echo "teks ${{last##*/}}" >> {self.calls}; ! grep -qsx teks {self.broken}')
         self.active = self.tmp / "sys/class/tty/tty0/active"
         self.active.write_text("tty2\n")
         self.tty = self.tmp / "dev/tty1"
@@ -363,22 +364,28 @@ class HandoverTest(unittest.TestCase):
         return self.calls.read_text().splitlines()
 
     def test_animation_is_frozen_not_closed(self):
-        self.assertEqual(self.run_tool("serah-terima"), ["plymouth deactivate", "systemctl --no-block start chino-boot-selesai.service"])
+        # Kernel menolak pindah dari tty1 selama tty1 masih mode grafis, dan X menunggu selamanya.
+        self.assertEqual(self.run_tool("serah-terima"), ["teks tty1", "plymouth deactivate", "teks tty1", "systemctl --no-block start chino-boot-selesai.service"])
+        self.assertIn("\033[2J", self.tty.read_text())  # tty1 kosong, jadi mode teks tidak memunculkan tulisan
 
     def test_other_boots_behave_as_before(self):
         self.assertEqual(self.run_tool("serah-terima", "root=x rw"), ["plymouth quit"])
 
     def test_failure_still_closes_plymouth(self):
-        for broken in ("plymouth deactivate", "systemctl --no-block"):
+        for broken in ("teks", "plymouth deactivate", "systemctl --no-block"):
             with self.subTest(broken):
                 self.calls.write_text("")
-                self.fail.write_text(broken + "\n")
+                self.broken.write_text(broken + "\n")
                 self.assertEqual(self.run_tool("serah-terima")[-1], "plymouth quit")
+
+    def test_plain_quit_when_text_mode_is_refused(self):
+        (self.tmp / "bin/python3").unlink()  # python asli: tty1 di sini hanya berkas biasa, jadi permintaannya ditolak
+        self.assertEqual(self.run_tool("serah-terima"), ["plymouth quit"])
 
     def test_waits_for_the_login_screen(self):
         calls = self.run_tool("boot-selesai")
         self.assertEqual(sum(c.startswith("pgrep") for c in calls), 4)
-        self.assertEqual(calls[-1], "plymouth quit --retain-splash")
+        self.assertEqual(calls[-1], "plymouth quit --retain-splash")  # layar login yang sudah tampil tidak diganggu
         self.assertIn("\033[2J", self.tty.read_text())  # teks boot tidak muncul lagi saat pindah ke desktop
 
     def test_login_screen_that_never_comes(self):
@@ -386,7 +393,7 @@ class HandoverTest(unittest.TestCase):
         self.active.write_text("tty1\n")
         calls = self.run_tool("boot-selesai")
         self.assertLessEqual(sum(c.startswith("pgrep") for c in calls), 160)
-        self.assertEqual(calls[-1], "plymouth quit --retain-splash")
+        self.assertEqual(calls[-2:], ["plymouth quit --retain-splash", "systemctl --no-block try-restart sddm.service"])
         self.assertEqual(self.tty.read_text(), "")  # pesan galatnya tetap terbaca
 
     def test_units(self):

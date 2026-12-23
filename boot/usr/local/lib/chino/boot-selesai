@@ -6,6 +6,8 @@ until pgrep -f '^/usr/bin/sddm-greeter' > /dev/null || [ $n -ge 150 ]; do
     n=$((n + 1))
 done
 plymouth quit --retain-splash
+# Layar login tidak muncul: jalankan SDDM sekali lagi, sekarang tanpa Plymouth.
+[ $n -lt 150 ] || systemctl --no-block try-restart sddm.service
 # Teks boot di tty1 sempat terlihat saat pindah dari login ke desktop. Jika tty1 sedang dipakai, biarkan terbaca.
 if [ "$(cat "$CHINO_ROOT/sys/class/tty/tty0/active")" != tty1 ]; then
     printf '\033[H\033[2J\033[3J\033[?25l' > "$CHINO_ROOT/dev/tty1"
