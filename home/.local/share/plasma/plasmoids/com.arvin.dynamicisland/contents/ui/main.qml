@@ -97,7 +97,12 @@ PlasmoidItem {
     readonly property string defaultPriority:
         Mode.defaultPriority(installModeActive, mediaModeActive, llmModeActive)
 
+    // Rekaman layar (chino-rekam). Kosong jika tidak ada, -1.
+    property int recordSeconds: -1
+    readonly property bool recording: recordSeconds >= 0
+
     readonly property string priorityMode:
+        recording ? "record" :
         assistant.onPill ? "ambient" :
         Mode.resolvePriority(userSticky === "system" && !settings.showSystem ? "" : userSticky, installModeActive, mediaModeActive, llmModeActive, defaultPriority)
 
@@ -109,6 +114,7 @@ PlasmoidItem {
     function activateSystemMonitor() { appActivation.activateSystemMonitor() }
     function activateMediaPlayer() { appActivation.activateMediaPlayer() }
     function activateLlmRunner() { appActivation.activateLlmRunner() }
+    function stopRecording() { appActivation.stopRecording() }
     function activateInstallTerminal() { appActivation.activateInstallTerminal() }
 
     // Structured install action from JSON
@@ -143,7 +149,7 @@ PlasmoidItem {
     property bool hasMedia: mediaModeActive && mediaText !== ""
     property bool hasStatus: installModeActive || llmModeActive
     property bool hasContent: hasMedia || hasStatus || installModeActive || llmModeActive
-        || priorityMode === "system"
+        || priorityMode === "system" || recording
     property bool isDefaultState: priorityMode === "idle" && !hasMedia && !installModeActive && !llmModeActive
 
     // Desired label (may wait for grow animation before becoming visible)
@@ -412,6 +418,7 @@ PlasmoidItem {
     // Display logic delegates to the pure mode.js builder; the data object is read
     // inside this binding so reactivity stays on the root.
     function getDisplayText() {
+        if (recording) return Format.recordText(recordSeconds)
         if (priorityMode === "ambient") return assistant.label
         return Mode.getDisplayText(priorityMode, {
             installData: installData,

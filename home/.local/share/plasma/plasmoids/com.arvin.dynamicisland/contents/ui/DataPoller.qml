@@ -1,4 +1,5 @@
 import QtQuick 2.15
+import Qt.labs.platform 1.1 as Platform
 import org.kde.plasma.private.mpris as Mpris
 import "../code/format.js" as Format
 
@@ -17,6 +18,23 @@ Item {
     readonly property string mediaJsonFile: homeDirectory + "/.cache/dynamic-island-media.json"
     readonly property string installJsonFile: homeDirectory + "/.cache/dynamic-island-install.json"
     readonly property string llmJsonFile: homeDirectory + "/.cache/dynamic-island-llm.json"
+
+    readonly property string recordFile: String(Platform.StandardPaths.writableLocation(Platform.StandardPaths.RuntimeLocation)).replace("file://", "") + "/chino/rekam.json"
+
+    function pollRecording() {
+        var xhr = new XMLHttpRequest()
+        xhr.open("GET", "file://" + recordFile, true)
+        xhr.onreadystatechange = function () {
+            if (xhr.readyState !== 4)
+                return
+            var now = Date.now() / 1000, o = null
+            try { o = JSON.parse(xhr.responseText) } catch (e) { }
+            // Tanpa denyut baru berarti perekamnya mati mendadak.
+            var alive = o && now - o.denyut < 10 && o.mulai > 0
+            islandRoot.recordSeconds = alive ? Math.max(0, Math.floor(now - o.mulai)) : -1
+        }
+        xhr.send()
+    }
 
     function readJsonFile(path, assignFn) {
         var xhr = new XMLHttpRequest()
@@ -161,6 +179,7 @@ Item {
                 islandRoot.userSticky = ""
         })
         pollLlm()
+        pollRecording()
         if (islandRoot.userSticky === "media" && !islandRoot.mediaModeActive)
             islandRoot.userSticky = ""
     }

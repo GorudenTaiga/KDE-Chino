@@ -18,3 +18,9 @@ function formatMediaText(text) {
 
     return cleanText.toUpperCase()
 }
+
+function recordText(seconds) {
+    function two(n) { return (n < 10 ? "0" : "") + n }
+    var hours = Math.floor(seconds / 3600)
+    return "Merekam " + (hours ? hours + ":" : "") + two(Math.floor(seconds / 60) % 60) + ":" + two(seconds % 60)
+}

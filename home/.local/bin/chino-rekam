@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Rekam layar: chino-rekam tombol | mulai [--area] [--mik] | berhenti
+
+Perekam berjalan di unit systemd sendiri (chino-rekam), jadi tetap hidup walau panel dimulai ulang.
+Suara laptop ikut terekam; mikrofon hanya dengan --mik. Hasilnya di ~/Videos/Rekaman.
+"""
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+UNIT = "chino-rekam"
+FOLDER = Path.home() / "Videos/Rekaman"
+STATE = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "chino/rekam.json"
+NEED, STOP = 5 * 10**9, 3 * 10**9
+CANCELLED = 60  # pemilihan area dibatalkan
+FLAGS = ("--area", "--mik")
+
+
+def tell(title: str, text: str, icon: str = "media-record") -> None:
+    subprocess.run(["notify-send", "--app-name=Chino", f"--icon={icon}", title, text], timeout=10)
+
+
+def active() -> bool:
+    return subprocess.run(["systemctl", "--user", "--quiet", "is-active", UNIT]).returncode == 0
+
+
+def free() -> int:
+    return shutil.disk_usage(FOLDER).free
+
+
+def screen() -> str:
+    """Layar yang sedang dipakai, misalnya eDP-1."""
+    try:
+        out = subprocess.run(["busctl", "--user", "call", "org.kde.KWin", "/KWin", "org.kde.KWin", "activeOutputName"],
+                             capture_output=True, text=True, timeout=5).stdout
+        return out.split('"')[1]
+    except (OSError, IndexError, subprocess.TimeoutExpired):
+        return "screen"
+
+
+def begin(flags: list) -> int:
+    if active():
+        return 0
+    FOLDER.mkdir(parents=True, exist_ok=True)
+    if free() < NEED:
+        tell("Rekaman tidak dimulai", f"Sisa disk {free() / 10**9:.1f} GB, butuh minimal 5 GB.", "dialog-warning")
+        return 1
+    return subprocess.run(["systemd-run", "--user", "--quiet", "--collect", f"--unit={UNIT}", "--description=Rekam layar",
+                           "--property=KillSignal=SIGINT", "--property=KillMode=mixed", "--property=TimeoutStopSec=20",
+                           sys.executable, str(Path(__file__).resolve()), "jalan", *flags]).returncode
+
+
+def end() -> int:
+    return subprocess.run(["systemctl", "--user", "--no-block", "stop", UNIT]).returncode
+
+
+def record(flags: list) -> int:
+    """Isi unit: menjaga perekam, sisa disk, dan status untuk island."""
+    video = FOLDER / time.strftime("%Y-%m-%d_%H-%M-%S.mp4")
+    sound = "default_output|default_input" if "--mik" in flags else "default_output"
+    stop = []
+    for number in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(number, lambda *_: stop.append("diminta"))
+    errors = STATE.with_name("rekam.log")
+    errors.parent.mkdir(parents=True, exist_ok=True)
+    with errors.open("w") as log:
+        recorder = subprocess.Popen(["gpu-screen-recorder", "-w", "portal" if "--area" in flags else screen(), "-f", "60", "-keyint", "1",  # bingkai kunci tiap detik: file tetap bisa diputar jika perekam mati mendadak
+                                     "-a", sound, "-o", str(video)], stdout=subprocess.DEVNULL, stderr=log, start_new_session=True)
+    started, asked = 0.0, False
+    try:
+        while recorder.poll() is None:
+            if video.exists():  # sebelum itu pengguna masih memilih area
+                started = started or time.time()
+                new = STATE.with_suffix(".baru")
+                new.write_text(json.dumps({"mulai": started, "denyut": time.time()}))
+                new.replace(STATE)
+            if not stop and free() < STOP:
+                stop.append("disk")
+            if stop and not asked:
+                recorder.send_signal(signal.SIGINT)
+                asked = True
+            try:
+                recorder.wait(timeout=0.5)
+            except subprocess.TimeoutExpired:
+                pass
+    finally:
+        STATE.unlink(missing_ok=True)
+        if recorder.poll() is None:
+            recorder.send_signal(signal.SIGINT)
+    if video.exists() and video.stat().st_size:
+        why = "Berhenti sendiri karena disk hampir penuh. " if stop[:1] == ["disk"] else "" if stop else "Perekam berhenti sendiri. "
+        tell("Rekaman disimpan", f"{why}~/Videos/Rekaman/{video.name}")
+    elif not stop and recorder.returncode != CANCELLED:
+        reason = (errors.read_text(errors="replace").strip().splitlines() or ["tidak ada keterangan"])[-1]
+        tell("Rekaman gagal", reason[:200], "dialog-warning")
+        return 1
+    return 0
+
+
+def main() -> int:
+    action, flags = (sys.argv[1:2] or [""])[0], sys.argv[2:]
+    if all(f in FLAGS for f in flags):
+        if action == "jalan":
+            return record(flags)
+        if action == "mulai":
+            return begin(flags)
+        if action == "berhenti":
+            return end()
+        if action == "tombol":
+            return end() if active() else begin(flags)
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

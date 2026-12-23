@@ -1,0 +1,17 @@
+[Desktop Entry]
+Name=Rekam Layar
+Comment=Mulai atau hentikan rekaman, hasilnya di Videos/Rekaman
+Exec=@HOME@/.local/bin/chino-rekam tombol
+Icon=media-record
+Terminal=false
+Type=Application
+Categories=AudioVideo;Recorder;
+Actions=area;mik;
+
+[Desktop Action area]
+Name=Rekam Area
+Exec=@HOME@/.local/bin/chino-rekam mulai --area
+
+[Desktop Action mik]
+Name=Rekam dengan Mikrofon
+Exec=@HOME@/.local/bin/chino-rekam mulai --mik

@@ -25,6 +25,10 @@ Item {
         }
     }
 
+    function stopRecording() {
+        execSource.exec('"$HOME/.local/bin/chino-rekam" berhenti')
+    }
+
     function activateInstallTerminal() {
         if (!islandRoot)
             return

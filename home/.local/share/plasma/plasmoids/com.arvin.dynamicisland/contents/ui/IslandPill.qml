@@ -73,7 +73,8 @@ Item {
 
             onClicked: {
                 if (!islandRoot) return
-                if (islandRoot.priorityMode === "ambient") islandRoot.activateAmbient()
+                if (islandRoot.recording) islandRoot.stopRecording()
+                else if (islandRoot.priorityMode === "ambient") islandRoot.activateAmbient()
                 else if (islandRoot.priorityMode === "install")
                     islandRoot.activateInstallTerminal()
                 else if (islandRoot.priorityMode === "media")
@@ -85,7 +86,7 @@ Item {
     }
 
     FlowingRim {
-        visible: islandRoot && islandRoot.priorityMode !== "idle"  // cincin hanya saat ada kabar
+        visible: islandRoot && islandRoot.priorityMode !== "idle" && !islandRoot.recording  // cincin hanya saat ada kabar
         anchors.centerIn: parent
         anchors.alignWhenCentered: false
         maxPillWidth: islandRoot ? islandRoot.maxWidth : 650
@@ -108,7 +109,7 @@ Item {
         pillWidth: background.width
         pillHeight: mainContainer.height
         pillActive: islandRoot ? islandRoot.visible : false
-        animated: islandRoot ? (!islandRoot.isDefaultState || background.hovered) : false
+        animated: islandRoot && !islandRoot.recording ? (!islandRoot.isDefaultState || background.hovered) : false
     }
 
     TextureOverlay {
@@ -188,6 +189,16 @@ Item {
             clip: true
 
         }
+    }
+
+    Rectangle {  // titik rekaman; diam, supaya tidak ikut membebani rekaman
+        visible: islandRoot && islandRoot.recording
+        opacity: islandRoot ? islandRoot.labelOpacity : 1
+        width: 8; height: 8; radius: 4
+        color: "#f38ba8"
+        anchors.verticalCenter: parent.verticalCenter
+        x: textDisplay.x - 13
+        z: 999
     }
 
     // Subtle breathing animation for active states

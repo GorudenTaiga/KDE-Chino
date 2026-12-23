@@ -41,6 +41,12 @@ WORK_MODES = {
     "hemat": ("Hemat", "Hemat baterai, hentikan container", "battery-profile-powersave"),
 }
 
+RECORDING = {
+    "tombol": ("rekam", "Rekam layar (mulai atau berhenti)", "Suara laptop ikut, mikrofon mati"),
+    "mulai --area": ("rekam area", "Rekam area", "Pilih area atau jendela dulu"),
+    "mulai --mik": ("rekam mikrofon", "Rekam layar dengan mikrofon", "Suara laptop dan mikrofon"),
+}
+
 
 def projects() -> list[str]:
     try:
@@ -108,6 +114,10 @@ class ChinoFallbackRunner(dbus.service.Object):
         for mode, (label, sub, icon) in WORK_MODES.items():
             if low in ("mode", mode, f"mode {mode}"):
                 results.append((f"mode:{mode}", f"Mode {label}", icon, 100, 0.97, {"subtext": sub, "category": "Mode Kerja"}))
+
+        for command, (words, label, sub) in RECORDING.items():
+            if low == "rekam" or low == words:
+                results.append((f"rekam:{command}", label, "media-record", 100, 0.96, {"subtext": sub, "category": "Rekam Layar"}))
 
         if low.split()[0] == "proyek":
             part = low[len("proyek"):].strip()
@@ -235,6 +245,10 @@ class ChinoFallbackRunner(dbus.service.Object):
             return
         if match_id.startswith("proyek:"):
             subprocess.Popen([str(Path.home() / ".local/bin/chino-proyek"), "open", match_id[7:]])
+            return
+        if match_id.startswith("rekam:"):
+            if match_id[6:] in RECORDING:
+                subprocess.Popen([str(Path.home() / ".local/bin/chino-rekam"), *match_id[6:].split()])
             return
         if match_id.startswith("mode:"):
             if match_id[5:] in WORK_MODES:
