@@ -16,7 +16,8 @@ RELOAD = {
     "etc/sysctl.d/99-zram-tuning.conf": ["sysctl", "--system"],
 }
 ZRAM = "etc/systemd/zram-generator.conf"
-FIREWALL = ["--add-service=kdeconnect", "--add-port=53317/tcp", "--add-port=53317/udp"]  # 53317: LocalSend
+# firewall-cmd menolak layanan dan port dalam satu perintah. 53317: LocalSend.
+FIREWALL = [["--add-service=kdeconnect"], ["--add-port=53317/tcp", "--add-port=53317/udp"]]
 
 
 def unit(name: str, user: bool = False) -> dict:
@@ -82,7 +83,8 @@ def apply(changes: list, services: list[str], boot: list[str], user: str, root: 
         _sudo("usermod", "-aG", "docker", user)
         notes.append("Grup docker berlaku setelah login ulang.")
     if "firewalld" in services or shutil.which("firewall-cmd"):
-        _sudo("firewall-cmd", "--permanent", *FIREWALL)
+        for args in FIREWALL:
+            _sudo("firewall-cmd", "--permanent", *args)
         _sudo("firewall-cmd", "--reload")
     time.sleep(1)
     down = [f"{n} ({p})" for n in watched if (p := problem(n))]

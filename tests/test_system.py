@@ -43,7 +43,10 @@ class SystemTest(unittest.TestCase):
         self.fake("id", "#!/bin/sh\necho kelompok docker\n")
         self.fake("pacman", '#!/bin/sh\necho "pacman $*" >> "$LOG"\n')
         self.fake("yay", '#!/bin/sh\necho "yay $*" >> "$LOG"\ncase "$*" in *gagal*) exit 1;; esac\n')
-        for name in ("firewall-cmd", "sysctl", "chsh", "uv", "nvim", "code", "flatpak", "modprobe", "usermod"):
+        # Sama seperti aslinya: --add-service dan --add-port tidak boleh dalam satu perintah.
+        self.fake("firewall-cmd", '#!/bin/sh\necho "firewall-cmd $*" >> "$LOG"\n'
+                                  'case "$*" in *--add-service*--add-port*|*--add-port*--add-service*) exit 2;; esac\n')
+        for name in ("sysctl", "chsh", "uv", "nvim", "code", "flatpak", "modprobe", "usermod"):
             self.fake(name, f'#!/bin/sh\necho "{name} $*" >> "$LOG"\n')
 
     def put(self, name, text):
@@ -101,6 +104,13 @@ class SystemTest(unittest.TestCase):
             console.log(JSON.stringify(out))""" % (rule, json.dumps([{**ok, **c} for c, _ in cases]))
         out = subprocess.run(["node", "-e", code], capture_output=True, text=True)
         self.assertEqual(json.loads(out.stdout or "null"), [want for _, want in cases], out.stderr)
+
+    def test_firewall_opens_service_and_ports(self):
+        self.chino("system", "--yes")
+        calls = [line for line in self.log.read_text().splitlines() if line.startswith("firewall-cmd")]
+        self.assertEqual(calls, ["firewall-cmd --permanent --add-service=kdeconnect",
+                                 "firewall-cmd --permanent --add-port=53317/tcp --add-port=53317/udp",
+                                 "firewall-cmd --reload"])
 
     def test_new_polkit_rule_is_loaded(self):
         self.put("system/usr/local/share/polkit-1/rules.d/49-chino-ollama.rules", "x\n")
