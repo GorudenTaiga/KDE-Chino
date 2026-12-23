@@ -20,9 +20,9 @@ class Refused(Exception):
     pass
 
 
-def check(path: Path) -> None:
-    """Pastikan berkasnya UKI yang utuh."""
-    size, found = path.stat().st_size, set()
+def check(path: Path) -> str:
+    """Pastikan berkasnya UKI yang utuh. Hasilnya sidik kernel di dalamnya."""
+    size, found, kernel = path.stat().st_size, set(), (0, 0)
     try:
         with path.open("rb") as f:
             head = f.read(65536)
@@ -31,14 +31,19 @@ def check(path: Path) -> None:
             raise ValueError
         count, optional = struct.unpack_from("<H", head, start + 6)[0], struct.unpack_from("<H", head, start + 20)[0]
         for i in range(count):
-            name, _, _, length, offset = struct.unpack_from("<8sIIII", head, start + 24 + optional + 40 * i)
+            name, exact, _, length, offset = struct.unpack_from("<8sIIII", head, start + 24 + optional + 40 * i)
             if offset + length > size:
                 raise ValueError
             found.add(name.rstrip(b"\0").decode("ascii", "replace"))
+            if name.rstrip(b"\0") == b".linux":
+                kernel = offset, min(exact, length)
     except (struct.error, ValueError):
         raise Refused(f"{path} bukan UKI yang utuh") from None
     if not NEEDED <= found:
         raise Refused(f"{path} bukan UKI yang utuh, tidak ada {', '.join(sorted(NEEDED - found))}")
+    with path.open("rb") as f:
+        f.seek(kernel[0])
+        return hashlib.sha256(f.read(kernel[1])).hexdigest()
 
 
 def digest(path: Path) -> str:
@@ -47,7 +52,7 @@ def digest(path: Path) -> str:
 
 
 def install(source: Path) -> None:
-    check(source)
+    kernel = check(source)
     if not os.path.ismount(BOOT):
         raise Refused(f"partisi boot tidak terpasang di {BOOT}")
     folder = BOOT / "EFI/Linux"
@@ -73,6 +78,11 @@ def install(source: Path) -> None:
             os.close(fd)
     finally:
         new.unlink(missing_ok=True)
+    note = source.parent / "terpasang" / source.stem  # dibandingkan dengan kernel yang terpasang oleh boot-periksa dan chino doctor
+    note.parent.mkdir(exist_ok=True)
+    note.parent.chmod(0o755)
+    note.write_text(kernel)
+    note.chmod(0o644)
 
 
 def main(args: list) -> int:

@@ -17,6 +17,18 @@ sudo python3 tools/boot_chino.py utama
 
 `uji` hanya berlaku untuk satu kali boot. Reboot sesudahnya kembali ke boot lama.
 
+Berkasnya ada di folder `boot/`, bukan `system/`, jadi `chino system` tidak memasangnya.
+
+**Sesudah `utama`:** laptop langsung masuk ke Arch Chino tanpa menu. Windows dan boot lama dibuka lewat F12. Coba F12 dulu sebelum menjalankannya.
+
+**Sesudah pembaruan kernel:** jika boot Chino gagal dibuat, urutannya otomatis turun ke belakang boot lama dan `chino doctor` memberi tahu. Perbaiki dengan:
+
+```bash
+sudo mkinitcpio -P && sudo /usr/local/lib/chino/boot-periksa
+```
+
+**Jangan** memformat drive `ARCH_202612` dari Windows, dan matikan Fast Startup di Windows supaya isinya tidak rusak.
+
 **Jika layar berhenti di tengah:** tekan Esc untuk melihat pesan sistem. Kalau tetap berhenti, matikan laptop dengan menahan tombol daya, lalu nyalakan lagi.
 
 **Kalau `utama` sudah dijalankan lalu boot bermasalah:** tekan F12 saat logo Acer muncul, pilih "Arch Aman" atau "Linux Boot Manager". Tombol F12 harus diaktifkan di BIOS (F2 → Main → F12 Boot Menu).

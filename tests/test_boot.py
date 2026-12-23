@@ -1,7 +1,9 @@
 """Berkas boot: uki-aman dengan partisi tiruan. Tidak menyentuh /boot."""
+import hashlib
 import importlib.machinery
 import importlib.util
 import io
+import json
 import re
 import shutil
 import struct
@@ -17,7 +19,7 @@ from unittest import mock
 from tests import plymouth_session
 
 ROOT = Path(__file__).resolve().parent.parent
-TOOL = ROOT / "system/usr/local/lib/chino/uki-aman"
+TOOL = ROOT / "boot/usr/local/lib/chino/uki-aman"
 
 
 def uki(sections=(".osrel", ".cmdline", ".linux", ".initrd"), fill=b"a", size=4096):
@@ -71,6 +73,16 @@ class SafeUkiTest(unittest.TestCase):
         self.assertEqual(self.target.read_bytes(), self.source.read_bytes())
         self.assertEqual([p.name for p in self.folder.iterdir()], ["arch-chino.efi"])
 
+    def test_notes_which_kernel_arrived(self):
+        note = self.tmp / "terpasang/arch-chino"
+        self.run_tool()
+        self.assertEqual(note.read_text(), hashlib.sha256(b"a" * 4096).hexdigest())
+        self.assertEqual(note.stat().st_mode & 0o777, 0o644)  # dibaca chino doctor tanpa root
+        self.source.write_bytes(uki(fill=b"b"))
+        self.free = 0
+        self.run_tool()
+        self.assertEqual(note.read_text(), hashlib.sha256(b"a" * 4096).hexdigest())  # salinan gagal: masih kernel lama
+
     def test_partition_not_mounted(self):
         self.mounted = False
         self.refused("tidak terpasang")
@@ -105,7 +117,7 @@ class SafeUkiTest(unittest.TestCase):
         self.assertEqual(list(self.folder.iterdir()), [])
 
 
-THEME = ROOT / "system/usr/share/plymouth/themes/chino-rabbit-house"
+THEME = ROOT / "boot/usr/share/plymouth/themes/chino-rabbit-house"
 DRAW = ROOT / "tools/gambar_boot.py"
 
 
@@ -178,7 +190,7 @@ class ThemeTest(unittest.TestCase):
         self.assertLess(sum(p.stat().st_size for p in THEME.iterdir()), 600_000)  # gambar tokoh menambah sekitar 1,5 MB
 
 
-HOOK = ROOT / "system/etc/initcpio/post/chino"
+HOOK = ROOT / "boot/etc/initcpio/post/chino"
 
 
 @unittest.skipUnless(plymouth_session.available() and shutil.which("magick"), "butuh plymouth, kwin, Xwayland, bwrap, dan ImageMagick")
@@ -299,6 +311,70 @@ class HookTest(unittest.TestCase):
         self.assertEqual(self.run_hook("/boot/vmlinuz-linux", "/var/lib/chino/boot/arch-aman.efi", code=1)[0], 1)
 
 
+class OrderTest(unittest.TestCase):
+    """boot-periksa: jangan biarkan boot Chino yang tertinggal menjadi pilihan pertama."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.build = self.tmp / "var/lib/chino/boot"
+        for name, text in (("etc/mkinitcpio.d/linux.preset", "# >>> boot chino\n"), ("boot/vmlinuz-linux", "baru")):
+            (self.tmp / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.tmp / name).write_text(text)
+        (self.build / "terpasang").mkdir(parents=True)
+        (self.build / "utama").touch()
+        self.kernel("chino", "baru")
+        self.kernel("aman", "baru")
+        fake = self.tmp / "bin/efibootmgr"
+        fake.parent.mkdir()
+        fake.write_text(f"""#!/bin/sh
+[ "$1" = -o ] && {{ echo "$2" > {self.tmp}/urutan; exit; }}
+echo "BootOrder: $(cat {self.tmp}/urutan)"
+printf 'Boot0001* Linux Boot Manager\\tHD(1)\\nBoot0009* Arch Chino\\tHD(4)\\nBoot000A* Arch Aman\\tHD(4)\\n'
+""")
+        fake.chmod(0o755)
+        self.order = self.tmp / "urutan"
+        self.order.write_text("0009,000A,0001,0003")
+
+    def kernel(self, name, text):
+        (self.build / f"terpasang/arch-{name}").write_text(hashlib.sha256(text.encode()).hexdigest())
+
+    def check(self):
+        env = {"PATH": f"{self.tmp}/bin:/usr/bin", "CHINO_ROOT": str(self.tmp)}
+        r = subprocess.run([ROOT / "boot/usr/local/lib/chino/boot-periksa"], env=env, capture_output=True, text=True, timeout=10)
+        return r.returncode, self.order.read_text().strip(), r.stdout + r.stderr
+
+    def test_stale_boot_steps_aside_and_returns(self):
+        self.assertEqual(self.check()[:2], (0, "0009,000A,0001,0003"))
+        self.kernel("chino", "lama")
+        code, order, text = self.check()
+        self.assertEqual((code, order), (1, "000A,0001,0003,0009"))
+        self.assertIn("Arch Chino", text)
+        self.kernel("aman", "lama")
+        self.assertEqual(self.check()[1], "0001,0003,0009,000A")
+        self.kernel("chino", "baru")
+        self.kernel("aman", "baru")
+        self.assertEqual(self.check()[:2], (0, "0009,000A,0001,0003"))
+
+    def test_missing_note_counts_as_stale(self):
+        (self.build / "terpasang/arch-chino").unlink()
+        self.assertEqual(self.check()[:2], (1, "000A,0001,0003,0009"))
+
+    def test_order_untouched_before_chosen(self):
+        (self.build / "utama").unlink()
+        self.order.write_text("0001,0003")
+        self.kernel("chino", "lama")
+        self.assertEqual(self.check()[:2], (1, "0001,0003"))
+        (self.tmp / "etc/mkinitcpio.d/linux.preset").write_text("")
+        self.assertEqual(self.check()[:2], (0, "0001,0003"))  # sudah dibatalkan
+
+    def test_pacman_runs_it_after_mkinitcpio(self):
+        hook = ROOT / "boot/etc/pacman.d/hooks/95-chino-boot.hook"
+        self.assertGreater(hook.name, "90-mkinitcpio-install.hook")
+        self.assertIn("Exec = /usr/local/lib/chino/boot-periksa", hook.read_text().splitlines())
+        self.assertIn("Target = usr/lib/modules/*/vmlinuz", hook.read_text().splitlines())
+
+
 FSTAB = "# fstab\nUUID=eb55 / ext4 rw 0 1\nUUID=76F9 /boot/efi vfat rw 0 2\n"
 PRESET = "ALL_kver=\"/boot/vmlinuz-linux\"\nPRESETS=('default')\ndefault_uki=\"/boot/efi/EFI/Linux/arch-linux.efi\"\n"
 ORDER = ["0001", "0004", "0003"]
@@ -321,7 +397,8 @@ class InstallTest(unittest.TestCase):
         self.pool.mkdir()
         self.b.ROOT, self.b.POOL = self.root, self.pool
         self.entries, self.order, self.next, self.calls = {"0001": "Linux Boot Manager", "0003": "Windows Boot Manager", "0004": "Arch Linux"}, list(ORDER), None, []
-        self.build_fails, self.mounted, self.free = None, False, 700 * 2**20
+        self.build_fails, self.mount_fails, self.mounted, self.free = None, False, False, 700 * 2**20
+        self.real_partition = self.b.partition
         self.b.run, self.b.partition = self.fake, lambda: {"device": "/dev/nvme9n9p4", "disk": "/dev/nvme9n9", "number": "4", "uuid": "AAAA-BBBB", "type": "vfat"}
         self.b.mounted = lambda path: self.mounted
         self.b.free = lambda path: self.free
@@ -330,6 +407,8 @@ class InstallTest(unittest.TestCase):
         cmd = [str(c) for c in cmd]
         self.calls.append(cmd)
         if cmd[0] == "mount":
+            if self.mount_fails:
+                raise self.b.Failed("mount gagal")
             self.mounted = True
             for f in (self.root / "media").rglob("*"):
                 if f.is_file():
@@ -345,6 +424,12 @@ class InstallTest(unittest.TestCase):
             target = self.root / "boot/chino/EFI/Linux" / out.name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text("baru")
+            note = self.root / "var/lib/chino/boot/terpasang" / out.stem
+            note.parent.mkdir(parents=True, exist_ok=True)
+            note.write_text(hashlib.sha256(b"kernel").hexdigest())
+        elif cmd[0].endswith("boot-periksa"):
+            self.assertTrue((self.root / "var/lib/chino/boot/utama").exists())
+            self.order = ["0009", "000A"] + [n for n in self.order if n not in ("0009", "000A")]
         elif cmd[0] == "efibootmgr":
             if "-C" in cmd:
                 self.entries["0009" if "Chino" in cmd[cmd.index("-L") + 1] else "000A"] = cmd[cmd.index("-L") + 1]
@@ -391,6 +476,47 @@ class InstallTest(unittest.TestCase):
         self.assertFalse((self.root / "etc/plymouth/plymouthd.conf").exists())
         self.b.undo()  # aman diulang
 
+    def test_undo_mounts_partition_to_clean_it(self):
+        self.b.install()
+        self.mounted = False
+        self.b.undo()
+        self.assertFalse(self.mounted)
+        self.assertEqual(list((self.root / "boot/chino/EFI/Linux").iterdir()), [])
+
+    def test_undo_continues_and_says_what_is_left(self):
+        self.b.install()
+        self.mounted, self.mount_fails = False, True
+        (self.root / "etc/mkinitcpio.d/linux.preset").unlink()  # misalnya setelah berganti kernel
+        with self.assertRaises(self.b.Failed) as e:
+            self.b.undo()
+        self.assertIn("mount gagal", str(e.exception))
+        self.assertEqual(sorted(self.entries), ["0001", "0003", "0004"])
+        self.assertFalse((self.root / "etc/plymouth/plymouthd.conf").exists())
+        self.assertIn("/boot/chino", self.text("etc/fstab"))  # supaya bisa diulang
+        self.mount_fails = False
+        self.b.undo()
+        self.assertEqual(self.text("etc/fstab"), FSTAB)
+        self.assertFalse((self.root / "var/lib/chino/boot").exists())
+
+    def test_only_the_disk_with_root_is_used(self):
+        disk = [{"path": "/dev/nvme9n9", "partn": None, "uuid": None, "fstype": None, "label": None},
+                {"path": "/dev/nvme9n9p4", "partn": 4, "uuid": "AAAA-BBBB", "fstype": "vfat", "label": "ARCH_202612"}]
+        asked = []
+
+        def run(*cmd):
+            asked.append(cmd[-1])
+            return {"findmnt": "/dev/nvme9n9p3\n", "lsblk": "nvme9n9\n" if "-no" in cmd else json.dumps({"blockdevices": disk})}[cmd[0]]
+        self.b.run = run
+        self.assertEqual(self.real_partition(), {"device": "/dev/nvme9n9p4", "disk": "/dev/nvme9n9", "number": "4", "uuid": "AAAA-BBBB", "type": "vfat"})
+        self.assertEqual(asked[-1], "/dev/nvme9n9")
+        disk.pop()
+        self.assertIsNone(self.real_partition())  # flashdisk berlabel sama tidak dipakai
+
+    def test_boot_files_are_not_installed_by_chino_system(self):
+        from chinolib import manifest
+        names = " ".join(str(e.dst) for e in manifest.load(ROOT).system_entries())
+        self.assertNotRegex(names, "plymouth|mkinitcpio|uki-aman|boot-periksa|initcpio")
+
     def test_failed_build_adds_no_entry(self):
         self.build_fails = "aman"
         with self.assertRaises(self.b.Failed):
@@ -427,8 +553,14 @@ class InstallTest(unittest.TestCase):
 
     def test_make_first_keeps_the_rest(self):
         self.b.install()
-        self.b.first()
-        self.b.first()
+        with self.assertRaises(self.b.Failed):
+            self.b.first(lambda text: "tidak")
+        self.assertEqual(self.order, ORDER)
+        asked = []
+        for _ in range(2):
+            self.b.first(lambda text: asked.append(text) or "ya")
+        self.assertIn("Windows", asked[0])
+        self.assertIn("F12", asked[0])
         self.assertEqual(self.order, ["0009", "000A"] + ORDER)
 
 

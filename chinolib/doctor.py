@@ -1,4 +1,5 @@
 """Pemeriksaan kesehatan laptop. Hanya membaca."""
+import hashlib
 import os
 import shutil
 import subprocess
@@ -75,17 +76,26 @@ def acer(root: Path = Path("/")) -> Check | None:
 
 
 def boot(root: Path = Path("/")) -> Check | None:
-    """Boot Chino di partisi terpisah. Isinya hanya terbaca root, jadi yang dilihat adalah salinan asalnya."""
-    uki, kernel, target = root / "var/lib/chino/boot/arch-chino.efi", root / "boot/vmlinuz-linux", root / "boot/chino"
-    if not uki.exists():
+    """Boot Chino di partisi terpisah. Isi partisinya hanya terbaca root, jadi yang dilihat adalah catatan uki-aman."""
+    def bad(text, fix):
+        return Check("Boot Chino", False, text, fix)
+    preset, target = root / "etc/mkinitcpio.d/linux.preset", root / "boot/chino"
+    if not preset.exists() or "# >>> boot chino" not in preset.read_text():
         return None
+    kernel = hashlib.sha256((root / "boot/vmlinuz-linux").read_bytes()).hexdigest()
+    notes = [root / "var/lib/chino/boot/terpasang" / name for name in ("arch-chino", "arch-aman")]
+    if any(not n.exists() or n.read_text() != kernel for n in notes):
+        return bad("berkas boot tertinggal dari kernel. Jangan reboot ke Arch Chino atau Arch Aman",
+                   "sudo mount /boot/chino (jika belum), lalu: sudo mkinitcpio -P && sudo /usr/local/lib/chino/boot-periksa")
     if not os.path.ismount(target):
-        return Check("Boot Chino", False, "partisi boot tidak terpasang, jadi pembaruan kernel tidak sampai ke sana", "sudo mount /boot/chino")
-    if uki.stat().st_ctime < kernel.stat().st_ctime:
-        return Check("Boot Chino", False, "berkas boot lebih lama dari kernel", "sudo mkinitcpio -P")
+        return bad("partisi boot tidak terpasang, jadi pembaruan kernel tidak akan sampai ke sana", "sudo mount /boot/chino")
+    ours, plain = ((root / "etc/kernel" / name).read_text().split() for name in ("cmdline-chino", "cmdline"))
+    if ours[:len(plain)] != plain:
+        return bad("parameter boot berbeda dari boot lama", "di folder repo: sudo python3 tools/boot_chino.py pasang")
     free = shutil.disk_usage(target).free
-    return Check("Boot Chino", free > 60 * 2**20, "siap" if free > 60 * 2**20 else f"ruang di partisi boot tinggal {free // 2**20} MB",
-                 "lihat isinya: sudo ls -R /boot/chino")
+    if free < 60 * 2**20:
+        return bad(f"ruang di partisi boot tinggal {free // 2**20} MB", "lihat isinya: sudo ls -R /boot/chino")
+    return Check("Boot Chino", True, "siap")
 
 
 def git(repo: Path) -> Check:

@@ -23,7 +23,8 @@ THEME = "usr/share/plymouth/themes/chino-rabbit-house"
 NAMES = {"chino": "Arch Chino", "aman": "Arch Aman"}
 NEED = 120 * 2**20
 START, END = "# >>> boot chino\n", "# <<< boot chino\n"
-FILES = ["etc/mkinitcpio-chino.conf", "etc/mkinitcpio-aman.conf", "etc/initcpio/post/chino", "etc/plymouth/plymouthd.conf", "usr/local/lib/chino/uki-aman"]
+FILES = ["etc/mkinitcpio-chino.conf", "etc/mkinitcpio-aman.conf", "etc/initcpio/post/chino", "etc/plymouth/plymouthd.conf", "usr/local/lib/chino/uki-aman",
+         "usr/local/lib/chino/boot-periksa", "etc/pacman.d/hooks/95-chino-boot.hook"]
 BUILD = "var/lib/chino/boot"
 PRESET = f"""PRESETS+=('chino' 'aman')
 chino_config="/etc/mkinitcpio-chino.conf"
@@ -39,18 +40,19 @@ class Failed(Exception):
 
 
 def run(*cmd) -> str:
-    r = subprocess.run([str(c) for c in cmd], stdout=subprocess.PIPE if cmd[0] in ("efibootmgr", "lsblk") else None, text=True)
+    r = subprocess.run([str(c) for c in cmd], stdout=subprocess.PIPE if cmd[0] in ("efibootmgr", "lsblk", "findmnt") else None, text=True)
     if r.returncode:
         raise Failed(f"perintah ini gagal: {' '.join(map(str, cmd))}")
     return r.stdout or ""
 
 
 def partition() -> dict | None:
-    link = Path("/dev/disk/by-label") / LABEL
-    if not link.exists():
-        return None
-    info = json.loads(run("lsblk", "-Jno", "PATH,PKNAME,PARTN,UUID,FSTYPE", link.resolve()))["blockdevices"][0]
-    return {"device": info["path"], "disk": f"/dev/{info['pkname']}", "number": str(info["partn"]), "uuid": info["uuid"], "type": info["fstype"]}
+    """Hanya di disk tempat Arch terpasang: flashdisk installer memakai label yang sama."""
+    disk = "/dev/" + run("lsblk", "-no", "PKNAME", run("findmnt", "-no", "SOURCE", "/").strip()).strip()
+    for info in json.loads(run("lsblk", "-Jlo", "PATH,PARTN,UUID,FSTYPE,LABEL", disk))["blockdevices"]:
+        if info["label"] == LABEL and info["partn"]:
+            return {"device": info["path"], "disk": disk, "number": str(info["partn"]), "uuid": info["uuid"], "type": info["fstype"]}
+    return None
 
 
 def mounted(path: Path) -> bool:
@@ -96,11 +98,11 @@ def install() -> None:
         raise Failed(f"ruang di {LABEL} kurang dari 120 MB")
     block(fstab, f"UUID={part['uuid']} /boot/chino vfat rw,relatime,fmask=0177,dmask=0077,nofail 0 2\n")
 
-    for name in FILES + [str(p.relative_to(REPO / "system")) for p in (REPO / "system" / THEME).iterdir()]:
+    for name in FILES + [str(p.relative_to(REPO / "boot")) for p in (REPO / "boot" / THEME).iterdir()]:
         keep(name)
         (ROOT / name).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy(REPO / "system" / name, ROOT / name)
-        (ROOT / name).chmod(0o755 if os.access(REPO / "system" / name, os.X_OK) else 0o644)
+        shutil.copy(REPO / "boot" / name, ROOT / name)
+        (ROOT / name).chmod(0o755 if os.access(REPO / "boot" / name, os.X_OK) else 0o644)
     subprocess.run([sys.executable, "-B", REPO / "tools/gambar_boot.py", "tokoh", POOL, ROOT / THEME], check=True)
     build.mkdir(parents=True, exist_ok=True)
     subprocess.run([sys.executable, "-B", REPO / "tools/gambar_boot.py", "awal", build / "awal.bmp"], check=True)
@@ -135,26 +137,49 @@ def keep(name: str) -> None:
 
 
 def undo() -> None:
-    known = entries()
-    for title in NAMES.values():
-        if title in known:
-            run("efibootmgr", "-b", known[title], "-B")
-    block(ROOT / "etc/mkinitcpio.d/linux.preset")
-    if mounted(ROOT / "boot/chino"):
+    """Setiap langkah dicoba walaupun langkah lain gagal. Catatan aslinya baru dihapus jika semuanya bersih."""
+    left = []
+
+    def attempt(step, *args):
+        try:
+            step(*args)
+        except (Failed, OSError) as e:
+            left.append(str(e))
+
+    def remove_entries():
+        known = entries()
+        for title in NAMES.values():
+            if title in known:
+                run("efibootmgr", "-b", known[title], "-B")
+
+    def remove_ukis():
+        target, fstab = ROOT / "boot/chino", ROOT / "etc/fstab"
+        if not mounted(target):
+            if START not in fstab.read_text():
+                return
+            run("mount", target)
         for name in NAMES:
-            (ROOT / f"boot/chino/EFI/Linux/arch-{name}.efi").unlink(missing_ok=True)
-        run("umount", ROOT / "boot/chino")
-    block(ROOT / "etc/fstab")
-    saved = ROOT / BUILD / "asli"
-    for f in [p for p in saved.rglob("*") if p.is_file()]:
-        name = f.relative_to(saved)
+            (target / f"EFI/Linux/arch-{name}.efi").unlink(missing_ok=True)
+        run("umount", target)
+        block(fstab)
+
+    def restore(f, name):
         if f.name.endswith(".tidak-ada"):
             (ROOT / name).with_name(f.name.removesuffix(".tidak-ada")).unlink(missing_ok=True)
         else:
             shutil.copy2(f, ROOT / name)
-    for f in (ROOT / THEME).glob("tokoh-*.png"):
-        f.unlink()
-    (ROOT / "etc/kernel/cmdline-chino").unlink(missing_ok=True)
+
+    preset, saved = ROOT / "etc/mkinitcpio.d/linux.preset", ROOT / BUILD / "asli"
+    attempt(remove_entries)
+    if preset.exists():
+        attempt(block, preset)
+    attempt(remove_ukis)
+    for f in [p for p in saved.rglob("*") if p.is_file()]:
+        attempt(restore, f, f.relative_to(saved))
+    for f in [*(ROOT / THEME).glob("tokoh-*.png"), ROOT / "etc/kernel/cmdline-chino"]:
+        attempt(f.unlink, True)
+    if left:
+        raise Failed("belum semuanya bersih, jalankan `batal` sekali lagi. " + "; ".join(left))
     shutil.rmtree(ROOT / BUILD, ignore_errors=True)
 
 
@@ -169,10 +194,15 @@ def trial(name: str) -> None:
     run("efibootmgr", "-n", number(name))
 
 
-def first() -> None:
-    ours = [number("chino"), number("aman")]
-    order = re.search(r"^BootOrder: (.*)$", run("efibootmgr"), flags=re.M)[1].split(",")
-    run("efibootmgr", "-o", ",".join(ours + [n for n in order if n not in ours]))
+def first(ask=input) -> None:
+    number("chino")
+    print("Setelah ini laptop langsung masuk ke Arch Chino tanpa menu.\n"
+          "Windows dan boot lama dibuka dengan menekan F12 saat logo Acer muncul.")
+    if ask("Menu F12 sudah dicoba dan menampilkan Windows? Ketik ya untuk lanjut: ").strip().lower() != "ya":
+        raise Failed("dibatalkan, urutan boot tidak diubah")
+    mark = ROOT / BUILD / "utama"
+    mark.touch()
+    run(ROOT / "usr/local/lib/chino/boot-periksa")
 
 
 def main(args: list) -> int:

@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-THEME = ROOT / "system/usr/share/plymouth/themes/chino-rabbit-house"
+THEME = ROOT / "boot/usr/share/plymouth/themes/chino-rabbit-house"
 TIPPY = ROOT / "home/.local/share/plasma/look-and-feel/Chino-Rabbit-House/contents/splash/images/tippy.svg"
 FONTS = Path("/usr/share/fonts/ttf-nunito")
 LINES = ["Membuka pintu Rabbit House…", "Menggiling biji kopi…", "Menyeduh pelan-pelan…", "Membangunkan Tippy…", "Menata meja…", "Selamat datang", "Sampai jumpa…"]
