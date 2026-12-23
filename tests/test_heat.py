@@ -3,6 +3,7 @@ import importlib.util
 import os
 import re
 import shutil
+import signal
 import subprocess
 import tempfile
 import time
@@ -84,6 +85,8 @@ class GuardTest(unittest.TestCase):
             "XDG_DATA_HOME": str(self.tmp / "data"), "XDG_DATA_DIRS": "", "XDG_RUNTIME_DIR": str(self.tmp)})
         env.start()
         self.addCleanup(env.stop)
+        # Tes yang berjalan di latar belakang mewarisi SIGINT yang diabaikan, lalu notify-send palsu tidak bisa ditutup.
+        self.addCleanup(signal.signal, signal.SIGINT, signal.signal(signal.SIGINT, signal.default_int_handler))
         self.guard = self.heat.Guard()
         self.addCleanup(lambda: self.guard.warning and (self.guard.warning.kill(), self.guard.warning.wait()))
 
