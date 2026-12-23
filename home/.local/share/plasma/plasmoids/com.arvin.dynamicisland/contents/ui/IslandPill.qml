@@ -107,6 +107,7 @@ Item {
         pillWidth: background.width
         pillHeight: mainContainer.height
         pillActive: islandRoot ? islandRoot.visible : false
+        animated: islandRoot ? (!islandRoot.isDefaultState || background.hovered) : false
     }
 
     TextureOverlay {

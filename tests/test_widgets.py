@@ -92,6 +92,22 @@ class CpuTest(unittest.TestCase):
             s.open_window("FullScreen")
             self.assertGreater(self.cpu(s), self.LIMIT)
 
+    def island(self, playing):
+        media = json.dumps({"title": "Uji", "artist": "Uji", "source": "uji", "bus_name": "uji", "speaker": "",
+                            "playing": playing})
+
+        def prepare(home):
+            (home / ".cache/dynamic-island-media.json").write_text(media)
+        return ukur_widget.session(ukur_widget.arrangement(lambda n: "dynamicisland" in n), prepare=prepare)
+
+    def test_island_is_still_when_idle(self):
+        with self.island(playing=False) as s:
+            self.assertLess(self.cpu(s), self.LIMIT)
+
+    def test_island_moves_with_media(self):
+        with self.island(playing=True) as s:
+            self.assertGreater(self.cpu(s), self.LIMIT)
+
 
 if __name__ == "__main__":
     unittest.main()

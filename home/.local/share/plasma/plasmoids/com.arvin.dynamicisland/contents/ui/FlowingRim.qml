@@ -14,6 +14,8 @@ Canvas {
     property real pillWidth: 0
     property real pillHeight: 0
     property bool pillActive: false
+    // Diam saat pil hanya menampilkan jam: menggambar ulang terus-menerus memakan CPU.
+    property bool animated: true
 
     // Keep the backing texture stable while the outline changes width.
     property real maxPillWidth: pillWidth
@@ -21,6 +23,8 @@ Canvas {
     height: pillHeight + rimThickness * 2
 
     onPillWidthChanged: requestPaint()
+    onDominantColorChanged: requestPaint()
+    onAccentGlowChanged: requestPaint()
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
 
@@ -126,7 +130,7 @@ Canvas {
 
     Timer {
         interval: 33
-        running: rim.pillActive && rim.pillWidth > 0
+        running: rim.pillActive && rim.animated && rim.pillWidth > 0
         repeat: true
         onTriggered: {
             rim.gradientPhase = (rim.gradientPhase + 6 / rim.loopWidth) % 1
