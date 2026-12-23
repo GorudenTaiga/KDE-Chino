@@ -117,6 +117,43 @@ class SystemTest(unittest.TestCase):
         self.chino("system", "--yes")
         self.assertIn("sudo systemctl try-restart polkit", self.log.read_text())
 
+    def acer(self, product):
+        with (self.repo / "manifest.toml").open("a") as f:
+            f.write('[[only]]\nproduct = "Nitro ANV16-71"\npath = ["usr/local/lib/chino/*", "etc/modprobe.d/chino-acer.conf"]\n')
+        self.put("system/usr/local/lib/chino/acer-control", "#!/bin/sh\n")
+        (self.repo / "system/usr/local/lib/chino/acer-control").chmod(0o755)
+        self.put("system/etc/modprobe.d/chino-acer.conf", "options\n")
+        dmi = self.root / "sys/class/dmi/id/product_name"
+        dmi.parent.mkdir(parents=True)
+        dmi.write_text(product + "\n")
+        code, out = self.chino("system", "--yes")
+        self.assertEqual(code, 0, out)
+        return out
+
+    def test_acer_files_are_installed_on_this_model(self):
+        out = self.acer("Nitro ANV16-71")
+        script = self.root / "usr/local/lib/chino/acer-control"
+        self.assertEqual(script.stat().st_mode & 0o777, 0o755)
+        self.assertEqual((self.root / "etc/modprobe.d/chino-acer.conf").stat().st_mode & 0o777, 0o644)
+        self.assertIn("sudo systemctl stop chino-fan", self.log.read_text())
+        self.assertIn("Mode dan kipas Acer berlaku setelah reboot", out)
+
+    def test_acer_files_are_skipped_on_other_laptops(self):
+        out = self.acer("ThinkPad X1")
+        self.assertFalse((self.root / "usr").exists())
+        self.assertFalse((self.root / "etc/modprobe.d").exists())
+        self.assertNotIn("cer", out)
+        self.assertTrue((self.root / "etc/default/earlyoom").exists())
+
+    def test_every_acer_file_is_limited_to_the_model(self):
+        import tomllib
+        from fnmatch import fnmatch
+        (only,) = tomllib.loads((ROOT / "manifest.toml").read_text())["only"]
+        names = [str(f.relative_to(ROOT / "system")) for f in (ROOT / "system").rglob("*") if f.is_file()]
+        limited = {n for n in names if any(fnmatch(n, p) for p in only["path"])}
+        self.assertEqual(limited, {n for n in names if "acer" in n or "chino-fan" in n})
+        self.assertEqual(len(limited), 5)
+
     def test_system_without_ollama_reaches_the_end(self):
         self.put("system/etc/systemd/system/ollama.service.d/override.conf", "x\n")
         code, out = self.chino("system", "--yes")

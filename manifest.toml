@@ -7,6 +7,7 @@
 # [[link]]  src, dst  file atau folder di luar home/ yang dipasang ke dst
 #           mode      "oneway": salinan tambahan, tidak ikut `chino sync`
 #           root      "system": dst dihitung dari /, dipasang oleh `chino system`
+# [[only]]  product, path   file di system/ yang hanya dipasang di model laptop itu
 
 # File yang hilang di repo ikut dihapus di laptop, hanya di dalam folder yang ada di repo.
 # Widget lain, seperti local.chino.dailyscrum, tidak disentuh.
@@ -165,6 +166,17 @@ root = "system"
 src = "home/.local/share/plasma/look-and-feel/Chino-Rabbit-House/contents/splash/images/chino-avatar.png"
 dst = "usr/share/sddm/themes/chino-rabbit-house/assets/chino-avatar.png"
 root = "system"
+
+# --- Hanya dipasang di model laptop ini ---
+[[only]]
+product = "Nitro ANV16-71"
+path = [
+    "etc/modprobe.d/chino-acer.conf",
+    "etc/systemd/system/chino-fan.service",
+    "etc/udev/rules.d/60-chino-fan.rules",
+    "usr/local/lib/chino/acer-control",
+    "usr/local/share/polkit-1/rules.d/49-chino-acer.rules",
+]
 
 [services]
 user = [

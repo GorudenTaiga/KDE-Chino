@@ -1,4 +1,5 @@
 """File di /etc dan /usr, layanan sistem, grup, dan firewall. Satu-satunya bagian yang memakai sudo."""
+import os
 import shutil
 import subprocess
 import time
@@ -13,9 +14,14 @@ RELOAD = {
     "etc/systemd/journald.conf.d/99-size.conf": ["systemctl", "restart", "systemd-journald"],
     "etc/systemd/system/ollama.service.d/override.conf": ["systemctl", "try-restart", "ollama"],
     "usr/local/share/polkit-1/rules.d/49-chino-ollama.rules": ["systemctl", "try-restart", "polkit"],
+    "usr/local/share/polkit-1/rules.d/49-chino-acer.rules": ["systemctl", "try-restart", "polkit"],
+    "etc/udev/rules.d/60-chino-fan.rules": ["udevadm", "control", "--reload"],
+    # Berhenti mengembalikan kipas ke Otomatis, jadi versi baru dipakai saat kipas manual dipilih lagi.
+    "usr/local/lib/chino/acer-control": ["systemctl", "stop", "chino-fan"],
     "etc/sysctl.d/99-zram-tuning.conf": ["sysctl", "--system"],
 }
 ZRAM = "etc/systemd/zram-generator.conf"
+ACER = "etc/modprobe.d/chino-acer.conf"
 # firewall-cmd menolak layanan dan port dalam satu perintah. 53317: LocalSend.
 FIREWALL = [["--add-service=kdeconnect"], ["--add-port=53317/tcp", "--add-port=53317/udp"]]
 
@@ -55,7 +61,7 @@ def apply(changes: list, services: list[str], boot: list[str], user: str, root: 
     for c in changes:
         if c.entry.dst.exists():
             files.save_backup(c.entry.dst, root, backup / "akar")
-        _sudo("install", "-Dm644", c.entry.src, c.entry.dst)
+        _sudo("install", "-Dm755" if os.access(c.entry.src, os.X_OK) else "-Dm644", c.entry.src, c.entry.dst)
     changed = {str(c.entry.dst.relative_to(root)) for c in changes}
     if any("/systemd/" in name for name in changed):
         _sudo("systemctl", "daemon-reload")
@@ -66,6 +72,8 @@ def apply(changes: list, services: list[str], boot: list[str], user: str, root: 
     if ZRAM in changed:
         # Mengganti ukuran sekarang berarti mematikan swap saat laptop dipakai.
         notes.append("Ukuran zram yang baru berlaku setelah reboot.")
+    if ACER in changed:
+        notes.append("Mode dan kipas Acer berlaku setelah reboot.")
     watched = []
     for name in services:
         state = problem(name)

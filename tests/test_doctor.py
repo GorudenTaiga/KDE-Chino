@@ -56,6 +56,19 @@ class DoctorTest(unittest.TestCase):
         self.bad(doctor.backup(script), "Belum pernah", "chino-backup")
         self.bad(doctor.backup(self.tmp / "tidak-ada"), "chino apply")
 
+    def test_acer(self):
+        self.assertIsNone(doctor.acer(self.tmp))  # laptop lain
+        conf = self.tmp / "etc/modprobe.d/chino-acer.conf"
+        conf.parent.mkdir(parents=True)
+        conf.touch()
+        self.bad(doctor.acer(self.tmp), "reboot")
+        hwmon = self.tmp / "sys/class/hwmon/hwmon4"
+        hwmon.mkdir(parents=True)
+        (hwmon / "name").write_text("acer\n")
+        self.bad(doctor.acer(self.tmp), "reboot")  # tanpa kendali kipas
+        (hwmon / "pwm1").touch()
+        self.assertTrue(doctor.acer(self.tmp).ok)
+
     def test_services(self):
         self.fake("systemctl", 'for a; do l=$a; done\necho LoadState=loaded; echo UnitFileState=enabled; echo ConditionResult=yes\n'
                                'case $l in mati*) echo ActiveState=failed;; *) echo ActiveState=active;; esac\n')

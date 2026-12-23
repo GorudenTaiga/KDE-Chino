@@ -62,6 +62,16 @@ def ollama() -> Check:
     return Check("Ollama", True, "aktif" if on else "mati. Menyala sendiri saat popup Chino AI dibuka")
 
 
+def acer(root: Path = Path("/")) -> Check | None:
+    """Kernel baru bisa menolak pengaturan driver ini, lalu kartu Acer di DevDock hilang tanpa pesan."""
+    if not (root / "etc/modprobe.d/chino-acer.conf").exists():
+        return None
+    found = any(name.read_text().strip() == "acer" and (name.parent / "pwm1").exists()
+                for name in root.glob("sys/class/hwmon/hwmon*/name"))
+    return Check("Kontrol Acer", found, "mode dan kipas siap" if found else "driver Acer tidak membuka kendali kipas",
+                 "reboot. Jika tetap sama, lihat: journalctl -k | grep acer_wmi")
+
+
 def git(repo: Path) -> Check:
     def run(*cmd):
         return subprocess.run(["git", "-C", repo, *cmd], capture_output=True, text=True)

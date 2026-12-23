@@ -58,7 +58,13 @@ class Manifest:
 
     def system_entries(self, root: Path = Path("/")) -> list[Entry]:
         base = self.repo / "system"
-        return [Entry(base / f, root / f) for f in walk(base)] + self._link_entries("system", root)
+        try:
+            product = (root / "sys/class/dmi/id/product_name").read_text().strip()
+        except OSError:
+            product = ""
+        skip = [p for only in self.data.get("only", []) if only["product"] != product for p in only["path"]]
+        return [Entry(base / f, root / f) for f in walk(base) if not any(fnmatch(str(f), p) for p in skip)] \
+            + self._link_entries("system", root)
 
     def extras(self, home: Path) -> list[Entry]:
         """File di folder `mirror` yang ada di laptop, tetapi tidak ada di repo."""
