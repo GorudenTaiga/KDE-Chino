@@ -24,6 +24,8 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from chino_bridge_auth import check_request, load_or_create_token
+
 HOST = "127.0.0.1"
 PORT = 18789
 ENV_FILE = Path.home() / ".config/ai-agents/providers.env"
@@ -34,6 +36,7 @@ MEMORY_FILE = DATA_DIR / "memory.json"
 SHOT_FILE = Path("/tmp/chino-ai-screenshot.png")
 MAX_TOOL_ROUNDS = 6
 MAX_HISTORY_ITEMS = 60
+BRIDGE_TOKEN = ""  # diisi main(); selama kosong semua permintaan ditolak
 
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -1326,7 +1329,16 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def rejected(self) -> bool:
+        problem = check_request(self.command, self.headers, BRIDGE_TOKEN)
+        if problem is None:
+            return False
+        self.send_json(problem[0], {"ok": False, "error": problem[1]})
+        return True
+
     def do_GET(self):
+        if self.rejected():
+            return
         if self.path == "/health":
             env = load_env()
             return self.send_json(200, {
@@ -1343,12 +1355,16 @@ class Handler(BaseHTTPRequestHandler):
         return self.send_json(404, {"error": "not found"})
 
     def do_DELETE(self):
+        if self.rejected():
+            return
         if self.path == "/history":
             save_history([])
             return self.send_json(200, {"ok": True})
         return self.send_json(404, {"error": "not found"})
 
     def do_POST(self):
+        if self.rejected():
+            return
         try:
             length = int(self.headers.get("Content-Length", "0"))
             raw = self.rfile.read(length).decode("utf-8") if length > 0 else "{}"
@@ -1467,6 +1483,8 @@ def load_plugins() -> None:
 
 
 def main():
+    global BRIDGE_TOKEN
+    BRIDGE_TOKEN = load_or_create_token()
     load_plugins()
     srv = ThreadingHTTPServer((HOST, PORT), Handler)
     print(f"Chino AI v2 Bridge ({len(TOOLS)} tools + memory + vision + streaming) on http://{HOST}:{PORT}", flush=True)

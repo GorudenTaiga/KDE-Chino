@@ -13,6 +13,8 @@ import dbus.mainloop.glib
 import dbus.service
 from gi.repository import GLib
 
+from chino_bridge_auth import TOKEN_HEADER, load_or_create_token
+
 BUS_NAME = "local.chino.krunner"
 OBJ_PATH = "/runner"
 IFACE = "org.kde.krunner1"
@@ -43,7 +45,7 @@ def ask_chino_async(question: str) -> None:
             req = urllib.request.Request(
                 AGENT_CHAT_URL,
                 data=payload,
-                headers={"Content-Type": "application/json"},
+                headers={"Content-Type": "application/json", TOKEN_HEADER: load_or_create_token()},
                 method="POST",
             )
             with urllib.request.urlopen(req, timeout=60) as resp:
