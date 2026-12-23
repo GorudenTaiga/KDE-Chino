@@ -13,10 +13,12 @@ teks() {
         python3 -Ic 'import fcntl, os, sys; fcntl.ioctl(os.open(sys.argv[1], os.O_RDWR | os.O_NOCTTY), 0x4B3A, 0)' "$CHINO_ROOT/dev/tty1"
 }
 
-# SDDM membaca berkas ini lewat /etc/sddm.conf.d/90-chino-boot.conf.
-tanpa_x() {
-    mkdir -p "$CHINO_ROOT/run/chino" && cp "$CHINO_ROOT/usr/local/lib/chino/login-wayland.conf" "$CHINO_ROOT/run/chino/sddm.conf"
+# Layar login memakai mode layar yang sama dengan animasi dan desktop. SDDM membacanya lewat
+# /etc/sddm.conf.d/90-chino-boot.conf. Berkasnya tidak ada jika mode layar tidak diketahui saat `pasang`.
+mode_layar() {
+    asal=$CHINO_ROOT/var/lib/chino/boot/sddm.conf
+    [ ! -e "$asal" ] || { mkdir -p "$CHINO_ROOT/run/chino" && cp "$asal" "$CHINO_ROOT/run/chino/sddm.conf"; }
 }
 
 # Mode teks dicoba lebih dulu: jika gagal, Plymouth masih utuh dan bisa ditutup dengan cara biasa.
-teks && plymouth deactivate && teks && systemctl --no-block start chino-boot-selesai.service && tanpa_x || exec plymouth quit
+teks && plymouth deactivate && teks && systemctl --no-block start chino-boot-selesai.service && mode_layar || exec plymouth quit

@@ -29,11 +29,20 @@ LOG = "plymouth.debug=file:/var/log/plymouth-chino.log"
 START, END = "# >>> boot chino\n", "# <<< boot chino\n"
 FILES = ["etc/mkinitcpio-chino.conf", "etc/mkinitcpio-aman.conf", "etc/initcpio/post/chino", "etc/plymouth/plymouthd.conf", "usr/local/lib/chino/uki-aman",
          "usr/local/lib/chino/boot-periksa", "etc/pacman.d/hooks/95-chino-boot.hook",
-         "usr/local/lib/chino/serah-terima", "usr/local/lib/chino/boot-selesai", "usr/local/lib/chino/login-wayland.conf",
+         "usr/local/lib/chino/serah-terima", "usr/local/lib/chino/boot-selesai",
          "etc/systemd/system/plymouth-quit.service.d/chino.conf", "etc/systemd/system/chino-boot-selesai.service"]
 BUILD = "var/lib/chino/boot"
-LOGIN = "var/lib/chino/login"  # pengaturan kwin untuk layar login
 LOGIN_CONF = "etc/sddm.conf.d/90-chino-boot.conf"
+SDDM = f"""[X11]
+ServerArguments=-nolisten tcp -logverbose 6 -config /{BUILD}/xorg.conf
+"""
+XORG = """Section "OutputClass"
+    Identifier "chino"
+    MatchDriver "nvidia-drm"
+    Driver "nvidia"
+    Option "MetaModes" "{1}x{2}_{3}"
+EndSection
+"""
 PRESET = f"""PRESETS+=('chino' 'aman')
 chino_config="/etc/mkinitcpio-chino.conf"
 chino_uki="/{BUILD}/arch-chino.efi"
@@ -115,8 +124,9 @@ def install(log: bool = False) -> None:
     build.mkdir(parents=True, exist_ok=True)
     subprocess.run([sys.executable, "-B", REPO / "tools/gambar_boot.py", "awal", build / "awal.bmp"], check=True)
     subprocess.run([sys.executable, "-B", REPO / "tools/gambar_boot.py", "latar", build / "latar.raw"], check=True)
-    login()
-    (ROOT / "etc/kernel/cmdline-chino").write_text((ROOT / "etc/kernel/cmdline").read_text().strip() + " quiet loglevel=3 splash plymouth.use-simpledrm" + (f" {LOG}" if log else "") + "\n")
+    screen = panel()
+    login(screen)
+    (ROOT / "etc/kernel/cmdline-chino").write_text((ROOT / "etc/kernel/cmdline").read_text().strip() + " quiet loglevel=3 splash plymouth.use-simpledrm" + (" video={}:{}x{}@{}".format(*screen) if screen else "") + (f" {LOG}" if log else "") + "\n")
 
     kernel = ROOT / "boot/vmlinuz-linux"
     for name, extra in (("aman", ["--cmdline", ROOT / "etc/kernel/cmdline"]), ("chino", ["--cmdline", ROOT / "etc/kernel/cmdline-chino", "--splash", build / "awal.bmp"])):
@@ -133,13 +143,29 @@ def install(log: bool = False) -> None:
         raise Failed("firmware tidak menyimpan entri " + ", ".join(sorted(missing)))
 
 
-def login() -> None:
-    """Layar login tanpa X. Tautannya kosong sampai serah-terima mengisi /run, jadi boot lain tidak berubah."""
-    folder, link = ROOT / LOGIN, ROOT / LOGIN_CONF
-    folder.mkdir(parents=True, exist_ok=True)
-    if SCREENS.exists():  # ukuran dan kecepatan layar sama dengan desktop
-        shutil.copyfile(SCREENS, folder / "kwinoutputconfig.json")
-    run("chown", "-R", "sddm:", folder)
+def panel() -> tuple | None:
+    """Mode layar laptop yang dipakai desktop, misalnya ("eDP-1", 1920, 1200, 165)."""
+    try:
+        for part in json.loads(SCREENS.read_text()):
+            for screen in part["data"] if part["name"] == "outputs" else []:
+                if screen["connectorName"].startswith("eDP-"):
+                    m = screen["mode"]["cvt"]
+                    return screen["connectorName"], m["hdisplay"], m["vdisplay"], round(m["clock"] * 1000 / m["htotal"] / m["vtotal"])
+    except (OSError, ValueError, KeyError, TypeError, ZeroDivisionError):
+        pass
+    return None
+
+
+def login(screen: tuple | None) -> None:
+    """Mode layar untuk X. Tautannya kosong sampai serah-terima mengisi /run, jadi boot lain tidak berubah."""
+    build, link = ROOT / BUILD, ROOT / LOGIN_CONF
+    if screen:
+        (build / "xorg.conf").write_text(XORG.format(*screen))
+        (build / "sddm.conf").write_text(SDDM)
+    else:
+        (build / "sddm.conf").unlink(missing_ok=True)
+    shutil.rmtree(ROOT / "var/lib/chino/login", ignore_errors=True)  # sisa layar login Wayland, 24 Desember 2026
+    (ROOT / "usr/local/lib/chino/login-wayland.conf").unlink(missing_ok=True)
     keep(LOGIN_CONF)
     link.parent.mkdir(parents=True, exist_ok=True)
     link.unlink(missing_ok=True)
@@ -203,7 +229,6 @@ def undo() -> None:
         attempt(f.unlink, True)
     if left:
         raise Failed("belum semuanya bersih, jalankan `batal` sekali lagi. " + "; ".join(left))
-    shutil.rmtree(ROOT / LOGIN, ignore_errors=True)
     shutil.rmtree(ROOT / BUILD, ignore_errors=True)
 
 

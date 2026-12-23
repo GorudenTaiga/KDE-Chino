@@ -23,9 +23,11 @@ Berkasnya ada di folder `boot/`, bukan `system/`, jadi `chino system` tidak mema
 
 **Mencari masalah animasi:** `pasang catat` membuat Plymouth mencatat kerjanya di `/var/log/plymouth-chino.log`. Selama itu beberapa baris teks muncul sebelum animasi, karena permintaan catatannya sendiri tercetak di layar. Matikan lagi dengan `pasang`.
 
-**Perpindahan ke layar login:** gambar terakhir animasi ditahan sampai layar login siap (`serah-terima` dan `boot-selesai`). Jika layar login tidak muncul dalam 15 detik atau langsung tertutup, Plymouth ditutup dan SDDM dijalankan ulang sekali dengan X.
+**Perpindahan ke layar login:** gambar terakhir animasi ditahan sampai layar login siap (`serah-terima` dan `boot-selesai`). Jika layar login tidak muncul dalam 15 detik atau langsung tertutup, Plymouth ditutup dan SDDM dijalankan ulang sekali tanpa pengaturan mode layar.
 
-**Layar login tanpa server X:** X mengatur ulang layar dari nol, dan itu yang membuatnya hitam beberapa detik. Di boot Chino, layar login yang sama dijalankan oleh KWin. `serah-terima` menaruh pengaturannya di `/run/chino/sddm.conf` pada boot itu saja, jadi boot lama tetap memakai X. Ukuran dan kecepatan layarnya disalin dari pengaturan desktop saat `pasang`.
+**Satu mode layar dari awal sampai desktop:** mode bawaan panel 60 Hz, sedangkan desktop 165 Hz. Setiap kali berpindah mode, layar hitam sekitar 2 detik. Karena itu `pasang` membaca mode desktop dari pengaturan KWin, lalu memberikannya ke kernel dan animasi (`video=` di `/etc/kernel/cmdline-chino`) dan ke layar login (`/var/lib/chino/boot/xorg.conf`). Setelah mengganti kecepatan layar di desktop, jalankan `pasang` lagi. Boot lama tidak berubah.
+
+Layar login pernah dicoba tanpa server X (KWin, 24 Desember 2026). Dibatalkan: login ke desktop melambat dari 3,3 menjadi 8,3 detik karena driver NVIDIA macet saat layar berpindah.
 
 **Latar di balik layar:** `boot-selesai` menulis latar animasi ke `/dev/fb0`, supaya itu yang terlihat, bukan hitam, ketika tidak ada program yang memegang layar.
 

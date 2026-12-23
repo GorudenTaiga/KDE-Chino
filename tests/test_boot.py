@@ -343,7 +343,8 @@ class HandoverTest(unittest.TestCase):
         for folder in ("bin", "proc", "sys/class/tty/tty0", "sys/class/graphics/fb0", "dev", "run", "usr/local/lib/chino", "var/lib/chino/boot"):
             (self.tmp / folder).mkdir(parents=True)
         self.conf = self.tmp / "run/chino/sddm.conf"
-        shutil.copy(ROOT / "boot/usr/local/lib/chino/login-wayland.conf", self.tmp / "usr/local/lib/chino")
+        self.wanted = self.tmp / "var/lib/chino/boot/sddm.conf"
+        self.wanted.write_text("layar 165 Hz")
         self.fb = self.tmp / "dev/fb0"
         self.fb.write_bytes(b"")
         (self.tmp / "sys/class/graphics/fb0/virtual_size").write_text("4,2\n")
@@ -382,15 +383,18 @@ class HandoverTest(unittest.TestCase):
         self.assertEqual(self.run_tool("serah-terima", "root=x rw"), ["plymouth quit"])
         self.assertFalse(self.conf.exists())
 
-    def test_login_without_x_only_after_a_clean_handover(self):
+    def test_screen_mode_for_login_only_after_a_clean_handover(self):
         self.broken.write_text("plymouth deactivate\n")
         self.run_tool("serah-terima")
         self.assertFalse(self.conf.exists())
         self.broken.unlink()
         self.run_tool("serah-terima")
-        text = self.conf.read_text()
-        self.assertIn("DisplayServer=wayland", text.splitlines())
-        self.assertIn("XDG_CONFIG_HOME=/var/lib/chino/login", text)  # ukuran dan kecepatan layar sama dengan desktop
+        self.assertEqual(self.conf.read_text(), "layar 165 Hz")
+
+    def test_no_known_screen_mode_is_not_a_failure(self):
+        self.wanted.unlink()
+        self.assertNotIn("plymouth quit", self.run_tool("serah-terima"))
+        self.assertFalse(self.conf.exists())
 
     def test_background_waits_behind_the_screen(self):
         self.run_tool("boot-selesai")
@@ -422,18 +426,18 @@ class HandoverTest(unittest.TestCase):
     def test_login_screen_that_never_comes(self):
         self.greeter("false")
         self.conf.parent.mkdir()
-        self.conf.write_text("wayland")
+        self.conf.write_text("mode")
         self.active.write_text("tty1\n")
         calls = self.run_tool("boot-selesai")
         self.assertLessEqual(sum(c.startswith("pgrep") for c in calls), 160)
         self.assertEqual(calls[-3:], ["plymouth quit --retain-splash", "systemctl reset-failed sddm.service", "systemctl --no-block try-restart sddm.service"])
-        self.assertFalse(self.conf.exists())  # percobaan kedua memakai X
+        self.assertFalse(self.conf.exists())  # percobaan kedua tanpa pengaturan kita
         self.assertEqual(self.tty.read_text(), "")  # pesan galatnya tetap terbaca
 
     def test_login_screen_that_dies_at_once(self):
         self.greeter("true", stays="false")
         self.conf.parent.mkdir()
-        self.conf.write_text("wayland")
+        self.conf.write_text("mode")
         self.assertEqual(self.run_tool("boot-selesai")[-1], "systemctl --no-block try-restart sddm.service")
         self.assertFalse(self.conf.exists())
 
@@ -530,7 +534,9 @@ class InstallTest(unittest.TestCase):
         self.pool = self.root / "kolam"
         self.pool.mkdir()
         self.b.ROOT, self.b.POOL, self.b.SCREENS = self.root, self.pool, self.root / "layar.json"
-        self.b.SCREENS.write_text("layar")
+        self.b.SCREENS.write_text(json.dumps([{"name": "outputs", "data": [
+            {"connectorName": "DP-2", "mode": {"cvt": {"clock": 588020, "hdisplay": 1920, "vdisplay": 1080, "htotal": 2056, "vtotal": 1100}}},
+            {"connectorName": "eDP-1", "mode": {"cvt": {"clock": 451320, "hdisplay": 1920, "vdisplay": 1200, "htotal": 2104, "vtotal": 1300}}}]}]))
         self.entries, self.order, self.next, self.calls = {"0001": "Linux Boot Manager", "0003": "Windows Boot Manager", "0004": "Arch Linux"}, list(ORDER), None, []
         self.build_fails, self.mount_fails, self.mounted, self.free = None, False, False, 700 * 2**20
         self.real_partition = self.b.partition
@@ -593,15 +599,36 @@ class InstallTest(unittest.TestCase):
         self.assertIn("nofail", self.text("etc/fstab"))
         out = subprocess.run(["bash", "-c", 'source "$1"; echo "${PRESETS[@]}|$default_uki|$chino_uki|$aman_uki|$chino_config"', "x", self.root / "etc/mkinitcpio.d/linux.preset"], capture_output=True, text=True).stdout.strip()
         self.assertEqual(out, "default chino aman|/boot/efi/EFI/Linux/arch-linux.efi|/var/lib/chino/boot/arch-chino.efi|/var/lib/chino/boot/arch-aman.efi|/etc/mkinitcpio-chino.conf")
-        self.assertEqual(self.text("etc/kernel/cmdline-chino").split(), ["root=PARTUUID=ab", "rw", "quiet", "loglevel=3", "splash", "plymouth.use-simpledrm"])
+        self.assertEqual(self.text("etc/kernel/cmdline-chino").split(), ["root=PARTUUID=ab", "rw", "quiet", "loglevel=3", "splash", "plymouth.use-simpledrm", "video=eDP-1:1920x1200@165"])
+        self.assertNotIn("video=", self.text("etc/kernel/cmdline"))
         for name in ("uki-aman", "boot-periksa", "serah-terima", "boot-selesai"):
             self.assertTrue((self.root / "usr/local/lib/chino" / name).stat().st_mode & 0o100, name)
         self.assertTrue((self.root / "etc/systemd/system/plymouth-quit.service.d/chino.conf").exists())
-        # SDDM hanya memakai Wayland jika serah-terima menaruh berkasnya di /run pada boot itu.
+        # SDDM hanya memakai mode ini jika serah-terima menaruh berkasnya di /run pada boot itu.
         self.assertEqual((self.root / "etc/sddm.conf.d/90-chino-boot.conf").readlink(), Path("/run/chino/sddm.conf"))
-        self.assertEqual(self.text("var/lib/chino/login/kwinoutputconfig.json"), "layar")
-        self.assertIn(["chown", "-R", "sddm:", str(self.root / "var/lib/chino/login")], self.calls)
+        self.assertIn("-config /var/lib/chino/boot/xorg.conf", self.text("var/lib/chino/boot/sddm.conf"))
+        self.assertNotIn("wayland", self.text("var/lib/chino/boot/sddm.conf"))
+        self.assertIn('Option "MetaModes" "1920x1200_165"', self.text("var/lib/chino/boot/xorg.conf"))
         self.assertEqual((self.root / "var/lib/chino/boot/latar.raw").stat().st_size, 1920 * 1200 * 4)
+
+    def test_unknown_screen_changes_nothing(self):
+        self.b.install()
+        for text in ("", "[]", '[{"name": "outputs", "data": [{"connectorName": "eDP-1"}]}]', '[{"name": "outputs", "data": [{"connectorName": "HDMI-A-1", "mode": {}}]}]'):
+            self.b.SCREENS.write_text(text)
+            self.b.install()
+            self.assertNotIn("video=", self.text("etc/kernel/cmdline-chino"), text)
+            self.assertFalse((self.root / "var/lib/chino/boot/sddm.conf").exists(), text)
+        self.b.SCREENS.unlink()
+        self.b.install()
+        self.assertNotIn("video=", self.text("etc/kernel/cmdline-chino"))
+
+    def test_leftovers_of_the_wayland_login_are_removed(self):
+        for name in ("var/lib/chino/login/kwinoutputconfig.json", "usr/local/lib/chino/login-wayland.conf"):
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / name).write_text("lama")
+        self.b.install()
+        self.assertFalse((self.root / "var/lib/chino/login").exists())
+        self.assertFalse((self.root / "usr/local/lib/chino/login-wayland.conf").exists())
 
     def test_log_only_when_asked(self):
         log = "plymouth.debug=file:/var/log/plymouth-chino.log"
@@ -625,7 +652,6 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(self.text("boot/chino/EFI/BOOT/BOOTx64.EFI"), "installer")
         self.assertFalse((self.root / "etc/plymouth/plymouthd.conf").exists())
         self.assertFalse((self.root / "etc/sddm.conf.d/90-chino-boot.conf").is_symlink())
-        self.assertFalse((self.root / "var/lib/chino/login").exists())
         self.b.undo()  # aman diulang
 
     def test_undo_mounts_partition_to_clean_it(self):

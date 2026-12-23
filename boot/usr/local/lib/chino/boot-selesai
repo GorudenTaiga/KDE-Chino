@@ -17,7 +17,7 @@ done
 plymouth quit --retain-splash
 
 # Layar login yang tampil atau pengguna yang sudah masuk selalu punya sddm-helper.
-# Tanpa itu layar login gagal: jalankan SDDM sekali lagi dengan X, tanpa Plymouth.
+# Tanpa itu layar login gagal: jalankan SDDM sekali lagi tanpa Plymouth dan tanpa mode layar kita.
 [ $n -ge 150 ] || sleep 2
 if [ $n -ge 150 ] || ! pgrep -x sddm-helper > /dev/null; then
     rm -f "$CHINO_ROOT/run/chino/sddm.conf"
