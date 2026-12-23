@@ -69,7 +69,7 @@ nyala)
     qemu-system-x86_64 -enable-kvm -cpu host -smp 4 -m 4G -daemonize -pidfile "$RUN/pid" \
         -drive "file=$DIR/uji.qcow2,if=virtio,discard=unmap" -drive "file=$RUN/seed.iso,media=cdrom,readonly=on" \
         -nic "user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:$PORT-:22" \
-        -display none -vga none -device virtio-vga,edid=on,xres=1920,yres=1200 \
+        -display none -vga none -device VGA,edid=on,xres=1920,yres=1200,vgamem_mb=32 \
         -device virtio-tablet-pci -qmp "unix:$RUN/qmp,server=on,wait=off" -serial "file:$RUN/serial.log"
     for _ in $(seq 60); do
         if vm_ssh true 2>/dev/null; then echo "VM siap."; exit 0; fi
