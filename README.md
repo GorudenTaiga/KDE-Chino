@@ -127,6 +127,8 @@ cd ~/Projects/KDE-Chino
 ./chino install                    # atau: ./chino install --tanpa nvidia,aplikasi
 ./chino system                     # file /etc, layanan, firewall, dan layar login; memakai sudo
 ```
+> **Belum diuji sampai selesai di Arch kosong.** Yang sudah terbukti di mesin virtual (Desember 2026): semua paket resmi dan `yay` terpasang. Paket AUR berikutnya, pengaturan KDE, panel, dan `chino system` baru diuji dengan program tiruan. Jika ada langkah yang gagal, `chino install` menyebutkannya di akhir dan aman dijalankan ulang. Untuk mengulang ujinya: `tests/vm.sh` (butuh `qemu-base` dan sekitar 15 GB kosong).
+
 Jika Plasma belum pernah dibuka, login sekali, lalu jalankan `chino layout apply --reset`. `chino install` mencetak langkah lain yang tersisa di akhir.
 
 ### 2. Perintah sehari-hari
