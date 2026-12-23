@@ -9,7 +9,7 @@ Boot beranimasi ada di partisi `ARCH_202612` (disk Arch), terpisah dari partisi 
 | `menu.efi` | menu pilihan saat laptop dinyalakan |
 
 ```bash
-sudo pacman -S plymouth
+sudo pacman -S plymouth dosfstools grub
 sudo python3 tools/boot_chino.py pasang
 sudo python3 tools/boot_chino.py uji aman     # lalu reboot
 sudo python3 tools/boot_chino.py uji chino    # lalu reboot
@@ -46,6 +46,8 @@ sudo mkinitcpio -P && sudo /usr/local/lib/chino/boot-periksa
 ```
 
 **Jangan** memformat drive `ARCH_202612` dari Windows, dan matikan Fast Startup di Windows supaya isinya tidak rusak.
+
+**Pemeriksaan partisi:** dengan `dosfstools`, kedua partisi boot diperiksa setiap kali Arch dinyalakan. Tanpa itu, tanda "tidak dilepas dengan benar" sesudah laptop dimatikan paksa tidak pernah hilang.
 
 **Jika layar berhenti di tengah:** tekan Esc untuk melihat pesan sistem. Kalau tetap berhenti, matikan laptop dengan menahan tombol daya, lalu nyalakan lagi.
 
