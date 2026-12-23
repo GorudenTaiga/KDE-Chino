@@ -19,6 +19,7 @@ from chino_bridge_auth import TOKEN_HEADER, load_or_create_token
 BUS_NAME = "local.chino.krunner"
 OBJ_PATH = "/runner"
 IFACE = "org.kde.krunner1"
+PROJECTS = Path.home() / "Projects"
 AGENT_CHAT_URL = "http://127.0.0.1:18789/chat"
 
 QUICK_ACTIONS = {
@@ -39,6 +40,13 @@ WORK_MODES = {
     "gaming": ("Gaming", "Performa penuh, tahan notifikasi, hentikan container", "applications-games"),
     "hemat": ("Hemat", "Hemat baterai, hentikan container", "battery-profile-powersave"),
 }
+
+
+def projects() -> list[str]:
+    try:
+        return sorted((p.name for p in PROJECTS.iterdir() if p.is_dir() and not p.name.startswith(".")), key=str.casefold)
+    except OSError:
+        return []
 
 
 def ask_chino_async(question: str, use_tools: bool = True) -> None:
@@ -100,6 +108,13 @@ class ChinoFallbackRunner(dbus.service.Object):
         for mode, (label, sub, icon) in WORK_MODES.items():
             if low in ("mode", mode, f"mode {mode}"):
                 results.append((f"mode:{mode}", f"Mode {label}", icon, 100, 0.97, {"subtext": sub, "category": "Mode Kerja"}))
+
+        if low.split()[0] == "proyek":
+            part = low[len("proyek"):].strip()
+            found = [(f"proyek:{name}", f"Buka proyek {name}", "folder-development", 100, 0.96,
+                      {"subtext": "Editor, terminal, dan container-nya", "category": "Proyek"}) for name in projects() if part in name.lower()]
+            if found:
+                return results + found
 
         # Direct Chino AI query prefix (`ai: ...` / `chino: ...` / `ask: ...` / `balas: ...`)
         for pfx in ("balas:", "reply:"):
@@ -217,6 +232,9 @@ class ChinoFallbackRunner(dbus.service.Object):
             prompt = f"Ringkas poin-poin utama dari teks/percakapan berikut secara padat dalam bahasa Indonesia:\n\n{clip[:4000]}"
             subprocess.Popen(["notify-send", "-a", "Chino AI", "Meringkas Clipboard…", f"{len(clip)} karakter"])
             ask_chino_async(prompt, use_tools=False)  # isi clipboard bukan perintah pengguna
+            return
+        if match_id.startswith("proyek:"):
+            subprocess.Popen([str(Path.home() / ".local/bin/chino-proyek"), "open", match_id[7:]])
             return
         if match_id.startswith("mode:"):
             if match_id[5:] in WORK_MODES:

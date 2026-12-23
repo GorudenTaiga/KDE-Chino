@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Buka proyek di ~/Projects: chino-proyek list | chino-proyek open NAMA
+
+Membuka editor dan terminal di foldernya. Setelan per proyek (boleh tidak ada) di ~/.config/chino/projects.json:
+  {"nama folder": {"services": ["postgres"], "editor": "code"}}
+"""
+import json
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+PROJECTS = Path.home() / "Projects"
+SETTINGS = Path.home() / ".config/chino/projects.json"
+HELPER = Path.home() / ".local/share/plasma/plasmoids/local.chino.devdock/contents/code/devdock-helper.py"
+
+
+def projects() -> list[str]:
+    try:
+        return sorted((p.name for p in PROJECTS.iterdir() if p.is_dir() and not p.name.startswith(".")), key=str.casefold)
+    except OSError:
+        return []
+
+
+def settings(name: str) -> tuple[list, list, str]:
+    """(perintah editor, container, masalah)"""
+    try:
+        own = json.loads(SETTINGS.read_text(encoding="utf-8")).get(name, {})
+        services, editor = own.get("services", []), shlex.split(own.get("editor", "code"))
+        if not editor or not isinstance(services, list) or not all(isinstance(s, str) for s in services):
+            raise ValueError
+        return editor, services, ""
+    except FileNotFoundError:
+        return ["code"], [], ""
+    except (OSError, ValueError, AttributeError, TypeError):
+        return ["code"], [], f"{SETTINGS.name} tidak bisa dibaca, jadi setelannya dilewati"
+
+
+def start(*command: str) -> str:
+    """Di unit sendiri, supaya tidak ikut mati bersama layanan KRunner. Mengembalikan masalahnya, kosong jika tidak ada."""
+    program = shutil.which(command[0])
+    if not program:
+        return f"{command[0]} tidak ditemukan"
+    unit = f"app-{Path(program).name}-{os.getpid()}.scope"
+    subprocess.Popen(["systemd-run", "--user", "--scope", "--quiet", "--collect", "--slice=app.slice", f"--unit={unit}", program, *command[1:]],
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    return ""
+
+
+def terminal(path: Path) -> int | None:
+    """PID kitty yang dibuka untuk folder ini."""
+    for f in Path("/proc").glob("[0-9]*/cmdline"):
+        try:
+            args = f.read_bytes().decode(errors="replace").split("\0")
+        except OSError:
+            continue
+        for i, arg in enumerate(args[:-2]):
+            if Path(arg).name == "kitty" and args[i + 1:i + 3] == ["--directory", str(path)]:
+                return int(f.parent.name)
+    return None
+
+
+def start_service(name: str) -> str:
+    try:
+        r = subprocess.run([sys.executable, HELPER, "docker_up", name], capture_output=True, text=True, timeout=120)
+        result = json.loads(r.stdout)
+        return "" if result.get("ok") else f"{name}: {result.get('message') or result.get('error') or 'gagal'}"
+    except (OSError, ValueError, AttributeError, subprocess.TimeoutExpired):
+        return f"{name}: gagal dinyalakan"
+
+
+def open_project(name: str) -> int:
+    if name not in projects():
+        print(f"proyek tidak ada di {PROJECTS}: {name!r}", file=sys.stderr)
+        return 1
+    path = PROJECTS / name
+    editor, services, problem = settings(name)
+    problems = [problem, start(*editor, str(path))]  # VS Code memfokuskan sendiri folder yang sudah terbuka
+    if pid := terminal(path):
+        subprocess.run(["kdotool", "search", "--all", "--pid", str(pid), "--class", "kitty", "windowactivate"], capture_output=True, timeout=10)
+    else:
+        problems.append(start("kitty", "--directory", str(path)))
+    problems += [start_service(s) for s in services]
+    if text := "\n".join(p for p in problems if p):
+        subprocess.run(["notify-send", "--app-name=Chino", "--icon=dialog-warning", f"Proyek {name}", text], timeout=10)
+        return 1
+    return 0
+
+
+def main() -> int:
+    if sys.argv[1:] == ["list"]:
+        print("".join(f"{p}\n" for p in projects()), end="")
+        return 0
+    if len(sys.argv) == 3 and sys.argv[1] == "open":
+        return open_project(sys.argv[2])
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
