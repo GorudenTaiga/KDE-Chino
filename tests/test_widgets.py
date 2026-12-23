@@ -38,6 +38,14 @@ class WidgetTest(unittest.TestCase):
                 self.assertIn("configuration.scrumEnabled", qml.read_text())
 
     @unittest.skipUnless(plasma_session.available(), "butuh Plasma")
+    def test_session_cannot_reach_system_services(self):
+        """ksystemstats dan powerdevil di sesi uji pernah mengubah pengaturan NetworkManager dan monitor asli."""
+        with plasma_session.PlasmaSession() as s:
+            r = subprocess.run(["busctl", "--system", "--no-pager", "list"], env=s.env, capture_output=True, text=True)
+        self.assertNotIn("NetworkManager", r.stdout)
+        self.assertNotEqual(r.returncode, 0)
+
+    @unittest.skipUnless(plasma_session.available(), "butuh Plasma")
     def test_widgets_load_without_errors(self):
         dirs = [f.parent for f in tracked("*plasmoids/*/metadata.json")]
         self.assertGreater(len(dirs), 5)

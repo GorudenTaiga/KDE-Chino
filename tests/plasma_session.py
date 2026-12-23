@@ -35,6 +35,8 @@ class PlasmaSession:
             "XDG_STATE_HOME": str(self.home / ".local/state"), "XDG_RUNTIME_DIR": str(self.run),
             "XDG_CURRENT_DESKTOP": "KDE", "KDE_FULL_SESSION": "true", "KDE_SESSION_VERSION": "6",
             "QML_XHR_ALLOW_FILE_READ": "1", "QT_FORCE_STDERR_LOGGING": "1",
+            # Tanpa bus sistem: layanan di sesi ini tidak boleh mengatur jaringan, daya, atau monitor asli.
+            "DBUS_SYSTEM_BUS_ADDRESS": f"unix:path={self.run}/tidak-ada",
         }
         try:
             # KDE Connect akan mengumumkan diri ke jaringan; tidak perlu untuk tes.
