@@ -1,0 +1,11 @@
+{
+    "KPackageStructure": "Plasma/Wallpaper",
+    "KPlugin": {
+        "Id": "local.chino.lockscreen",
+        "Name": "Rabbit House Malam",
+        "Description": "Latar layar kunci: gambar digeser ke kanan dan diredupkan supaya jam terbaca",
+        "Icon": "preferences-desktop-wallpaper",
+        "License": "MIT",
+        "Version": "1.0"
+    }
+}
