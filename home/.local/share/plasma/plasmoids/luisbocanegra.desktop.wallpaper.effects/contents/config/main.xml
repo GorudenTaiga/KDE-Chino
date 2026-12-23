@@ -1,0 +1,260 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg
+    xmlns="http://www.kde.org/standards/kcfg/1.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name="" />
+  <group name="General">
+    <entry name="isEnabled" type="Bool">
+      <default>True</default>
+    </entry>
+    <entry name="hideWidget" type="Bool">
+      <default>False</default>
+    </entry>
+    <!-- Show blur
+        0: when existing a maximized or full-screen windows
+        1: when a visible window is active
+        2: when a window is visible
+        3: always
+        4: never
+    -->
+    <entry name="BlurMode" type="Int">
+      <default>1</default>
+    </entry>
+    <entry name="CheckActiveScreen" type="Bool">
+      <label>Whether or not check for windows from all screens instead of just the active one.</label>
+      <default>true</default>
+    </entry>
+    <entry name="BlurRadius" type="Int">
+      <default>64</default>
+    </entry>
+    <entry name="borderEnabled" type="Bool">
+      <default>false</default>
+    </entry>
+    <entry name="borderColor" type="String">
+      <default>#000000</default>
+    </entry>
+    <entry name="borderRadius" type="Int">
+      <label>DEPRECATED: Use per-corner radius instead. This is just for reference.</label>
+      <default>16</default>
+    </entry>
+    <entry name="borderRadiusTopLeft" type="Int">
+      <default>16</default>
+    </entry>
+    <entry name="borderRadiusTopRight" type="Int">
+      <default>16</default>
+    </entry>
+    <entry name="borderRadiusBottomLeft" type="Int">
+      <default>16</default>
+    </entry>
+    <entry name="borderRadiusBottomRight" type="Int">
+      <default>16</default>
+    </entry>
+    <entry name="borderMarginTop" type="Int">
+      <default>0</default>
+    </entry>
+    <entry name="borderMarginBottom" type="Int">
+      <default>0</default>
+    </entry>
+    <entry name="borderMarginLeft" type="Int">
+      <default>0</default>
+    </entry>
+    <entry name="borderMarginRight" type="Int">
+      <default>0</default>
+    </entry>
+    <!-- color modes: custom, system -->
+    <entry
+        name="borderColorMode"
+        type="Int">
+        <default>0</default>
+    </entry>
+    <entry
+        name="borderColorModeTheme"
+        type="Int">
+        <default>9</default>
+    </entry>
+    <entry
+        name="borderColorModeThemeVariant"
+        type="Int">
+        <default>0</default>
+    </entry>
+    <entry
+        name="brightness"
+        type="Double">
+        <default>0.0</default>
+    </entry>
+    <entry
+        name="contrast"
+        type="Double">
+        <default>0.0</default>
+    </entry>
+    <entry
+        name="saturation"
+        type="Double">
+        <default>0.0</default>
+    </entry>
+    <entry
+        name="colorization"
+        type="Double">
+        <default>0.0</default>
+    </entry>
+    <entry
+        name="colorizationColor"
+        type="String">
+        <default>#1A7597</default>
+    </entry>
+    <!-- color modes: custom, system -->
+    <entry
+        name="colorizationColorMode"
+        type="Int">
+        <default>0</default>
+    </entry>
+    <entry
+        name="colorizationColorModeTheme"
+        type="Int">
+        <default>10</default>
+    </entry>
+    <entry
+        name="colorizationColorModeThemeVariant"
+        type="Int">
+        <default>0</default>
+    </entry>
+    <!-- Show color effects
+        0: when existing a maximized or full-screen windows
+        1: when a visible window is active
+        2: when a window is visible
+        3: always
+        4: never
+    -->
+    <entry name="colorEffectsMode" type="Int">
+      <default>1</default>
+    </entry>
+
+    <!-- Desktop effects -->
+    <entry name="effectsHideBlur" type="String">
+      <default>windowaperture,overview</default>
+    </entry>
+    <entry name="effectsShowBlur" type="String">
+      <default></default>
+    </entry>
+    <entry name="effectsHideColorization" type="String">
+      <default></default>
+    </entry>
+    <entry name="effectsShowColorization" type="String">
+      <default></default>
+    </entry>
+    <entry name="effectsHideBorder" type="String">
+      <default>overview</default>
+    </entry>
+    <entry name="effectsShowBorder" type="String">
+      <default></default>
+    </entry>
+    <entry name="animationDuration" type="Int">
+      <default>300</default>
+    </entry>
+    <entry name="animationOutDuration" type="Int">
+      <default>300</default>
+    </entry>
+    <entry name="shadowBlur" type="Double">
+      <default>0.5</default>
+    </entry>
+    <!-- Grain effect
+        0: when existing a maximized or full-screen windows
+        1: when a visible window is active
+        2: when a window is visible
+        3: always
+        4: never
+    -->
+    <entry name="GrainMode" type="Int">
+      <default>1</default>
+    </entry>
+    <entry name="grainOpenGL2Mode" type="Bool">
+      <default>False</default>
+    </entry>
+    <entry name="grainAnimate" type="Bool">
+      <default>False</default>
+    </entry>
+    <entry name="grainAnimateChange" type="Bool">
+      <default>False</default>
+    </entry>
+    <entry name="grainAmount" type="Double">
+      <default>0.15</default>
+    </entry>
+
+    <!-- Grain effect
+        0: when existing a maximized or full-screen windows
+        1: when a visible window is active
+        2: when a window is visible
+        3: always
+        4: never
+    -->
+    <entry name="PixelateMode" type="Int">
+      <default>1</default>
+    </entry>
+    <entry name="pixelatePixelSize" type="Int">
+      <default>64</default>
+    </entry>
+    
+    <entry name="effectsHideGrain" type="String">
+      <default></default>
+    </entry>
+    <entry name="effectsShowGrain" type="String">
+      <default></default>
+    </entry>
+    <entry name="effectsHidePixelate" type="String">
+      <default></default>
+    </entry>
+    <entry name="effectsShowPixelate" type="String">
+      <default></default>
+    </entry>
+
+    <!--  -->
+    <entry name="innerBorderEnabled" type="Bool">
+      <default>false</default>
+    </entry>
+    <entry name="innerBorderColor" type="String">
+      <default>#000000</default>
+    </entry>
+    <!-- color modes: custom, system -->
+    <entry
+        name="innerBorderColorMode"
+        type="Int">
+        <default>0</default>
+    </entry>
+    <entry
+        name="innerBorderColorModeTheme"
+        type="Int">
+        <default>9</default>
+    </entry>
+    <entry
+        name="innerBorderColorModeThemeVariant"
+        type="Int">
+        <default>0</default>
+    </entry>
+    <entry
+        name="innerBorderWidth"
+        type="Int">
+        <default>2</default>
+    </entry>
+    <entry name="contextualActionsEnabled" type="Bool">
+      <default>true</default>
+    </entry>
+
+    <entry name="autoMargins" type="Bool">
+      <default>true</default>
+    </entry>
+
+    <entry name="autoMarginOffsetTop" type="Int">
+      <default>0</default>
+    </entry>
+    <entry name="autoMarginOffsetBottom" type="Int">
+      <default>0</default>
+    </entry>
+    <entry name="autoMarginOffsetLeft" type="Int">
+      <default>0</default>
+    </entry>
+    <entry name="autoMarginOffsetRight" type="Int">
+      <default>0</default>
+    </entry>
+  </group>
+</kcfg>

@@ -992,10 +992,10 @@ def cmd_doctor(cfg: dict[str, Any]) -> int:
     repo_script = Path(__file__).resolve()
     if not deployed.is_file():
         print(f"{fail_tag} Script daemon belum terpasang di {deployed}")
-        fixes.append("Jalankan: cd ~/Projects/arch-setup && python3 apply-v2-desktop.py --preserve-kwin")
+        fixes.append("Jalankan: chino apply --only files")
     elif deployed != repo_script and deployed.read_bytes() != repo_script.read_bytes():
         print(f"{warn_tag} {deployed} berbeda dengan versi terbaru di repo!")
-        fixes.append("Jalankan: cd ~/Projects/arch-setup && python3 apply-v2-desktop.py --preserve-kwin")
+        fixes.append("Jalankan: chino apply --only files")
     else:
         print(f"{ok_tag} Daemon script sinkron di {deployed}")
 
@@ -1162,18 +1162,18 @@ def cmd_setup_interactive(cfg: dict[str, Any]) -> int:
 
 
 def cmd_setup_app() -> int:
-    icons_dir = Path(__file__).resolve().parent.parent / "assets/rpc-icons"
+    icons_dir = "https://github.com/GorudenTaiga/KDE-Chino/tree/main/assets/rpc-icons"
     print(f"""
 Panduan Mengganti Nama App & Ikon Header Discord App (Pengganti Ikon VS Code / Discord):
   0. WAJIB dulu: deploy pembaruan repo ke sistem:
-       cd ~/Projects/arch-setup && python3 apply-v2-desktop.py --preserve-kwin
+       chino apply --only files
   1. Buka https://discord.com/developers/applications -> "New Application"
   2. Beri nama misalnya "Chino Workstation" (atau "KDE-Chino")
   3. Di menu "General Information", upload App Icon dari:
-       {icons_dir / 'chino-workstation.png'}
+       {icons_dir} (chino-workstation.png)
      lalu klik Save Changes.
   4. (Opsional) Di menu "Rich Presence -> Art Assets", upload PNG dari:
-       {icons_dir}/
+       {icons_dir}
      dengan nama asset persis:
        chino_workstation, pomodoro_focus, pomodoro_break, chino_music, devenv_docker, arch_kde
      (WAJIB klik Save Changes & tunggu 5-15 menit agar Discord propagasi) lalu jalankan:

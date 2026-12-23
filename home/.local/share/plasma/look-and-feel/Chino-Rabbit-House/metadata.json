@@ -1,0 +1,17 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Custom Chino Rice"
+            }
+        ],
+        "Category": "Global Themes (Plasma 6)",
+        "Description": "Kafuu Chino Rabbit House Café animated KSplash for KDE Plasma 6",
+        "EnabledByDefault": true,
+        "Id": "Chino-Rabbit-House",
+        "License": "MIT",
+        "Name": "Chino Rabbit House",
+        "Version": "1.0"
+    }
+}

@@ -1,0 +1,16 @@
+[Desktop Entry]
+Name=Chino Web & AI Fallback
+Comment=Show Google, Arch Wiki, and Chino AI options automatically in KRunner
+X-KDE-ServiceTypes=Plasma/Runner
+Type=Service
+Icon=dialog-messages
+X-KDE-PluginInfo-Name=chino-fallback
+X-KDE-PluginInfo-Version=1.0
+X-KDE-PluginInfo-License=MIT
+X-KDE-PluginInfo-EnabledByDefault=true
+X-Plasma-API=DBus
+X-Plasma-DBusRunner-Service=local.chino.krunner
+X-Plasma-DBusRunner-Path=/runner
+X-Plasma-Request-Actions-Once=true
+X-Plasma-Runner-Min-Letter-Count=2
+X-Plasma-Runner-Weak-Results=true

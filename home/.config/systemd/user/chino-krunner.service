@@ -1,0 +1,12 @@
+[Unit]
+Description=Chino KRunner Web & AI Fallback Runner
+
+[Service]
+Type=dbus
+BusName=local.chino.krunner
+ExecStart=/usr/bin/python3 %h/.local/bin/chino-krunner-service.py
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

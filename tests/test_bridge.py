@@ -17,7 +17,7 @@ from pathlib import Path
 _TMP = tempfile.TemporaryDirectory()
 os.environ["HOME"] = _TMP.name
 HOME = Path(_TMP.name)
-BIN = Path(__file__).resolve().parent.parent / "bin"
+BIN = Path(__file__).resolve().parent.parent / "home/.local/bin"
 sys.path.insert(0, str(BIN))
 
 

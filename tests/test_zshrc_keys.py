@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ZSHRC = Path(__file__).resolve().parent.parent / "configs/shell/.zshrc"
+ZSHRC = Path(__file__).resolve().parent.parent / "home/.zshrc"
 
 
 class ZshrcKeysTest(unittest.TestCase):

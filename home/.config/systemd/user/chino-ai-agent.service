@@ -1,0 +1,11 @@
+[Unit]
+Description=Chino AI OS Tool-Calling Bridge (localhost:18789)
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 %h/.local/bin/chino-ai-agent.py
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

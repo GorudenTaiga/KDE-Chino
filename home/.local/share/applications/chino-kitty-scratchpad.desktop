@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Toggle Kitty Scratchpad
+Comment=Show or hide floating drop-down Kitty terminal
+Exec=@HOME@/.local/bin/toggle-scratchpad.sh
+Icon=kitty
+Terminal=false
+Type=Application
+Categories=System;TerminalEmulator;
+NoDisplay=true

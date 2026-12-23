@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=local.chino.krunner
+Exec=/usr/bin/python3 @HOME@/.local/bin/chino-krunner-service.py
+SystemdService=chino-krunner.service

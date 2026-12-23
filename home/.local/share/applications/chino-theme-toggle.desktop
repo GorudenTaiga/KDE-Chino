@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Switch Theme (Latte / Mocha)
+Comment=Toggle between Catppuccin Latte (Day) and Mocha (Night)
+Exec=@HOME@/.local/bin/chino-theme toggle
+Icon=preferences-desktop-theme
+Terminal=false
+Type=Application
+Categories=Settings;DesktopSettings;

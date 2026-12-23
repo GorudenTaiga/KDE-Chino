@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPT = ROOT / "bin/chino-backup"
+SCRIPT = ROOT / "home/.local/bin/chino-backup"
 
 
 class BackupTest(unittest.TestCase):
@@ -37,7 +37,7 @@ class BackupTest(unittest.TestCase):
             "CHINO_BACKUP_REPO": str(self.repo),
             "CHINO_BACKUP_STATE": str(self.state),
             "CHINO_BACKUP_SOURCES": f"{self.home / '.zshrc'}:{self.home / 'data'}:{self.home / 'tidak-ada'}",
-            "CHINO_BACKUP_EXCLUDES": str(ROOT / "configs/backup/excludes.txt"),
+            "CHINO_BACKUP_EXCLUDES": str(ROOT / "home/.config/chino/backup-excludes.txt"),
             "RESTIC_PASSWORD_FILE": str(self.password),
             "RESTIC_CACHE_DIR": str(self.dir / "cache"),
         }

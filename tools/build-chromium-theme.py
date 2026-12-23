@@ -10,8 +10,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-NEWTAB_SRC = Path(__file__).resolve().parent / "newtab"
-REPO_DIR = NEWTAB_SRC.parent.parent.parent
+REPO_DIR = Path(__file__).resolve().parent.parent
 _PIC_WP_M = Path.home() / "Pictures/Wallpapers/chino-kafuu-mocha-16x10.png"
 _PIC_WP_L = Path.home() / "Pictures/Wallpapers/chino-kafuu-2k.png"
 _PIC_SPR = Path.home() / "Pictures/Chino-Sprites"
@@ -264,21 +263,10 @@ def main() -> None:
 
 
 def build_newtab_extension() -> None:
-    """Deploy Chino Rabbit House Home (New Tab) extension & optimized local assets."""
-    if not NEWTAB_SRC.is_dir():
-        return
+    """Buat gambar untuk ekstensi tab baru; file lainnya dipasang oleh `chino apply`."""
     NEWTAB_OUT.mkdir(parents=True, exist_ok=True)
     assets_dir = NEWTAB_OUT / "assets"
     assets_dir.mkdir(parents=True, exist_ok=True)
-
-    for fname in ("manifest.json", "newtab.html", "newtab.css", "newtab.js"):
-        src = NEWTAB_SRC / fname
-        if src.is_file():
-            shutil.copy2(src, NEWTAB_OUT / fname)
-
-    state_dst = NEWTAB_OUT / "theme-state.json"
-    if not state_dst.is_file() and (NEWTAB_SRC / "theme-state.json").is_file():
-        shutil.copy2(NEWTAB_SRC / "theme-state.json", state_dst)
 
     for src, dst_name, resize_arg in (
         (WP_MOCHA, "bg-mocha.png", "1920x1200>"),

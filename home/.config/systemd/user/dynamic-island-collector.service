@@ -1,0 +1,11 @@
+[Unit]
+Description=Plasma Dynamic Island Collector
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/share/plasma-dynamic-island/scripts/di-v13-collector.sh
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
