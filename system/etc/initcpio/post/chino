@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# UKI Chino dibuat di /var/lib/chino/boot, lalu disalin ke partisi boot hanya jika partisinya terpasang.
+for file in "$@"; do
+    case "$file" in
+        /var/lib/chino/boot/*.efi) /usr/local/lib/chino/uki-aman "$file" || exit 1 ;;
+    esac
+done

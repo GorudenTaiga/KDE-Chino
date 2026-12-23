@@ -2,6 +2,7 @@
 """Gambar untuk animasi boot.
 
   tools/gambar_boot.py tema                 gambar ulang bagian tetap di repo (butuh rsvg-convert dan font Nunito)
+  tools/gambar_boot.py awal BERKAS.bmp      gambar pertama, sebelum animasi mulai
   tools/gambar_boot.py tokoh KOLAM KELUAR   ubah gambar splash di laptop menjadi tokoh-0.png, tokoh-1.png, ...
 """
 import subprocess
@@ -70,9 +71,16 @@ def pictures(pool: Path, out: Path) -> None:
     print(f"{number} gambar")
 
 
+def first_frame(out: Path) -> None:
+    subprocess.run(["magick", "-size", "420x420", "xc:#1f2145", THEME / "lencana.png", "-gravity", "Center", "-composite", THEME / "tippy-besar.png",
+                    "-geometry", "+0-45", "-composite", "-type", "TrueColor", f"BMP3:{out}"], check=True)
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["tema"]:
         theme()
+    elif len(sys.argv) == 3 and sys.argv[1] == "awal":
+        first_frame(Path(sys.argv[2]))
     elif len(sys.argv) == 4 and sys.argv[1] == "tokoh":
         pictures(Path(sys.argv[2]), Path(sys.argv[3]))
     else:

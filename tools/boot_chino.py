@@ -1,0 +1,195 @@
+#!/usr/bin/env python3
+"""Boot Chino di partisi terpisah. Boot lama dan urutan boot tidak berubah sampai perintah `utama`.
+
+  sudo python3 tools/boot_chino.py pasang       buat boot baru dan cadangannya
+  sudo python3 tools/boot_chino.py uji aman     nyalakan cadangan sekali, pada boot berikutnya saja
+  sudo python3 tools/boot_chino.py uji chino    nyalakan boot beranimasi sekali
+  sudo python3 tools/boot_chino.py utama        jadikan pilihan pertama
+  sudo python3 tools/boot_chino.py batal        hapus semuanya, kembali seperti semula
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+ROOT = Path("/")
+LABEL = "ARCH_202612"
+POOL = Path(f"~{os.environ.get('SUDO_USER', '')}").expanduser() / ".local/share/chino/splash"
+THEME = "usr/share/plymouth/themes/chino-rabbit-house"
+NAMES = {"chino": "Arch Chino", "aman": "Arch Aman"}
+NEED = 120 * 2**20
+START, END = "# >>> boot chino\n", "# <<< boot chino\n"
+FILES = ["etc/mkinitcpio-chino.conf", "etc/mkinitcpio-aman.conf", "etc/initcpio/post/chino", "etc/plymouth/plymouthd.conf", "usr/local/lib/chino/uki-aman"]
+BUILD = "var/lib/chino/boot"
+PRESET = f"""PRESETS+=('chino' 'aman')
+chino_config="/etc/mkinitcpio-chino.conf"
+chino_uki="/{BUILD}/arch-chino.efi"
+chino_options="--cmdline /etc/kernel/cmdline-chino --splash /{BUILD}/awal.bmp"
+aman_config="/etc/mkinitcpio-aman.conf"
+aman_uki="/{BUILD}/arch-aman.efi"
+"""
+
+
+class Failed(Exception):
+    pass
+
+
+def run(*cmd) -> str:
+    r = subprocess.run([str(c) for c in cmd], stdout=subprocess.PIPE if cmd[0] in ("efibootmgr", "lsblk") else None, text=True)
+    if r.returncode:
+        raise Failed(f"perintah ini gagal: {' '.join(map(str, cmd))}")
+    return r.stdout or ""
+
+
+def partition() -> dict | None:
+    link = Path("/dev/disk/by-label") / LABEL
+    if not link.exists():
+        return None
+    info = json.loads(run("lsblk", "-Jno", "PATH,PKNAME,PARTN,UUID,FSTYPE", link.resolve()))["blockdevices"][0]
+    return {"device": info["path"], "disk": f"/dev/{info['pkname']}", "number": str(info["partn"]), "uuid": info["uuid"], "type": info["fstype"]}
+
+
+def mounted(path: Path) -> bool:
+    return os.path.ismount(path)
+
+
+def free(path: Path) -> int:
+    return shutil.disk_usage(path).free
+
+
+def block(path: Path, body: str = "") -> None:
+    """Tulis atau hapus bagian milik Chino di berkas yang juga dipakai pihak lain."""
+    text = path.read_text()
+    clean = re.sub(re.escape(START) + ".*?" + re.escape(END), "", text, flags=re.S)
+    if body:
+        clean += ("" if clean.endswith("\n") else "\n") + START + body + END
+    if clean != text:
+        new = path.with_name(path.name + ".chino-baru")
+        new.write_text(clean)
+        shutil.copymode(path, new)
+        os.replace(new, path)
+
+
+def entries() -> dict:
+    return {name: number for number, name in re.findall(r"^Boot([0-9A-F]{4})\*? (.*?)\t", run("efibootmgr"), flags=re.M)}
+
+
+def install() -> None:
+    target, preset, fstab, build = ROOT / "boot/chino", ROOT / "etc/mkinitcpio.d/linux.preset", ROOT / "etc/fstab", ROOT / BUILD
+    if not (ROOT / "usr/bin/plymouthd").exists():
+        raise Failed("plymouth belum terpasang: sudo pacman -S plymouth")
+    part = partition()
+    if not part or part["type"] != "vfat":
+        raise Failed(f"partisi {LABEL} tidak ditemukan")
+    target.mkdir(parents=True, exist_ok=True)
+    fresh = not mounted(target)
+    if fresh:
+        run("mount", "-o", "fmask=0177,dmask=0077", part["device"], target)
+    have = sum(f.stat().st_size for f in (target / "EFI/Linux").glob("arch-*.efi"))
+    if free(target) + have < NEED:
+        if fresh:
+            run("umount", target)
+        raise Failed(f"ruang di {LABEL} kurang dari 120 MB")
+    block(fstab, f"UUID={part['uuid']} /boot/chino vfat rw,relatime,fmask=0177,dmask=0077,nofail 0 2\n")
+
+    for name in FILES + [str(p.relative_to(REPO / "system")) for p in (REPO / "system" / THEME).iterdir()]:
+        keep(name)
+        (ROOT / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(REPO / "system" / name, ROOT / name)
+        (ROOT / name).chmod(0o755 if os.access(REPO / "system" / name, os.X_OK) else 0o644)
+    subprocess.run([sys.executable, "-B", REPO / "tools/gambar_boot.py", "tokoh", POOL, ROOT / THEME], check=True)
+    build.mkdir(parents=True, exist_ok=True)
+    subprocess.run([sys.executable, "-B", REPO / "tools/gambar_boot.py", "awal", build / "awal.bmp"], check=True)
+    (ROOT / "etc/kernel/cmdline-chino").write_text((ROOT / "etc/kernel/cmdline").read_text().strip() + " quiet splash plymouth.use-simpledrm\n")
+
+    kernel = ROOT / "boot/vmlinuz-linux"
+    for name, extra in (("aman", ["--cmdline", ROOT / "etc/kernel/cmdline"]), ("chino", ["--cmdline", ROOT / "etc/kernel/cmdline-chino", "--splash", build / "awal.bmp"])):
+        run("mkinitcpio", "-c", ROOT / f"etc/mkinitcpio-{name}.conf", "-k", kernel, "-U", build / f"arch-{name}.efi", *extra)
+        if not (target / f"EFI/Linux/arch-{name}.efi").is_file():
+            raise Failed(f"arch-{name}.efi tidak sampai di partisi boot")
+    block(preset, PRESET)  # baru ikut pembaruan kernel setelah terbukti bisa dibuat
+    known = entries()
+    for name, title in NAMES.items():
+        if title not in known:  # -C: tidak masuk urutan boot
+            run("efibootmgr", "-C", "-d", part["disk"], "-p", part["number"], "-L", title, "-l", rf"\EFI\Linux\arch-{name}.efi")
+    missing = set(NAMES.values()) - set(entries())
+    if missing:
+        raise Failed("firmware tidak menyimpan entri " + ", ".join(sorted(missing)))
+
+
+def keep(name: str) -> None:
+    """Simpan versi asli sekali, supaya `batal` bisa mengembalikannya."""
+    saved = ROOT / BUILD / "asli" / name
+    note = saved.with_name(saved.name + ".tidak-ada")
+    if saved.exists() or note.exists():
+        return
+    saved.parent.mkdir(parents=True, exist_ok=True)
+    if (ROOT / name).exists():
+        shutil.copy2(ROOT / name, saved)
+    else:
+        note.touch()
+
+
+def undo() -> None:
+    known = entries()
+    for title in NAMES.values():
+        if title in known:
+            run("efibootmgr", "-b", known[title], "-B")
+    block(ROOT / "etc/mkinitcpio.d/linux.preset")
+    if mounted(ROOT / "boot/chino"):
+        for name in NAMES:
+            (ROOT / f"boot/chino/EFI/Linux/arch-{name}.efi").unlink(missing_ok=True)
+        run("umount", ROOT / "boot/chino")
+    block(ROOT / "etc/fstab")
+    saved = ROOT / BUILD / "asli"
+    for f in [p for p in saved.rglob("*") if p.is_file()]:
+        name = f.relative_to(saved)
+        if f.name.endswith(".tidak-ada"):
+            (ROOT / name).with_name(f.name.removesuffix(".tidak-ada")).unlink(missing_ok=True)
+        else:
+            shutil.copy2(f, ROOT / name)
+    for f in (ROOT / THEME).glob("tokoh-*.png"):
+        f.unlink()
+    (ROOT / "etc/kernel/cmdline-chino").unlink(missing_ok=True)
+    shutil.rmtree(ROOT / BUILD, ignore_errors=True)
+
+
+def number(name: str) -> str:
+    found = entries().get(NAMES[name])
+    if not found:
+        raise Failed("boot Chino belum dipasang")
+    return found
+
+
+def trial(name: str) -> None:
+    run("efibootmgr", "-n", number(name))
+
+
+def first() -> None:
+    ours = [number("chino"), number("aman")]
+    order = re.search(r"^BootOrder: (.*)$", run("efibootmgr"), flags=re.M)[1].split(",")
+    run("efibootmgr", "-o", ",".join(ours + [n for n in order if n not in ours]))
+
+
+def main(args: list) -> int:
+    actions = {("pasang",): install, ("uji", "aman"): lambda: trial("aman"), ("uji", "chino"): lambda: trial("chino"), ("utama",): first, ("batal",): undo}
+    if tuple(args) not in actions:
+        sys.exit(__doc__)
+    if os.geteuid():
+        sys.exit("Jalankan dengan sudo.")
+    try:
+        actions[tuple(args)]()
+    except (Failed, OSError, subprocess.SubprocessError) as e:
+        print(f"\nGagal: {e}\nBoot lama tidak berubah. Untuk membersihkan: sudo python3 tools/boot_chino.py batal", file=sys.stderr)
+        return 1
+    print("\n" + {"pasang": "Selesai. Boot lama tetap yang utama.", "uji": "Boot berikutnya memakai ini sekali. Sesudahnya kembali ke boot lama.",
+                  "utama": "Arch Chino sekarang pilihan pertama.", "batal": "Semua sudah dikembalikan."}[args[0]])
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
