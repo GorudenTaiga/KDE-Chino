@@ -7,6 +7,8 @@ import tempfile
 import time
 from pathlib import Path
 
+from tests.fake_mouse import Mouse
+
 NEEDED = ("kwin_wayland", "plasmashell", "dbus-daemon", "qdbus6", "dbus-update-activation-environment")
 
 
@@ -29,12 +31,13 @@ class PlasmaSession:
         self.run.mkdir(mode=0o700)
         self.log = open(self.tmp / "log", "w+")
         self.env = {
-            "PATH": os.environ["PATH"], "USER": os.environ.get("USER", "uji"), "LANG": "C.UTF-8",
+            "PATH": f"{self.home}/.local/bin:{os.environ['PATH']}", "USER": os.environ.get("USER", "uji"), "LANG": "C.UTF-8",
             "HOME": str(self.home), "XDG_CONFIG_HOME": str(self.home / ".config"),
             "XDG_DATA_HOME": str(self.home / ".local/share"), "XDG_CACHE_HOME": str(self.home / ".cache"),
             "XDG_STATE_HOME": str(self.home / ".local/state"), "XDG_RUNTIME_DIR": str(self.run),
             "XDG_CURRENT_DESKTOP": "KDE", "KDE_FULL_SESSION": "true", "KDE_SESSION_VERSION": "6",
             "QML_XHR_ALLOW_FILE_READ": "1", "QT_FORCE_STDERR_LOGGING": "1",
+            "KWIN_WAYLAND_NO_PERMISSION_CHECKS": "1",  # untuk mouse tiruan
             # Tanpa bus sistem: layanan di sesi ini tidak boleh mengatur jaringan, daya, atau monitor asli.
             "DBUS_SYSTEM_BUS_ADDRESS": f"unix:path={self.run}/tidak-ada",
         }
@@ -83,6 +86,9 @@ class PlasmaSession:
             code, out = self._call("print(desktops().length)")
             return code == 0 and out.strip().isdigit() and int(out) >= self.outputs
         self._wait(ready, "plasmashell")
+
+    def mouse(self) -> Mouse:
+        return Mouse(self.run / "wl-uji")
 
     def toggle_show_desktop(self):
         # Lewat pintasan, bukan showDesktop: KWin membatalkannya begitu pemanggil D-Bus-nya selesai.

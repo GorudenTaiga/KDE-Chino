@@ -25,8 +25,9 @@ PlasmoidItem {
     property bool running: false
     property int completedSessions: 0
     property int focusedSecondsToday: 0
-    property string dndCookie: ""
     property string toastText: ""
+    property string taskNote: ""  // diisi popup; elemen popup tidak terjangkau dari sini
+    readonly property bool holdNotifications: plasmoid.configuration.autoDnd && running && (mode === "focus" || mode === "deep")
     readonly property bool scrumEnabled: plasmoid.configuration.scrumEnabled
     readonly property string scrumScript: Platform.StandardPaths.writableLocation(Platform.StandardPaths.HomeLocation).toString().replace("file://", "") + "/.local/bin/scrum-sync.py"
 
@@ -41,39 +42,33 @@ PlasmoidItem {
 
     function publishRpcState() {
         var endEp = running ? (Math.floor(Date.now() / 1000) + remainingSeconds) : 0
-        var note = (typeof taskNoteInput !== "undefined" && taskNoteInput && taskNoteInput.text) ? taskNoteInput.text.trim() : ""
         var payload = JSON.stringify({
             running: root.running,
             mode: root.mode,
             remainingSeconds: root.remainingSeconds,
             endEpoch: endEp,
-            note: note
+            note: taskNote.trim()
         })
         var b64 = Qt.btoa(unescape(encodeURIComponent(payload)))
         execSource.connectSource("python3 -c \"import base64,pathlib; p=pathlib.Path.home()/'.cache/chino-pomodoro-state.json'; p.parent.mkdir(parents=True,exist_ok=True); p.write_bytes(base64.b64decode('" + b64 + "'))\"")
     }
 
     function setMode(newMode) {
-        stopTimer(false)
+        stopTimer()
         mode = newMode
         if (newMode === "focus") totalSeconds = (plasmoid.configuration.focusMinutes || 25) * 60
         else if (newMode === "deep") totalSeconds = 50 * 60
         else if (newMode === "short") totalSeconds = (plasmoid.configuration.shortBreakMinutes || 5) * 60
         else totalSeconds = (plasmoid.configuration.longBreakMinutes || 15) * 60
         remainingSeconds = totalSeconds
-        ringCanvas.requestPaint()
         publishRpcState()
     }
 
-    function setDnd(enable) {
-        if (!plasmoid.configuration.autoDnd) return
-        if (enable && !dndCookie) {
-            execSource.connectSource("qdbus6 org.freedesktop.Notifications /org/freedesktop/Notifications org.kde.Notifications.Inhibit 'Rabbit House Timer' 'Focus session active' 2>/dev/null || true")
-        } else if (!enable && dndCookie) {
-            var c = dndCookie
-            dndCookie = ""
-            execSource.connectSource("qdbus6 org.freedesktop.Notifications /org/freedesktop/Notifications org.kde.Notifications.UnInhibit " + c + " 2>/dev/null || true")
-        }
+    onHoldNotificationsChanged: applyHold()
+    Component.onCompleted: applyHold()  // melepas sisa sesi yang terputus
+
+    function applyHold() {
+        execSource.connectSource("systemctl --user " + (holdNotifications ? "start" : "stop") + " chino-dnd@pomodoro.service")
     }
 
     function toggleMusic(play) {
@@ -85,32 +80,29 @@ PlasmoidItem {
         if (running) return
         running = true
         if (mode === "focus" || mode === "deep") {
-            setDnd(true)
             toggleMusic(true)
         }
         publishRpcState()
     }
 
-    function stopTimer(restoreDnd) {
+    function stopTimer() {
         running = false
-        if (restoreDnd) setDnd(false)
         publishRpcState()
     }
 
     function toggleRunning() {
-        if (running) stopTimer(true)
+        if (running) stopTimer()
         else startTimer()
     }
 
     function resetTimer() {
-        stopTimer(true)
+        stopTimer()
         remainingSeconds = totalSeconds
-        ringCanvas.requestPaint()
         publishRpcState()
     }
 
     function finishSession() {
-        stopTimer(true)
+        stopTimer()
         if (mode === "focus" || mode === "deep") {
             completedSessions += 1
             toggleMusic(false)
@@ -129,7 +121,7 @@ PlasmoidItem {
     }
 
     function logToScrumDraft() {
-        var note = taskNoteInput.text.trim() || "Sesi fokus Rabbit House Timer"
+        var note = taskNote.trim() || "Sesi fokus Rabbit House Timer"
         var hrs = Math.max(0.25, Math.round((focusedSecondsToday / 3600) * 4) / 4)
         var payload = JSON.stringify({
             task: note,
@@ -144,7 +136,7 @@ PlasmoidItem {
     }
 
     function logToFile() {
-        var note = taskNoteInput.text.trim() || "Sesi fokus Rabbit House Timer"
+        var note = taskNote.trim() || "Sesi fokus Rabbit House Timer"
         var hrs = Math.max(0.25, Math.round((focusedSecondsToday / 3600) * 4) / 4)
         var payload = JSON.stringify({
             ts: new Date().toISOString(),
@@ -166,10 +158,8 @@ PlasmoidItem {
             }
             if (root.remainingSeconds > 1) {
                 root.remainingSeconds -= 1
-                ringCanvas.requestPaint()
             } else {
                 root.remainingSeconds = 0
-                ringCanvas.requestPaint()
                 root.finishSession()
             }
         }
@@ -186,15 +176,9 @@ PlasmoidItem {
         engine: "executable"
         connectedSources: []
         onNewData: function(sourceName, data) {
-            var out = (data["stdout"] || "").trim()
-            if (sourceName.indexOf("Notifications.Inhibit") >= 0 && /^\d+$/.test(out)) {
-                root.dndCookie = out
-            }
             disconnectSource(sourceName)
         }
     }
-
-    Component.onDestruction: setDnd(false)
 
     compactRepresentation: Item {
         Layout.preferredWidth: pillRow.implicitWidth + 14
@@ -345,6 +329,7 @@ PlasmoidItem {
                     Connections {
                         target: root
                         function onModeColorChanged() { ringCanvas.requestPaint() }
+                        function onProgressChanged() { ringCanvas.requestPaint() }
                     }
                 }
 
@@ -457,6 +442,7 @@ PlasmoidItem {
                 TextField {
                     id: taskNoteInput
                     Layout.fillWidth: true
+                    onTextChanged: root.taskNote = text
                     height: 32
                     placeholderText: root.scrumEnabled ? "Catatan fokus untuk Scrum Draft..." : "Catatan sesi fokus..."
                     placeholderTextColor: "#6c7086"

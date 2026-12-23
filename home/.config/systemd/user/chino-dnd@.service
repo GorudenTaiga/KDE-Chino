@@ -1,0 +1,8 @@
+[Unit]
+Description=Tahan notifikasi (%i)
+# Tahanannya disimpan plasmashell, jadi unit ini dimulai ulang bersamanya.
+PartOf=plasma-plasmashell.service
+After=plasma-plasmashell.service
+
+[Service]
+ExecStart=/usr/bin/kde-inhibit --notifications sleep infinity
