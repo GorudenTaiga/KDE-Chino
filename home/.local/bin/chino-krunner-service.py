@@ -32,6 +32,14 @@ QUICK_ACTIONS = {
     "ringkas": ("cmd:clip_summarize", "Ringkas Teks Clipboard via Chino AI", "edit-copy", "Ringkas chat/artikel yang disalin & salin balik ke clipboard"),
 }
 
+WORK_MODES = {
+    "biasa": ("Biasa", "Kembalikan semuanya seperti semula", "computer-laptop"),
+    "fokus": ("Fokus", "Tahan notifikasi", "notifications-disabled"),
+    "ngoding": ("Ngoding", "Nyalakan container kerja", "applications-development"),
+    "gaming": ("Gaming", "Performa penuh, tahan notifikasi, hentikan container", "applications-games"),
+    "hemat": ("Hemat", "Hemat baterai, hentikan container", "battery-profile-powersave"),
+}
+
 
 def ask_chino_async(question: str, use_tools: bool = True) -> None:
     def worker() -> None:
@@ -88,6 +96,10 @@ class ChinoFallbackRunner(dbus.service.Object):
                     0.95,
                     {"subtext": sub, "category": "Chino Workstation"},
                 ))
+
+        for mode, (label, sub, icon) in WORK_MODES.items():
+            if low in ("mode", mode, f"mode {mode}"):
+                results.append((f"mode:{mode}", f"Mode {label}", icon, 100, 0.97, {"subtext": sub, "category": "Mode Kerja"}))
 
         # Direct Chino AI query prefix (`ai: ...` / `chino: ...` / `ask: ...` / `balas: ...`)
         for pfx in ("balas:", "reply:"):
@@ -205,6 +217,10 @@ class ChinoFallbackRunner(dbus.service.Object):
             prompt = f"Ringkas poin-poin utama dari teks/percakapan berikut secara padat dalam bahasa Indonesia:\n\n{clip[:4000]}"
             subprocess.Popen(["notify-send", "-a", "Chino AI", "Meringkas Clipboard…", f"{len(clip)} karakter"])
             ask_chino_async(prompt, use_tools=False)  # isi clipboard bukan perintah pengguna
+            return
+        if match_id.startswith("mode:"):
+            if match_id[5:] in WORK_MODES:
+                subprocess.Popen([str(Path.home() / ".local/bin/chino-mode"), match_id[5:]])
             return
         if match_id == "cmd:vesktop_focus":
             subprocess.Popen([

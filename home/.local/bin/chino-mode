@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Ganti mode kerja: chino-mode biasa|fokus|ngoding|gaming|hemat|berikut
+
+"berikut" dipakai Meta+Shift+M. Setiap tekan hanya menampilkan namanya; yang dijalankan hanya mode
+terakhir, setelah jeda singkat, supaya container tidak menyala-mati di mode yang sekadar dilewati.
+"""
+import fcntl
+import json
+import os
+import subprocess
+import sys
+import time
+from contextlib import contextmanager
+from pathlib import Path
+
+CODE = Path.home() / ".local/share/plasma/plasmoids/local.chino.devdock/contents/code"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(CODE))
+import work_mode  # noqa: E402
+
+RUN = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "chino"
+PENDING = RUN / "mode-berikut"  # "<mode> <pid>": pilihan yang belum selesai dijalankan
+DELAY = float(os.environ.get("CHINO_MODE_JEDA", "1.2"))
+ICONS = {"biasa": "computer-laptop", "fokus": "notifications-disabled", "ngoding": "applications-development",
+         "gaming": "applications-games", "hemat": "battery-profile-powersave"}
+
+
+@contextmanager
+def locked():
+    RUN.mkdir(parents=True, exist_ok=True)
+    with (RUN / "mode-berikut.lock").open("w") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
+
+
+def pending() -> tuple[str, int]:
+    try:
+        name, pid = PENDING.read_text().split()
+        os.kill(int(pid), 0)
+        return (name, int(pid)) if name in work_mode.LABELS else ("", 0)
+    except (OSError, ValueError, OverflowError):
+        return "", 0
+
+
+def show(mode: str) -> None:
+    # Bukan notifikasi: Fokus dan Gaming menahan notifikasi.
+    subprocess.run(["busctl", "--user", "call", "org.kde.plasmashell", "/org/kde/osdService", "org.kde.osdService",
+                    "showText", "ss", ICONS[mode], f"Mode {work_mode.LABELS[mode]}"], capture_output=True, timeout=5)
+
+
+def apply(mode: str) -> str:
+    """Kosong jika berhasil, selain itu penjelasan masalahnya."""
+    try:
+        r = subprocess.run([sys.executable, CODE / "devdock-helper.py", "mode_set", mode], capture_output=True, text=True, timeout=300)
+        result = json.loads(r.stdout)
+        return "" if result.get("ok") else str(result.get("message") or result.get("error") or "gagal")
+    except (OSError, ValueError, AttributeError, subprocess.TimeoutExpired) as e:
+        return f"DevDock tidak menjawab dengan benar ({type(e).__name__})"
+
+
+def main() -> int:
+    wish = sys.argv[1] if len(sys.argv) == 2 else ""
+    if wish != "berikut" and wish not in work_mode.LABELS:
+        print(f"mode tidak dikenal: {wish!r}. Pilihannya: berikut, {', '.join(work_mode.LABELS)}", file=sys.stderr)
+        return 2
+    with locked():
+        names = list(work_mode.LABELS)
+        mode = wish if wish != "berikut" else names[(names.index(pending()[0] or work_mode.current()) + 1) % len(names)]
+        PENDING.write_text(f"{mode} {os.getpid()}")
+    try:
+        show(mode)
+    except (OSError, subprocess.TimeoutExpired):
+        pass  # nama di layar hanya petunjuk
+    if wish == "berikut":
+        time.sleep(DELAY)
+        if pending()[1] != os.getpid():
+            return 0  # sudah ditekan lagi
+    problem = apply(mode)
+    with locked():
+        if pending()[1] == os.getpid():
+            PENDING.unlink()
+    if problem:
+        subprocess.run(["notify-send", "--app-name=Chino", "--urgency=critical", "--icon=dialog-warning",
+                        f"Mode {work_mode.LABELS[mode]}", problem], timeout=10)
+    return 1 if problem else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
