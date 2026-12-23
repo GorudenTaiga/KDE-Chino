@@ -49,7 +49,7 @@ def backup(script: Path) -> Check:
 def services(units: dict) -> list[Check]:
     out = []
     nvidia = [n for n in units["nvidia"] if system.unit(n).get("LoadState") == "loaded"]
-    for user, names in ((True, units["user"]), (False, units["system"] + nvidia)):
+    for user, names in ((True, units["user"]), (False, units["system"] + units.get("boot", []) + nvidia)):
         for name in names:
             p = system.problem(name, user)
             fix = f"systemctl --user enable --now {name}" if user else "chino system"

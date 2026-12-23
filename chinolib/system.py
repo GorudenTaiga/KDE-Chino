@@ -47,7 +47,7 @@ def _sudo(*cmd, check=True) -> None:
         raise ChinoError(f"perintah ini gagal: sudo {' '.join(map(str, cmd))}")
 
 
-def apply(changes: list, services: list[str], user: str, root: Path, backup: Path) -> list[str]:
+def apply(changes: list, services: list[str], boot: list[str], user: str, root: Path, backup: Path) -> list[str]:
     """Pasang semuanya, lalu pastikan layanan hidup. Mengembalikan catatan untuk pengguna."""
     notes = []
     for c in changes:
@@ -71,6 +71,10 @@ def apply(changes: list, services: list[str], user: str, root: Path, backup: Pat
         watched.append(name)
         if state:
             _sudo("systemctl", "enable", *([] if name.startswith("nvidia-") else ["--now"]), name, check=False)
+    for name in boot:  # memulai layar login sekarang bisa menutup sesi yang sedang dipakai
+        if problem(name) == "tidak menyala saat boot":
+            _sudo("systemctl", "enable", name)
+            notes.append(f"{name}: mulai menyala setelah reboot")
     if shutil.which("docker") and not in_docker_group():
         _sudo("usermod", "-aG", "docker", user)
         notes.append("Grup docker berlaku setelah login ulang.")

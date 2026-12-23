@@ -12,6 +12,7 @@ echo "systemctl $*" >> "$LOG"
 case "$*" in
   *show*) for a; do last=$a; done
      case "$last" in tidak-ada*) echo LoadState=not-found; exit;; esac
+     case "$last" in saat-boot*) echo LoadState=loaded; echo UnitFileState=disabled; echo ActiveState=inactive; exit;; esac
      echo LoadState=loaded; echo UnitFileState=enabled; echo ConditionResult=yes
      if [ "$last" = "$DOWN" ] ; then echo ActiveState=failed; else echo ActiveState=active; fi;;
 esac
@@ -28,7 +29,7 @@ class SystemTest(unittest.TestCase):
         shutil.copy(ROOT / "chino", self.repo)
         shutil.copytree(ROOT / "chinolib", self.repo / "chinolib", ignore=shutil.ignore_patterns("__pycache__"))
         (self.repo / "manifest.toml").write_text(
-            '[services]\nuser = ["satu.service"]\nsystem = ["earlyoom", "tidak-ada"]\nnvidia = []\n')
+            '[services]\nuser = ["satu.service"]\nsystem = ["earlyoom", "tidak-ada"]\nnvidia = []\nboot = ["saat-boot"]\n')
         self.put("system/etc/default/earlyoom", "baru\n")
         self.put("system/etc/systemd/zram-generator.conf", "zram\n")
         self.put("home/.config/a", "a\n")
@@ -82,6 +83,13 @@ class SystemTest(unittest.TestCase):
         self.assertNotIn("swapoff", log)
         self.assertIn("reboot", out)
         self.assertIn("tidak-ada", out)
+
+    def test_login_screen_is_enabled_but_not_started(self):
+        code, out = self.chino("system", "--yes")
+        self.assertEqual(code, 0, out)
+        self.assertIn("sudo systemctl enable saat-boot\n", self.log.read_text())
+        self.assertNotIn("--now saat-boot", self.log.read_text())
+        self.assertIn("saat-boot: mulai menyala setelah reboot", out)
 
     def test_system_stops_when_service_stays_down(self):
         code, out = self.chino("system", "--yes", down="earlyoom")

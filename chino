@@ -146,7 +146,8 @@ def cmd_system(args) -> int:
     changes = files.diff(m.system_entries(ROOT), [])
     services = m.data["services"]["system"]
     nvidia = [n for n in m.data["services"]["nvidia"] if system.unit(n).get("LoadState") == "loaded"]
-    off = [(n, p) for n in services + nvidia if (p := system.problem(n))]
+    boot = m.data["services"].get("boot", [])
+    off = [(n, p) for n in services + nvidia + boot if (p := system.problem(n))]
     for c in changes:
         print(files.describe(c, args.detail))
     for name, p in off:
@@ -161,7 +162,7 @@ def cmd_system(args) -> int:
         return 0
     backup = backup_dir()
     try:
-        notes = system.apply(changes, services + nvidia, os.environ.get("USER") or pwd.getpwuid(os.getuid()).pw_name,
+        notes = system.apply(changes, services + nvidia, boot, os.environ.get("USER") or pwd.getpwuid(os.getuid()).pw_name,
                              ROOT, backup)
     finally:
         if backup.is_dir():
