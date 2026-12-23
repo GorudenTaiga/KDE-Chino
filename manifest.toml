@@ -1,0 +1,118 @@
+# Isi home/ dipasang ke ~ pada letak yang sama. File ini hanya mencatat pengecualian.
+#
+# [[rule]]  path      pola file, relatif terhadap ~
+#           mode      "once": dipasang hanya jika belum ada, dan tidak ikut `chino sync`
+#           keep      nilai JSON yang menjadi milik laptop
+#           template  @HOME@ di repo diganti dengan folder home saat dipasang
+# [[link]]  src, dst  file atau folder di luar home/ yang dipasang ke dst
+#           mode      "oneway": salinan tambahan, tidak ikut `chino sync`
+#           root      "system": dst dihitung dari /, dipasang oleh `chino system`
+
+# File yang hilang di repo ikut dihapus di laptop, hanya di dalam folder yang ada di repo.
+# Widget lain, seperti local.chino.dailyscrum, tidak disentuh.
+mirror = [".local/share/plasma/plasmoids/*"]
+
+[[rule]] # berisi Application ID dan pilihan pribadi
+path = ".config/chino-rpc-config.json"
+mode = "once"
+
+[[rule]]
+path = ".local/share/applications/*.desktop"
+template = true
+
+[[rule]]
+path = ".local/share/dbus-1/services/*.service"
+template = true
+
+[[link]]
+src = "assets/wallpapers"
+dst = "Pictures/Wallpapers"
+
+[[link]]
+src = "assets/chino-sprites"
+dst = "Pictures/Chino-Sprites"
+
+[[link]]
+src = "assets/chino-shimeji"
+dst = "Pictures/Chino-Shimeji"
+
+[[link]]
+src = "stacks/dev-env"
+dst = "Projects/dev-env"
+
+[[link]]
+src = "stacks/open-webui"
+dst = "Projects/open-webui"
+
+# --- Ikon Vesktop: satu sumber, beberapa nama dan tema ikon ---
+[[link]]
+src = "assets/icons/vesktop.png"
+dst = ".local/share/icons/hicolor/512x512/apps/vesktop.png"
+
+[[link]]
+src = "assets/icons/vesktop.png"
+dst = ".local/share/icons/hicolor/512x512/apps/dev.vencord.Vesktop.png"
+mode = "oneway"
+
+[[link]]
+src = "assets/icons/vesktop.svg"
+dst = ".local/share/icons/hicolor/scalable/apps/vesktop.svg"
+
+[[link]]
+src = "assets/icons/vesktop.svg"
+dst = ".local/share/icons/hicolor/scalable/apps/dev.vencord.Vesktop.svg"
+mode = "oneway"
+
+[[link]]
+src = "assets/icons/vesktop.svg"
+dst = ".local/share/icons/Tela-circle-blue/scalable/apps/vesktop.svg"
+mode = "oneway"
+
+[[link]]
+src = "assets/icons/vesktop.svg"
+dst = ".local/share/icons/Tela-circle-blue-dark/scalable/apps/vesktop.svg"
+mode = "oneway"
+
+[[link]]
+src = "assets/icons/vesktop-tray.png"
+dst = ".config/vesktop/userAssets/tray"
+
+[[link]]
+src = "assets/icons/vesktop-tray-unread.png"
+dst = ".config/vesktop/userAssets/trayUnread"
+
+# --- Layar login (SDDM) ---
+[[link]]
+src = "assets/wallpapers/chino-kafuu-2k.png"
+dst = "usr/share/sddm/themes/chino-rabbit-house/backgrounds/chino-2k.png"
+root = "system"
+
+[[link]]
+src = "assets/wallpapers/chino-kafuu-dark-blue-hd.jpg"
+dst = "usr/share/sddm/themes/chino-rabbit-house/backgrounds/chino-night.jpg"
+root = "system"
+
+[[link]]
+src = "assets/wallpapers/chino-kafuu-mocha-16x10.png"
+dst = "usr/share/sddm/themes/chino-rabbit-house/backgrounds/chino-rainy.png"
+root = "system"
+
+[[link]]
+src = "assets/wallpapers/chino-kafuu-live.mp4"
+dst = "usr/share/sddm/themes/chino-rabbit-house/backgrounds/chino-live.mp4"
+root = "system"
+
+[[link]]
+src = "home/.local/share/plasma/look-and-feel/Chino-Rabbit-House/contents/splash/images/chino-avatar.png"
+dst = "usr/share/sddm/themes/chino-rabbit-house/assets/chino-avatar.png"
+root = "system"
+
+[services]
+user = [
+    "chino-ai-agent.service",
+    "chino-krunner.service",
+    "chino-discord-rpc.service",
+    "dynamic-island-collector.service",
+    "chino-backup.timer",
+]
+system = ["docker", "earlyoom", "firewalld", "thermald", "power-profiles-daemon", "bluetooth", "paccache.timer"]
