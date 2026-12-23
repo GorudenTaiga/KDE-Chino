@@ -1,0 +1,81 @@
+"""Pemeriksaan kesehatan laptop. Hanya membaca."""
+import shutil
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+from . import system
+
+
+@dataclass(frozen=True)
+class Check:
+    name: str
+    ok: bool
+    text: str
+    fix: str = ""
+
+    def __str__(self):
+        line = f"{'ok     ' if self.ok else 'MASALAH'}  {self.name}: {self.text}"
+        return line if self.ok or not self.fix else f"{line}\n         Perbaiki: {self.fix}"
+
+
+def _gb(size: float) -> str:
+    return f"{size / 2**30:.1f} GB".replace(".", ",")
+
+
+def swap(path: Path = Path("/proc/swaps")) -> Check:
+    rows = [line.split() for line in path.read_text().splitlines()[1:] if line.strip()]
+    if not rows:
+        return Check("Swap", False, "tidak ada swap aktif, jadi aplikasi dimatikan saat memori penuh",
+                     "sudo systemctl start dev-zram0.swap (atau pasang zram dengan: chino system, lalu reboot)")
+    return Check("Swap", True, f"{_gb(sum(int(r[2]) for r in rows) * 1024)} di {', '.join(r[0] for r in rows)}")
+
+
+def disk() -> Check:
+    u = shutil.disk_usage("/")
+    percent = 100 * u.free / u.total
+    return Check("Disk /", percent >= 10, f"sisa {_gb(u.free)} ({percent:.0f}%)",
+                 "sudo paccache -rk1, lalu lihat isi disk dengan: filelight /")
+
+
+def backup(script: Path) -> Check:
+    if not script.is_file():
+        return Check("Backup", False, "chino-backup belum terpasang", "chino apply")
+    r = subprocess.run([script, "status"], capture_output=True, text=True)
+    text = " ".join((r.stdout + r.stderr).split()) or f"gagal dengan kode {r.returncode}"
+    return Check("Backup", r.returncode == 0, text, "pasang partisi backup, lalu: chino-backup run")
+
+
+def services(units: dict) -> list[Check]:
+    out = []
+    nvidia = [n for n in units["nvidia"] if system.unit(n).get("LoadState") == "loaded"]
+    for user, names in ((True, units["user"]), (False, units["system"] + nvidia)):
+        for name in names:
+            p = system.problem(name, user)
+            fix = f"systemctl --user enable --now {name}" if user else "chino system"
+            out.append(Check(f"Service {name}", not p, p or ("siap" if name.startswith("nvidia-") else "aktif"), fix))
+    return out
+
+
+def ollama() -> Check:
+    on = subprocess.run(["systemctl", "--quiet", "is-active", "ollama"], stderr=subprocess.DEVNULL).returncode == 0
+    return Check("Ollama", True, "aktif" if on else "mati. Nyalakan saat dibutuhkan: sudo systemctl start ollama")
+
+
+def git(repo: Path) -> Check:
+    def run(*cmd):
+        return subprocess.run(["git", "-C", repo, *cmd], capture_output=True, text=True)
+
+    if run("status", "--porcelain").stdout.strip():
+        return Check("Repo", False, "ada perubahan yang belum di-commit", f"cd {repo}, lalu: git status")
+    ahead = run("rev-list", "--count", "@{upstream}..HEAD")
+    if ahead.returncode:
+        return Check("Repo", False, "branch ini belum pernah di-push", "git push -u origin HEAD")
+    if n := int(ahead.stdout):
+        return Check("Repo", False, f"{n} commit belum di-push", "git push")
+    return Check("Repo", True, "semua commit sudah di-push")
+
+
+def differences(count: int) -> Check:
+    return Check("Isi laptop", count == 0, f"{count} perbedaan dengan repo" if count else "sama dengan repo",
+                 "chino apply --dry-run untuk melihatnya, lalu chino sync (simpan) atau chino apply (kembalikan)")

@@ -14,7 +14,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO))
 
-from chinolib import files, kde, layout, manifest, packages, system  # noqa: E402
+from chinolib import doctor, files, kde, layout, manifest, packages, system  # noqa: E402
 from chinolib.errors import ChinoError  # noqa: E402
 
 HOME = Path.home()
@@ -233,6 +233,19 @@ def cmd_install(args) -> int:
     return 1 if failed else 0
 
 
+def cmd_doctor(args) -> int:
+    m = manifest.load(REPO)
+    count = len(files.diff(m.entries(HOME), m.extras(HOME))) + len(files.diff(m.system_entries(ROOT), []))
+    if KDE_JSON.is_file():
+        count += len(kde.diff(kde.load(KDE_JSON, HOME)))
+    if PLASMA_JSON.is_file() and (HOME / ".config" / layout.APPLETS).is_file():
+        count += layout.plan(json.loads(PLASMA_JSON.read_text()), HOME).changed
+    checks = [doctor.swap(), doctor.disk(), doctor.backup(HOME / ".local/bin/chino-backup"),
+              *doctor.services(m.data["services"]), doctor.ollama(), doctor.differences(count), doctor.git(REPO)]
+    print("\n".join(map(str, checks)))
+    return 0 if all(c.ok for c in checks) else 1
+
+
 def extension_id(line: str) -> str:
     """`penerbit.nama-1.2.3-universal` menjadi `penerbit.nama`."""
     return re.split(r"-\d+\.\d+", line)[0]
@@ -300,6 +313,8 @@ def main() -> int:
     p.add_argument("--detail", action="store_true", help="tampilkan isi perbedaan")
     p.add_argument("--yes", action="store_true", help="jangan bertanya")
     p.set_defaults(func=cmd_system)
+    p = sub.add_parser("doctor", help="periksa kesehatan laptop")
+    p.set_defaults(func=cmd_doctor)
     args = parser.parse_args()
     try:
         return args.func(args)
