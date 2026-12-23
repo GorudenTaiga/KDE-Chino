@@ -193,6 +193,19 @@ class FilesTest(unittest.TestCase):
         self.apply()
         self.assertEqual((self.home / ".zshrc").stat().st_mode & 0o777, 0o600)
 
+    @unittest.skipUnless(shutil.which("kwriteconfig6"), "butuh KDE")
+    def test_kde_settings_in_apply_and_sync(self):
+        row = '[{"file": "kwinrc", "group": ["Plugins"], "key": "blurEnabled", "value": "%s"}]'
+        self.put(self.repo / "layout/kde.json", row % "false")
+        self.assertIn("blurEnabled", self.ok("apply", "--dry-run"))
+        self.assertFalse((self.home / ".config/kwinrc").exists())
+        self.ok("apply", "--yes")
+        self.assertIn("blurEnabled=false", (self.home / ".config/kwinrc").read_text())
+        self.assertIn("Tidak ada perbedaan", self.ok("apply", "--yes"))
+        (self.home / ".config/kwinrc").write_text("[Plugins]\nblurEnabled=true\n")
+        self.ok("sync")
+        self.assertEqual(json.loads((self.repo / "layout/kde.json").read_text())[0]["value"], "true")
+
     # --- aturan ---
     def test_once_keeps_existing(self):
         self.apply()

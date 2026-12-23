@@ -9,10 +9,11 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO))
 
-from chinolib import files, manifest  # noqa: E402
+from chinolib import files, kde, manifest  # noqa: E402
 from chinolib.errors import ChinoError  # noqa: E402
 
 HOME = Path.home()
+KDE_JSON = REPO / "layout/kde.json"
 
 
 def backup_dir() -> Path:
@@ -30,18 +31,28 @@ def confirm(question: str) -> bool:
 
 def cmd_apply(args) -> int:
     m = manifest.load(REPO)
-    changes = files.diff(m.entries(HOME), m.extras(HOME)) if args.only in (None, "files") else []
-    if not changes:
+    changes, settings = [], []
+    if args.only in (None, "files"):
+        changes = files.diff(m.entries(HOME), m.extras(HOME))
+    if args.only in (None, "kde") and KDE_JSON.is_file():
+        settings = kde.diff(kde.load(KDE_JSON, HOME))
+    if not changes and not settings:
         print("Tidak ada perbedaan.")
         return 0
-    print(f"{len(changes)} file berbeda:")
-    for c in changes:
-        print(files.describe(c, args.detail))
+    if changes:
+        print(f"{len(changes)} file berbeda:")
+        for c in changes:
+            print(files.describe(c, args.detail))
+    if settings:
+        print(f"{len(settings)} pengaturan KDE berbeda:")
+        for c in settings:
+            print(c)
     if args.dry_run or not (args.yes or confirm("Terapkan?")):
         return 0
     backup = backup_dir()
     try:
         files.apply(changes, backup)
+        kde.apply(settings, backup, HOME)
     finally:
         if backup.is_dir():
             print(f"Versi lama disimpan di {backup}")
@@ -49,7 +60,9 @@ def cmd_apply(args) -> int:
     names = [str(c.entry.dst) for c in changes]
     if any("/systemd/user/" in n for n in names):
         print("Service berubah. Jalankan: systemctl --user daemon-reload")
-    if any("/plasma/plasmoids/" in n for n in names):
+    if settings:
+        print("Pengaturan KDE berlaku sepenuhnya setelah login ulang.")
+    elif any("/plasma/plasmoids/" in n for n in names):
         print("Widget berubah dan tampil setelah login ulang, atau jalankan: "
               "systemctl --user restart plasma-plasmashell")
     return 0
@@ -58,7 +71,13 @@ def cmd_apply(args) -> int:
 def cmd_sync(args) -> int:
     m = manifest.load(REPO)
     entries = files.resolve_new(m, HOME, args.path) if args.path else m.entries(HOME) + m.extras(HOME)
-    changed = files.sync(entries, REPO, backup_dir())
+    backup = backup_dir()
+    changed = files.sync(entries, REPO, backup)
+    if not args.path and KDE_JSON.is_file() and kde.diff(kde.load(KDE_JSON, HOME)):
+        files.save_backup(KDE_JSON, REPO, backup / "repo")
+        for c in kde.sync(KDE_JSON, HOME):
+            print(f"  {c.item}")
+        changed.append(KDE_JSON)
     for path in changed:
         print(f"  disimpan  {path.relative_to(REPO)}")
     if not args.path:
