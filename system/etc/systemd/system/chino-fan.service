@@ -3,6 +3,8 @@ Description=Kipas Acer manual, dengan penjaga suhu
 # Kipas kembali ke Otomatis sebelum laptop tidur.
 Conflicts=sleep.target
 Before=sleep.target
+# Pilihan kipas boleh diganti berkali-kali dengan cepat.
+StartLimitIntervalSec=0
 
 [Service]
 Type=exec

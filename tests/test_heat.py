@@ -1,6 +1,7 @@
 """Peringatan suhu, dengan sensor, aplikasi, dan notifikasi palsu."""
 import importlib.util
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -153,8 +154,10 @@ class GuardTest(unittest.TestCase):
         with mock.patch.object(self.heat, "heaviest", return_value=("Chromium", [11])):
             self.warn()
         text = self.log.read_text()
-        for word in ("101 °C", "--urgency=critical", "tutup=Tutup Chromium", "tunda=Tunda 3 menit", "matikan=Matikan laptop"):
+        for word in ("101 °C", "--urgency=critical", "Paling berat: Chromium", "tutup=Tutup app", "tunda=Tunda", "matikan=Matikan"):
             self.assertIn(word, text)
+        labels = re.findall(r"--action=\w+=(.*?)(?= --| CPU)", text)
+        self.assertEqual([len(x) <= 9 for x in labels], [True] * 3)  # lebih panjang dari ini terpotong di Plasma
 
     def test_warning_without_a_heavy_app(self):
         self.warn()

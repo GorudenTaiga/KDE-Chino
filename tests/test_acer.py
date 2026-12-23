@@ -184,6 +184,8 @@ class AcerControlTest(FakeLaptop):
     def test_service_always_returns_to_automatic(self):
         text = (ROOT / "system/etc/systemd/system/chino-fan.service").read_text()
         self.assertIn("ExecStopPost=/usr/local/lib/chino/acer-control reset\n", text)
+        # Tanpa ini, mengganti pilihan lebih dari 5 kali dalam 10 detik ditolak systemd.
+        self.assertIn("StartLimitIntervalSec=0\n", text)
         for line in ("Conflicts=sleep.target", "Before=sleep.target"):  # laptop tidur menghentikannya
             self.assertIn(line + "\n", text)
 

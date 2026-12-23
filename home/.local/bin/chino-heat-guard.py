@@ -145,12 +145,13 @@ class Guard:
         before = usage()
         time.sleep(MEASURE)
         self.app, self.critical, self.cool_since = heaviest(before, usage()), temp >= CRITICAL, None
-        actions = [f"--action=tutup=Tutup {self.app[0]}"] if self.app else []
+        actions = ["--action=tutup=Tutup app"] if self.app else []
+        heavy = f"Paling berat: {self.app[0]}. " if self.app else ""
         try:
             self.warning = subprocess.Popen(
                 ["notify-send", "--app-name=Suhu laptop", "--urgency=critical", "--icon=dialog-warning", *actions,
-                 "--action=tunda=Tunda 3 menit", "--action=matikan=Matikan laptop", f"CPU terlalu panas: {temp} °C",
-                 "Prosesor sudah melambat sendiri. Laptop mati paksa pada 110 °C."], stdout=subprocess.PIPE, text=True)
+                 "--action=tunda=Tunda", "--action=matikan=Matikan", f"CPU terlalu panas: {temp} °C",
+                 f"Laptop mati paksa pada 110 °C. {heavy}Tunda: ingatkan lagi dalam 3 menit."], stdout=subprocess.PIPE, text=True)
         except OSError as e:
             print(f"Peringatan tidak bisa ditampilkan: {e}", file=sys.stderr)
             self.alarm.snooze(now, self.critical)
