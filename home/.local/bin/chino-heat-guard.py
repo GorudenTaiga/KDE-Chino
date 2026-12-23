@@ -17,6 +17,8 @@ NEAR = 97  # CPU yang melambat berayun di sekitar 100, jadi hitungan baru diulan
 CRITICAL = 105
 COOL = 90
 HOT_SECONDS, COOL_SECONDS, SNOOZE = 10, 60, 180
+RETRY = 30  # peringatan gagal tampil
+SHARE = 0.25  # aplikasi yang memakai kurang dari ini bukan penyebab panasnya
 MEASURE = 1  # detik untuk membandingkan pemakaian CPU aplikasi
 
 SYS = Path("/sys")
@@ -56,13 +58,17 @@ class Alarm:
             return True
         return not quiet and self.since is not None and now - self.since >= HOT_SECONDS
 
-    def snooze(self, now: float, critical: bool) -> None:
-        self.quiet_until, self.quiet_critical = now + SNOOZE, critical
+    def snooze(self, now: float, critical: bool, seconds: int = SNOOZE) -> None:
+        self.quiet_until, self.quiet_critical = now + seconds, critical
 
 
 def usage() -> dict:
-    """Nama unit aplikasi -> (pemakaian CPU, pid)."""
+    """Nama unit aplikasi -> (pemakaian CPU, pid). "total" adalah pemakaian seluruh laptop."""
     out = {}
+    try:
+        out["total"] = int((SYS / "fs/cgroup/cpu.stat").read_text().split()[1]), []
+    except (OSError, ValueError, IndexError):
+        pass
     for folder in [*APPS.glob("app-*.scope"), *APPS.glob("app-*.service"), *APPS.glob("kitty-*.scope")]:
         if folder.name.endswith("@autostart.service"):
             continue  # berjalan di latar, tanpa jendela
@@ -90,7 +96,9 @@ def app_name(unit: str) -> str:
 
 
 def heaviest(before: dict, after: dict):
-    """(nama, pid) aplikasi yang paling banyak memakai CPU di antara dua pembacaan, atau None."""
+    """(nama, pid) aplikasi yang paling banyak memakai CPU di antara dua pembacaan.
+
+    None jika penyebabnya bukan aplikasi, misalnya Docker, Ollama, atau Plasma sendiri."""
     names = {unit: app_name(unit) for unit in after if unit.startswith("app-")}
     owner = {pid: names[unit] for unit in names for pid in after[unit][1]}
     total, pids = {}, {}
@@ -101,7 +109,8 @@ def heaviest(before: dict, after: dict):
             total[name] = total.get(name, 0) + usec - before.get(unit, (usec,))[0]
             pids.setdefault(name, []).extend(members)
     name = max(total, key=total.get, default=None)
-    return (name, sorted(pids[name])) if name and total[name] > 0 else None
+    whole = after["total"][0] - before["total"][0] if "total" in before and "total" in after else sum(total.values())
+    return (name, sorted(pids[name])) if name and total[name] > 0 and total[name] >= SHARE * whole else None
 
 
 def busctl(*args) -> str:
@@ -131,6 +140,7 @@ class Guard:
         self.app = None
         self.critical = False
         self.cool_since = None
+        self.withdrawn = False
 
     def tick(self, temp: int, now: float) -> int:
         """Satu pemeriksaan. Mengembalikan jeda sampai pemeriksaan berikutnya."""
@@ -144,7 +154,8 @@ class Guard:
     def warn(self, temp: int, now: float) -> None:
         before = usage()
         time.sleep(MEASURE)
-        self.app, self.critical, self.cool_since = heaviest(before, usage()), temp >= CRITICAL, None
+        self.app, self.critical = heaviest(before, usage()), temp >= CRITICAL
+        self.cool_since, self.withdrawn = None, False
         actions = ["--action=tutup=Tutup app"] if self.app else []
         heavy = f"Paling berat: {self.app[0]}. " if self.app else ""
         try:
@@ -154,17 +165,19 @@ class Guard:
                  f"Laptop mati paksa pada 110 °C. {heavy}Tunda: ingatkan lagi dalam 3 menit."], stdout=subprocess.PIPE, text=True)
         except OSError as e:
             print(f"Peringatan tidak bisa ditampilkan: {e}", file=sys.stderr)
-            self.alarm.snooze(now, self.critical)
+            self.alarm.snooze(now, self.critical, RETRY)
 
     def follow(self, temp: int, now: float) -> None:
         if self.warning.poll() is None:
             self.cool_since = None if temp >= COOL else now if self.cool_since is None else self.cool_since
             if self.cool_since is not None and now - self.cool_since >= COOL_SECONDS:
                 self.warning.send_signal(signal.SIGINT)  # notify-send menutup peringatannya
+                self.withdrawn = True
             return
-        choice = self.warning.communicate()[0].strip()
+        choice, failed = self.warning.communicate()[0].strip(), self.warning.returncode != 0
         self.warning = None
-        self.alarm.snooze(now, self.critical)
+        if not self.withdrawn:
+            self.alarm.snooze(now, self.critical, RETRY if failed else SNOOZE)
         if choice == "tutup":
             close_windows(self.app[1])
         elif choice == "matikan":  # layar konfirmasi Plasma

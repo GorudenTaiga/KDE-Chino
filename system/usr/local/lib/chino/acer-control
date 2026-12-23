@@ -67,6 +67,7 @@ guard() {
     local level hot=0 cool=0 full=0
     level=$(read_level) || exit 1
     while sleep "$INTERVAL"; do
+        [ -e "$ACER/pwm1" ] || fail "Driver Acer sudah dilepas."
         read_temp || fail "Sensor suhu tidak terbaca."
         if ((full)); then
             ((cool = TEMP < COOL ? cool + 1 : 0))
@@ -110,6 +111,7 @@ case "$#:$*" in
     *) fail "Pemakaian: acer-control mode NAMA | fan auto|50|75|100" ;;
 esac
 
+[ "$1" != reset ] || rm -f "$LEVEL"
 ACER=$(hwmon acer) && [ -e "$ACER/pwm1" ] || fail "Kendali kipas Acer tidak tersedia. Coba reboot."
 CORE=$(hwmon coretemp) || CORE=/tidak-ada
 case "$1" in

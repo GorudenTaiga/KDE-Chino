@@ -175,11 +175,13 @@ class AcerControlTest(FakeLaptop):
         time.sleep(0.5)
         self.assertEqual(self.fans()[2], 127)
 
-    def test_guard_stops_when_sensor_is_gone(self):
+    def test_guard_stops_when_driver_is_unloaded(self):
+        """Sensor Intel masih ada, tetapi kipas tidak bisa dijaga lagi."""
         p = self.guard(50)
-        shutil.rmtree(self.core)
         shutil.rmtree(self.fan)
         self.assertNotEqual(p.wait(5), 0)
+        self.run_it("reset")
+        self.assertFalse(self.level.exists())
 
     def test_service_always_returns_to_automatic(self):
         text = (ROOT / "system/etc/systemd/system/chino-fan.service").read_text()
@@ -222,6 +224,8 @@ class HelperTest(FakeLaptop):
         self.helper = importlib.util.module_from_spec(importlib.util.spec_from_loader("devdock_helper", loader))
         loader.exec_module(self.helper)
         self.helper.SYS, self.helper.FAN_LEVEL = self.sys, self.level
+        self.helper.ACER_CHOICE, self.helper.BOOT_ID = self.tmp / "state/acer-mode.json", self.tmp / "boot"
+        self.helper.BOOT_ID.write_text("satu\n")
         for name in ("powerprofilesctl", "pkexec"):
             self.fake(name, f'#!/bin/sh\necho "{name} $*" >> "$LOG"\n')
         env = mock.patch.dict(os.environ, self.env())
@@ -257,6 +261,39 @@ class HelperTest(FakeLaptop):
                 self.assertTrue(self.act("acer_mode", mode)["ok"])
                 self.assertEqual(self.log.read_text().splitlines(),
                                  [f"powerprofilesctl set {kde}", f"pkexec {self.helper.ACER_CONTROL} mode {mode}"])
+
+    def after_reboot(self, chosen, found, boot="dua"):
+        """Perintah yang dijalankan saat Plasma menyala, jika driver sedang berada di mode `found`."""
+        self.helper.BOOT_ID.write_text("satu\n")
+        self.act("acer_mode", chosen)
+        self.helper.BOOT_ID.write_text(boot + "\n")
+        self.profile.write_text(found + "\n")
+        self.log.write_text("")
+        self.act("acer_restore")
+        return self.log.read_text().splitlines()
+
+    def test_choice_survives_reboot(self):
+        """Layanan daya KDE hanya mengingat tiga mode, jadi Performa kembali sebagai Turbo."""
+        for chosen, found in (("balanced-performance", "performance"), ("quiet", "low-power")):
+            with self.subTest(chosen=chosen):
+                self.assertEqual(self.after_reboot(chosen, found), [f"pkexec {self.helper.ACER_CONTROL} mode {chosen}"])
+                self.log.write_text("")
+                self.act("acer_restore")  # hanya sekali per boot
+                self.assertEqual(self.log.read_text(), "")
+
+    def test_restore_respects_later_changes(self):
+        self.assertEqual(self.after_reboot("balanced-performance", "balanced"), [])  # diganti lewat KDE
+        self.assertEqual(self.after_reboot("quiet", "quiet"), [])
+        self.assertEqual(self.after_reboot("balanced-performance", "performance", boot="satu"), [])  # tombol di keyboard
+
+    def test_restore_without_choice(self):
+        self.act("acer_restore")
+        self.assertEqual(self.log.read_text(), "")
+
+    def test_refused_mode_is_not_remembered(self):
+        self.fake("pkexec", "#!/bin/sh\nexit 1\n")
+        self.act("acer_mode", "quiet")
+        self.assertFalse(self.helper.ACER_CHOICE.exists())
 
     def test_fan(self):
         out = self.act("acer_fan", "75")
@@ -338,3 +375,37 @@ Item {
         qml = (DEVDOCK / "ui/main.qml").read_text()
         row = qml[qml.index("// Power Profile"):qml.index('text: "Power:"')]
         self.assertIn("visible: !root.acer.available", row)
+
+
+@unittest.skipUnless(shutil.which("qml6"), "butuh qml6")
+class HelperQueueTest(unittest.TestCase):
+    def test_every_click_runs_and_old_status_is_dropped(self):
+        """Klik 50, 75, 50 yang cepat harus berakhir di 50, dan status lama tidak menimpa pilihan baru."""
+        with tempfile.TemporaryDirectory() as tmp:
+            helper = Path(tmp) / "helper.py"
+            helper.write_text("""import json, sys, time
+time.sleep(1.2 if sys.argv[1] == "status" else 0.3)
+open(%r, "a").write(" ".join(sys.argv[1:]) + "\\n")
+print(json.dumps({"dari": " ".join(sys.argv[1:])}))
+""" % f"{tmp}/log")
+            path = Path(tmp) / "uji.qml"
+            path.write_text("""import QtQuick
+import "file://%s"
+HelperRunner {
+    id: runner
+    helperPath: "%s"
+    onReply: data => console.log("HASIL " + data.dari)
+    Component.onCompleted: { run("status", true); run("status", true); later.start() }
+    property Timer later: Timer { interval: 200; onTriggered: { runner.run("fan 50"); runner.run("fan 75"); runner.run("fan 50")
+        console.log("HASIL sibuk " + runner.busy) } }
+    property Timer end: Timer { interval: 2500; running: true; onTriggered: { console.log("HASIL sibuk " + runner.busy); Qt.exit(0) } }
+}""" % (DEVDOCK / "ui", helper))
+            r = subprocess.run(["qml6", str(path)], capture_output=True, text=True, timeout=20,
+                               env={**os.environ, "QT_QPA_PLATFORM": "offscreen", "QT_FORCE_STDERR_LOGGING": "1"})
+            said = [line.split("HASIL ", 1)[1] for line in r.stderr.splitlines() if "HASIL " in line]
+            ran = Path(f"{tmp}/log").read_text().splitlines() if Path(f"{tmp}/log").exists() else []
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(sorted(ran), ["fan 50", "fan 50", "fan 75", "status"])
+        self.assertEqual(said[0], "sibuk true")
+        self.assertEqual(sorted(said[1:-1]), ["fan 50", "fan 50", "fan 75"])
+        self.assertEqual(said[-1], "sibuk false")

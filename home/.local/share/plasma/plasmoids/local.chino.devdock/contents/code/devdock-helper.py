@@ -36,6 +36,8 @@ CACHE_DDC_FILE = HOME / ".cache/chino-devdock-ddc.json"
 
 SYS = Path("/sys")
 FAN_LEVEL = Path("/run/chino-fan-level")  # hanya ada selama kipas manual
+ACER_CHOICE = HOME / ".local/state/chino/acer-mode.json"
+BOOT_ID = Path("/proc/sys/kernel/random/boot_id")
 ACER_CONTROL = "/usr/local/lib/chino/acer-control"
 # Mode Acer -> mode daya KDE, supaya keduanya tidak berselisih
 ACER_MODES = {
@@ -164,6 +166,27 @@ def get_acer() -> dict:
         "fan": read(FAN_LEVEL) or "auto",
         "rpm": [int(r) for r in rpm] if all(r.isdigit() for r in rpm) else [],
     }
+
+
+def save_acer_choice(mode: str) -> None:
+    ACER_CHOICE.parent.mkdir(parents=True, exist_ok=True)
+    ACER_CHOICE.write_text(json.dumps({"mode": mode, "boot": BOOT_ID.read_text().strip()}), encoding="utf-8")
+
+
+def restore_acer_mode() -> tuple[int, str, str]:
+    """Sekali per boot. Layanan daya KDE hanya mengingat tiga mode: Performa kembali sebagai Turbo, Senyap sebagai Hemat."""
+    try:
+        choice = json.loads(ACER_CHOICE.read_text(encoding="utf-8"))
+        mode, boot = choice["mode"], choice["boot"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return 0, "", ""
+    if mode not in ACER_MODES or boot == BOOT_ID.read_text().strip():
+        return 0, "", ""
+    save_acer_choice(mode)
+    now = get_acer()["mode"]
+    if now == mode or now not in ACER_MODES or ACER_MODES[now][1] != ACER_MODES[mode][1]:
+        return 0, "", ""  # sudah diganti lewat KDE
+    return run_cmd(["pkexec", ACER_CONTROL, "mode", mode], timeout=15)
 
 
 def get_laptop_brightness() -> int:
@@ -338,6 +361,11 @@ def main() -> None:
         print(json.dumps(res))
         return
 
+    if action == "acer_restore":
+        rc, _, err = restore_acer_mode()
+        print(json.dumps({"ok": rc == 0, **({"error": err or "Mode Acer gagal dikembalikan"} if rc else {})}))
+        return
+
     if action in ("acer_mode", "acer_fan"):
         choices = ACER_MODES if action == "acer_mode" else ACER_FANS
         if arg not in choices:
@@ -352,6 +380,8 @@ def main() -> None:
             message, rc, err = f"Kipas: {choices[arg]}", 0, ""
         if rc == 0:
             rc, _, err = run_cmd(["pkexec", ACER_CONTROL, action.removeprefix("acer_"), arg], timeout=15)
+        if rc == 0 and action == "acer_mode":
+            save_acer_choice(arg)
         res = cmd_status()
         res["ok"] = rc == 0
         res["message"] = message if rc == 0 else f"⚠ {err or 'Gagal mengatur laptop'}"

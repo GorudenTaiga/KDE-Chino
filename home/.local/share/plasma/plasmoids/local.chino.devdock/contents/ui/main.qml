@@ -3,7 +3,6 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasmoid
-import org.kde.plasma.plasma5support as P5Support
 
 PlasmoidItem {
     id: root
@@ -34,8 +33,7 @@ PlasmoidItem {
     property string themeMode: "mocha"
     property bool krohnkiteEnabled: false
     property string statusToast: "Siap ☕"
-    property bool busy: false
-    property var cmdCallbacks: ({})
+    readonly property bool busy: helper.busy
 
     readonly property int runningCount: {
         var c = 0
@@ -46,10 +44,7 @@ PlasmoidItem {
     }
 
     function runHelper(args, tag) {
-        var cmd = "python3 '" + helperPath.replace(/'/g, "'\\''") + "' " + args
-        cmdCallbacks[cmd] = tag
-        if (tag !== "status" && tag !== "status_ddc") busy = true
-        execSource.connectSource(cmd)
+        helper.run(args, tag === "status" || tag === "status_ddc")
     }
 
     function applyState(data) {
@@ -74,21 +69,10 @@ PlasmoidItem {
         else if (data.error) statusToast = "⚠ " + data.error
     }
 
-    P5Support.DataSource {
-        id: execSource
-        engine: "executable"
-        connectedSources: []
-        onNewData: function(sourceName, data) {
-            var tag = root.cmdCallbacks[sourceName] || ""
-            delete root.cmdCallbacks[sourceName]
-            disconnectSource(sourceName)
-            if (tag !== "status" && tag !== "status_ddc") root.busy = false
-            var out = (data["stdout"] || "").trim()
-            if (!out) return
-            try {
-                root.applyState(JSON.parse(out))
-            } catch (e) {}
-        }
+    HelperRunner {
+        id: helper
+        helperPath: root.helperPath
+        onReply: data => root.applyState(data)
     }
 
     Timer {
@@ -98,7 +82,10 @@ PlasmoidItem {
         onTriggered: root.runHelper("status", "status")
     }
 
-    Component.onCompleted: runHelper("status ddc", "status_ddc")
+    Component.onCompleted: {
+        runHelper("acer_restore", "acer")
+        runHelper("status ddc", "status_ddc")
+    }
     onExpandedChanged: if (expanded) runHelper("status", "status")
 
     compactRepresentation: Item {

@@ -146,9 +146,18 @@ class GuardTest(unittest.TestCase):
         self.app("app-com.anthropic.Claude-5.scope", 90000, 21)
         self.assertEqual(self.heat.heaviest(before, self.heat.usage()), ("kitty", [500, 501, 700]))
 
-    def test_idle_apps_are_not_offered(self):
-        self.app("app-com.anthropic.Claude-5.scope", 0, 21)
-        self.assertIsNone(self.heat.heaviest(self.heat.usage(), self.heat.usage()))
+    def test_only_the_app_that_causes_the_heat_is_offered(self):
+        """Docker, Ollama, atau Plasma sendiri bisa jadi penyebabnya; aplikasi lain tidak boleh disalahkan."""
+        total = self.tmp / "sys/fs/cgroup/cpu.stat"
+        total.parent.mkdir(parents=True)
+        for used, want in ((0, None), (240, None), (260, ("Claude", [21]))):
+            with self.subTest(used=used):
+                total.write_text("usage_usec 5000\n")
+                self.app("app-com.anthropic.Claude-5.scope", 100, 21)
+                before = self.heat.usage()
+                total.write_text("usage_usec 6000\n")
+                self.app("app-com.anthropic.Claude-5.scope", 100 + used, 21)
+                self.assertEqual(self.heat.heaviest(before, self.heat.usage()), want)
 
     def test_warning_has_three_choices(self):
         with mock.patch.object(self.heat, "heaviest", return_value=("Chromium", [11])):
@@ -192,7 +201,24 @@ class GuardTest(unittest.TestCase):
             self.guard.tick(80, t)
         self.assertNotIn("ditutup", self.log.read_text())
         self.guard.tick(80, 162)
-        self.until(lambda: "ditutup" in self.log.read_text())
+        self.until(lambda: self.guard.warning.poll() is not None)
+        self.assertIn("ditutup", self.log.read_text())
+        # Bukan pengguna yang menundanya, jadi panas berikutnya langsung diperingatkan.
+        self.assertEqual([self.guard.tick(80, 164), self.guard.warning], [5, None])
+        self.guard.tick(101, 170)
+        self.guard.tick(101, 180)
+        self.assertIsNotNone(self.guard.warning)
+
+    def test_warning_that_never_showed_is_tried_again_soon(self):
+        self.fake("notify-send", 'echo "notify-send $*" >> "$LOG"; exit 1\n')
+        self.warn()
+        self.until(lambda: self.guard.warning.poll() is not None)
+        self.guard.tick(101, 102)
+        self.assertIsNone(self.guard.warning)
+        self.guard.tick(101, 110)
+        self.assertIsNone(self.guard.warning)
+        self.guard.tick(101, 135)
+        self.assertIsNotNone(self.guard.warning)
 
     def test_missing_notify_send_does_not_stop_the_guard(self):
         with mock.patch.object(self.heat.subprocess, "Popen", side_effect=FileNotFoundError("notify-send")):
