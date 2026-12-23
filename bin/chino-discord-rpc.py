@@ -32,6 +32,9 @@ from typing import Any
 DEFAULT_CLIENT_ID = "383226320970055681"
 POMODORO_STATE = Path.home() / ".cache/chino-pomodoro-state.json"
 CONFIG_FILE = Path.home() / ".config/chino-rpc-config.json"
+RUNTIME_FILE = Path.home() / ".cache/chino-rpc-runtime.json"
+TEST_STATE_FILE = Path.home() / ".cache/chino-rpc-test.json"
+TRANSIENT_INSPECT_CLASSES = {"vesktop", "discord", "krunner", "systemsettings", "plasmashell"}
 
 # Verified public HTTP 200 image/png URLs (Discord Rich Presence rejects SVGs and local file:// paths)
 EXTERNAL_ASSETS: dict[str, str] = {
@@ -103,6 +106,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "dev_project_name": False,
         "dev_devenv_count": True,
         "dev_timestamps": True,
+        "dev_grace_seconds": 120,
         "small_icon": True,
         "idle_fallback": False,
         "status_display_type": 2,
@@ -226,6 +230,7 @@ TOGGLE_LABELS: list[tuple[str, str]] = [
 
 _RUNNING = True
 _DEV_SESSION_START = int(time.time())
+_LAST_DEV_CACHE: dict[str, Any] = {"activity": None, "at": 0.0}
 
 
 def _handle_sig(_signum: int, _frame: Any) -> None:
@@ -272,22 +277,60 @@ def save_config(cfg: dict[str, Any], path: Path = CONFIG_FILE) -> None:
     os.replace(tmp, path)
 
 
+def _write_runtime(data: dict[str, Any]) -> None:
+    try:
+        RUNTIME_FILE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = RUNTIME_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        os.replace(tmp, RUNTIME_FILE)
+    except Exception:
+        pass
+
+
 class DiscordIPC:
     def __init__(self, client_id: str) -> None:
-        self.client_id = client_id
+        self.client_id = str(client_id).strip()
         self.sock: socket.socket | None = None
+        self.connected_socket: str = ""
+        self.last_error: str = ""
+        self.last_ack_ok: bool = False
+        self.last_dispatch: dict[str, Any] = {}
 
     def _find_sockets(self) -> list[str]:
         uid = os.getuid()
         runtime = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{uid}"
-        candidates = sorted(glob.glob(f"{runtime}/discord-ipc-*"))
-        if not candidates:
-            candidates = sorted(glob.glob(f"/run/user/{uid}/discord-ipc-*"))
-        return candidates
+        patterns = [
+            f"{runtime}/discord-ipc-*",
+            f"/run/user/{uid}/discord-ipc-*",
+            "/tmp/discord-ipc-*",
+            f"/run/user/{uid}/app/dev.vencord.Vesktop/discord-ipc-*",
+            f"/run/user/{uid}/app/com.discordapp.Discord/discord-ipc-*",
+        ]
+        seen: list[str] = []
+        for pat in patterns:
+            for p in sorted(glob.glob(pat)):
+                if p not in seen:
+                    seen.append(p)
+        return seen
 
     def connect(self) -> bool:
         self.close()
-        for path in self._find_sockets():
+        if not re.fullmatch(r"\d{17,22}", self.client_id):
+            self.last_error = (
+                f"Client ID tidak valid ({self.client_id!r}): harus berupa 17-22 digit angka Application ID Discord"
+            )
+            return False
+
+        sockets = self._find_sockets()
+        if not sockets:
+            self.last_error = (
+                "Tidak ada socket discord-ipc-* (/run/user/*/discord-ipc-*). "
+                "Pastikan Vesktop berjalan dan 'Enable Rich Presence via arRPC' diaktifkan."
+            )
+            return False
+
+        errors: list[str] = []
+        for path in sockets:
             s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             s.settimeout(3.0)
             try:
@@ -296,13 +339,18 @@ class DiscordIPC:
                 op, resp = self._recv(s)
                 if op == 1 and resp.get("cmd") == "DISPATCH":
                     self.sock = s
+                    self.connected_socket = path
+                    self.last_error = ""
+                    self.last_dispatch = resp.get("data", {}) if isinstance(resp.get("data"), dict) else {}
                     return True
-            except Exception:
-                pass
+                errors.append(f"{path}: handshake {resp}")
+            except Exception as exc:
+                errors.append(f"{path}: {type(exc).__name__}: {exc}")
             try:
                 s.close()
             except Exception:
                 pass
+        self.last_error = "; ".join(errors) if errors else "Gagal terhubung ke socket discord-ipc"
         return False
 
     def close(self) -> None:
@@ -312,6 +360,7 @@ class DiscordIPC:
             except Exception:
                 pass
             self.sock = None
+        self.connected_socket = ""
 
     def _send(self, sock: socket.socket, opcode: int, payload: dict[str, Any]) -> None:
         raw = json.dumps(payload, separators=(",", ":")).encode("utf-8")
@@ -343,8 +392,17 @@ class DiscordIPC:
         try:
             self._send(self.sock, 1, payload)
             _op, resp = self._recv(self.sock)
-            return resp.get("evt") != "ERROR"
-        except Exception:
+            if resp.get("evt") == "ERROR":
+                msg = resp.get("data", {}).get("message") if isinstance(resp.get("data"), dict) else str(resp)
+                self.last_error = f"SET_ACTIVITY ERROR: {msg}"
+                self.last_ack_ok = False
+                return False
+            self.last_error = ""
+            self.last_ack_ok = True
+            return True
+        except Exception as exc:
+            self.last_error = f"SET_ACTIVITY {type(exc).__name__}: {exc}"
+            self.last_ack_ok = False
             self.close()
             return False
 
@@ -677,12 +735,23 @@ def get_dev_activity(
     window_info: tuple[str, str] | None = None,
     container_count: int | None = None,
 ) -> dict[str, Any] | None:
-    cls, title = _get_active_window_info() if window_info is None else window_info
+    live_mode = window_info is None
+    cls, title = _get_active_window_info() if live_mode else window_info
+    disp = cfg.get("display", {})
+    grace_sec = max(0, int(disp.get("dev_grace_seconds", 120) or 0))
+    now_mono = time.monotonic()
+
+    if live_mode and (cls in TRANSIENT_INSPECT_CLASSES or not cls):
+        cached = _LAST_DEV_CACHE.get("activity")
+        age = now_mono - float(_LAST_DEV_CACHE.get("at") or 0.0)
+        if cached is not None and (cls in TRANSIENT_INSPECT_CLASSES or age <= grace_sec):
+            return cached
+        return None
+
     if not cls:
         return None
 
     priv = cfg.get("privacy", {})
-    disp = cfg.get("display", {})
     brand = cfg.get("branding", {})
     allowed = [str(x).lower() for x in priv.get("allowed_dev_apps", [])]
 
@@ -693,6 +762,11 @@ def get_dev_activity(
         or any(cls.startswith(prefix) for prefix in allowed if prefix)
     )
     if not matched:
+        if live_mode:
+            cached = _LAST_DEV_CACHE.get("activity")
+            age = now_mono - float(_LAST_DEV_CACHE.get("at") or 0.0)
+            if cached is not None and age <= grace_sec:
+                return cached
         return None
 
     if disp.get("dev_app_name", True):
@@ -735,7 +809,11 @@ def get_dev_activity(
     }
     if disp.get("dev_timestamps", True):
         act["timestamps"] = {"start": _DEV_SESSION_START}
-    return _attach_extras(act, cfg)
+    final_act = _attach_extras(act, cfg)
+    if live_mode:
+        _LAST_DEV_CACHE["activity"] = final_act
+        _LAST_DEV_CACHE["at"] = now_mono
+    return final_act
 
 
 def get_idle_activity(cfg: dict[str, Any]) -> dict[str, Any] | None:
@@ -760,6 +838,13 @@ def get_idle_activity(cfg: dict[str, Any]) -> dict[str, Any] | None:
 def compute_activity(cfg: dict[str, Any]) -> dict[str, Any] | None:
     if not cfg.get("enabled", True):
         return None
+    if TEST_STATE_FILE.is_file():
+        try:
+            tdata = json.loads(TEST_STATE_FILE.read_text(encoding="utf-8"))
+            if int(tdata.get("expires_at") or 0) > int(time.time()) and isinstance(tdata.get("activity"), dict):
+                return tdata["activity"]
+        except Exception:
+            pass
     disp = cfg.get("display", {})
     providers = {
         "pomodoro": lambda: get_pomodoro_activity(cfg) if disp.get("pomodoro", True) else None,
@@ -833,22 +918,46 @@ def _service_active() -> bool:
     return res.returncode == 0
 
 
+def _read_runtime() -> dict[str, Any]:
+    if RUNTIME_FILE.is_file():
+        try:
+            data = json.loads(RUNTIME_FILE.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+        except Exception:
+            pass
+    return {}
+
+
 def cmd_status(cfg: dict[str, Any], as_json: bool = False) -> int:
     act = compute_activity(cfg)
     active = _service_active()
+    rt = _read_runtime()
     if as_json:
         print(json.dumps({
             "service_active": active,
+            "runtime": rt,
             "config_path": str(CONFIG_FILE),
             "config": cfg,
             "preview_activity": act,
         }, indent=2, ensure_ascii=False))
         return 0
 
-    c_cyan, c_green, c_red, c_dim, c_rst = "\033[36m", "\033[32m", "\033[31m", "\033[2m", "\033[0m"
+    c_cyan, c_green, c_red, c_yellow, c_dim, c_rst = "\033[36m", "\033[32m", "\033[31m", "\033[33m", "\033[2m", "\033[0m"
     svc_badge = f"{c_green}AKTIF{c_rst}" if active else f"{c_red}NONAKTIF{c_rst}"
+    ipc_ok = bool(rt.get("connected"))
+    if rt:
+        ipc_badge = (
+            f"{c_green}TERHUBUNG{c_rst} ({rt.get('socket_path')})"
+            if ipc_ok
+            else f"{c_red}GAGAL{c_rst} ({rt.get('last_error') or 'unknown'})"
+        )
+    else:
+        ipc_badge = f"{c_yellow}BELUM ADA TELEMETRI{c_rst} (jalankan: chino-rpc doctor)"
+
     print(f"{c_cyan}=== Chino Vesktop Rich Presence ==={c_rst}")
     print(f"Service   : {svc_badge}  |  Master Config: {'ON' if cfg.get('enabled') else 'OFF'}")
+    print(f"IPC Status: {ipc_badge}")
     print(f"Client ID : {cfg.get('client_id')}  |  Asset Mode: {cfg['branding'].get('asset_mode')} (GitHub public={cfg['branding'].get('github_repo_public')})")
     print(f"Prioritas : {' -> '.join(cfg.get('priority', []))}")
     print(f"\n{c_cyan}Elemen yang Ditampilkan:{c_rst}")
@@ -858,6 +967,158 @@ def cmd_status(cfg: dict[str, Any], as_json: bool = False) -> int:
         print(f"  {mark} {key:<28} {desc}")
     print(f"\n{c_cyan}Preview Payload Saat Ini:{c_rst}")
     print(json.dumps(act, indent=2, ensure_ascii=False))
+    return 0
+
+
+def cmd_doctor(cfg: dict[str, Any]) -> int:
+    c_cyan, c_green, c_red, c_yellow, c_rst = "\033[36m", "\033[32m", "\033[31m", "\033[33m", "\033[0m"
+    ok_tag = f"{c_green}[OK ]{c_rst}"
+    warn_tag = f"{c_yellow}[WRN]{c_rst}"
+    fail_tag = f"{c_red}[ERR]{c_rst}"
+    fixes: list[str] = []
+
+    print(f"{c_cyan}=== Chino RPC Doctor (Diagnostik Koneksi Vesktop) ==={c_rst}")
+
+    # 1. Client ID validation
+    cid = str(cfg.get("client_id") or "").strip()
+    if re.fullmatch(r"\d{17,22}", cid):
+        print(f"{ok_tag} Client ID valid: {cid}")
+    else:
+        print(f"{fail_tag} Client ID tidak valid: {cid!r} (harus 17-22 digit angka dari Developer Portal)")
+        fixes.append("Jalankan: chino-rpc set client_id <APPLICATION_ID_ANGKA>  (atau 383226320970055681 untuk default)")
+
+    # 2. Deployed script vs repo check
+    deployed = Path.home() / ".local/bin/chino-discord-rpc.py"
+    repo_script = Path(__file__).resolve()
+    if not deployed.is_file():
+        print(f"{fail_tag} Script daemon belum terpasang di {deployed}")
+        fixes.append("Jalankan: cd ~/Projects/arch-setup && python3 apply-v2-desktop.py --preserve-kwin")
+    elif deployed != repo_script and deployed.read_bytes() != repo_script.read_bytes():
+        print(f"{warn_tag} {deployed} berbeda dengan versi terbaru di repo!")
+        fixes.append("Jalankan: cd ~/Projects/arch-setup && python3 apply-v2-desktop.py --preserve-kwin")
+    else:
+        print(f"{ok_tag} Daemon script sinkron di {deployed}")
+
+    # 3. systemd service check
+    if _service_active():
+        print(f"{ok_tag} systemd service chino-discord-rpc.service berjalan")
+    else:
+        print(f"{fail_tag} systemd service chino-discord-rpc.service tidak aktif")
+        fixes.append("Jalankan: systemctl --user enable --now chino-discord-rpc.service")
+
+    # 4. Vesktop process & arRPC setting
+    vesktop_procs = subprocess.run(["pgrep", "-fa", "vesktop"], capture_output=True, text=True)
+    if vesktop_procs.returncode == 0 and vesktop_procs.stdout.strip():
+        print(f"{ok_tag} Vesktop sedang berjalan")
+    else:
+        print(f"{fail_tag} Vesktop tidak berjalan")
+        fixes.append("Buka Vesktop terlebih dahulu sebelum menguji Rich Presence")
+
+    v_app_cfg = Path.home() / ".config/vesktop/settings.json"
+    if v_app_cfg.is_file():
+        try:
+            vdata = json.loads(v_app_cfg.read_text(encoding="utf-8"))
+            if vdata.get("arRPC") is True:
+                print(f"{ok_tag} Vesktop settings.json: arRPC = true")
+            else:
+                print(f"{fail_tag} Vesktop settings.json: arRPC belum true ({vdata.get('arRPC')!r})")
+                fixes.append("Di Vesktop -> Settings -> Vesktop Settings -> aktifkan 'Enable Rich Presence via arRPC' (atau jalankan apply-v2-desktop.py --preserve-kwin), lalu restart Vesktop")
+        except Exception as exc:
+            print(f"{warn_tag} Gagal baca {v_app_cfg}: {exc}")
+    else:
+        print(f"{warn_tag} {v_app_cfg} belum ada; cek di UI Vesktop -> Settings -> Vesktop Settings -> Enable Rich Presence via arRPC")
+
+    v_plugin_cfg = Path.home() / ".config/vesktop/settings/settings.json"
+    if v_plugin_cfg.is_file():
+        try:
+            pdata = json.loads(v_plugin_cfg.read_text(encoding="utf-8")).get("plugins", {})
+            wrp = pdata.get("WebRichPresence (arRPC)", {})
+            if wrp.get("enabled") is True:
+                print(f"{warn_tag} Plugin Vencord WebRichPresence (arRPC) aktif — matikan jika memakai arRPC bawaan Vesktop agar tidak bentrok")
+                fixes.append("Matikan plugin 'WebRichPresence' di Settings -> Plugins (cukup pakai 'Enable Rich Presence via arRPC' di Vesktop Settings)")
+            else:
+                print(f"{ok_tag} Plugin Vencord WebRichPresence (arRPC) nonaktif (tidak bentrok dengan arRPC bawaan)")
+        except Exception:
+            pass
+
+    # 5. Live IPC socket + SET_ACTIVITY handshake test
+    probe = DiscordIPC(cid)
+    sockets = probe._find_sockets()
+    if sockets:
+        print(f"{ok_tag} Socket IPC ditemukan: {', '.join(sockets)}")
+    else:
+        print(f"{fail_tag} Tidak ada socket discord-ipc-* di $XDG_RUNTIME_DIR maupun /tmp")
+        fixes.append("Pastikan bukan memakai Vesktop Flatpak & tidak ada proses discord resmi yang bentrok; hapus sisa socket lama `rm -f $XDG_RUNTIME_DIR/discord-ipc-*` lalu restart Vesktop")
+
+    if probe.connect():
+        print(f"{ok_tag} Handshake DISPATCH ke {probe.connected_socket} berhasil!")
+        test_act = {
+            "type": 0,
+            "details": "Chino RPC Diagnostic Probe",
+            "state": "Uji koneksi Vesktop IPC berhasil",
+            "assets": build_assets(cfg, "workstation", "Chino Workstation", "arch_kde", "Arch KDE"),
+        }
+        if probe.set_activity(test_act):
+            print(f"{ok_tag} SET_ACTIVITY diterima oleh Vesktop (tidak ada ERROR)")
+            probe.set_activity(compute_activity(cfg))
+        else:
+            print(f"{fail_tag} SET_ACTIVITY ditolak Vesktop: {probe.last_error}")
+            fixes.append(f"Periksa respon error Vesktop: {probe.last_error}")
+        probe.close()
+    elif sockets:
+        print(f"{fail_tag} Gagal handshake ke socket IPC: {probe.last_error}")
+        fixes.append("Restart Vesktop (tutup total termasuk tray icon) agar arRPC membuka ulang discord-ipc-0")
+
+    # 6. Asset mode & current activity check
+    if cfg.get("branding", {}).get("asset_mode") == "discord_portal":
+        print(f"{warn_tag} asset_mode='discord_portal': pastikan 6 asset PNG sudah diupload + Save Changes di Developer Portal -> Art Assets (propagasi Discord 5-15 menit)")
+    act = compute_activity(cfg)
+    if act is None:
+        cls, _ = _get_active_window_info()
+        print(f"{warn_tag} compute_activity() = None (jendela aktif: {cls or 'tidak terdeteksi'}, idle_fallback={cfg['display'].get('idle_fallback')})")
+        print("      Tips: coba jalankan `chino-rpc test` untuk mengirim status uji selama 20 detik, atau aktifkan `chino-rpc toggle idle_fallback`.")
+    else:
+        print(f"{ok_tag} Aktivitas aktif siap kirim: {act.get('details')} — {act.get('state')}")
+
+    print(f"\n{warn_tag} Pengingat di Vesktop: Settings -> Activity Privacy -> pastikan 'Share your detected activities with others' = ON!")
+    if fixes:
+        print(f"\n{c_cyan}Langkah Perbaikan yang Disarankan:{c_rst}")
+        for idx, step in enumerate(fixes, 1):
+            print(f"  {idx}. {step}")
+        return 1
+    print(f"\n{c_green}Semua jalur koneksi Vesktop Rich Presence sehat!{c_rst}")
+    return 0
+
+
+def cmd_test(cfg: dict[str, Any], seconds: int = 20) -> int:
+    seconds = max(5, min(300, seconds))
+    act = {
+        "type": 0,
+        "name": str(cfg.get("branding", {}).get("app_name_dev") or "Chino Workstation")[:128],
+        "details": "☕ Chino RPC Test Connected!",
+        "state": f"Uji Rich Presence aktif ({seconds}d) · Arch KDE",
+        "assets": build_assets(cfg, "workstation", "Chino Workstation", "arch_kde", "Arch Linux · KDE Wayland"),
+        "timestamps": {"end": int(time.time()) + seconds},
+    }
+    TEST_STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    TEST_STATE_FILE.write_text(json.dumps({
+        "expires_at": int(time.time()) + seconds,
+        "activity": act,
+    }, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    ipc = DiscordIPC(str(cfg.get("client_id") or DEFAULT_CLIENT_ID))
+    if not ipc.connect():
+        print(f"Gagal konek IPC langsung: {ipc.last_error}", file=sys.stderr)
+        return 1
+    ok = ipc.set_activity(act)
+    err = ipc.last_error
+    sock = ipc.connected_socket
+    ipc.close()
+    if not ok:
+        print(f"SET_ACTIVITY ditolak oleh {sock}: {err}", file=sys.stderr)
+        return 1
+    print(f"OK! Status test dikirim via {sock} untuk {seconds} detik (Client ID: {cfg.get('client_id')}).")
+    print("Cek profil Vesktop kamu sekarang — jika masih belum tampak, cek Settings -> Activity Privacy!")
     return 0
 
 
@@ -904,35 +1165,42 @@ def cmd_setup_app() -> int:
     icons_dir = Path(__file__).resolve().parent.parent / "assets/rpc-icons"
     print(f"""
 Panduan Mengganti Nama App & Ikon Header Discord App (Pengganti Ikon VS Code / Discord):
+  0. WAJIB dulu: deploy pembaruan repo ke sistem:
+       cd ~/Projects/arch-setup && python3 apply-v2-desktop.py --preserve-kwin
   1. Buka https://discord.com/developers/applications -> "New Application"
   2. Beri nama misalnya "Chino Workstation" (atau "KDE-Chino")
   3. Di menu "General Information", upload App Icon dari:
        {icons_dir / 'chino-workstation.png'}
+     lalu klik Save Changes.
   4. (Opsional) Di menu "Rich Presence -> Art Assets", upload PNG dari:
        {icons_dir}/
-     dengan nama asset:
+     dengan nama asset persis:
        chino_workstation, pomodoro_focus, pomodoro_break, chino_music, devenv_docker, arch_kde
-     lalu jalankan:
+     (WAJIB klik Save Changes & tunggu 5-15 menit agar Discord propagasi) lalu jalankan:
        chino-rpc set branding.asset_mode discord_portal
-  5. Salin Application ID lalu jalankan:
+     *Catatan: Jika belum upload Art Assets, biarkan asset_mode=auto.*
+  5. Salin Application ID (angka 17-20 digit di General Information) lalu jalankan:
        chino-rpc set client_id <APPLICATION_ID_KAMU>
+     lalu verifikasi koneksi langsung dengan:
+       chino-rpc doctor && chino-rpc test
 
-Catatan: Jika repo KDE-Chino di GitHub sudah Public, cukup jalankan:
-  chino-rpc set branding.github_repo_public true
-maka semua ikon custom Kafuu Chino akan langsung termuat tanpa perlu upload Art Assets manual!
+Catatan Vesktop:
+  - Pastikan Vesktop -> Settings -> Vesktop Settings -> "Enable Rich Presence via arRPC" = ON (lalu restart Vesktop).
+  - Pastikan Settings -> Activity Privacy -> "Share your detected activities with others" = ON.
 """.strip())
     return 0
 
 
 def run_daemon() -> None:
     cfg = load_config()
-    active_client_id = str(cfg.get("client_id") or DEFAULT_CLIENT_ID)
+    active_client_id = str(cfg.get("client_id") or DEFAULT_CLIENT_ID).strip()
     ipc = DiscordIPC(active_client_id)
     last_sent_key: str | None = "__init__"
+    last_logged_err = ""
 
     while _RUNNING:
         cfg = load_config()
-        desired_client_id = str(cfg.get("client_id") or DEFAULT_CLIENT_ID)
+        desired_client_id = str(cfg.get("client_id") or DEFAULT_CLIENT_ID).strip()
         if desired_client_id != active_client_id:
             ipc.close()
             active_client_id = desired_client_id
@@ -941,17 +1209,44 @@ def run_daemon() -> None:
 
         if ipc.sock is None:
             if not ipc.connect():
+                if ipc.last_error and ipc.last_error != last_logged_err:
+                    print(f"[chino-rpc] connect failed: {ipc.last_error}", file=sys.stderr, flush=True)
+                    last_logged_err = ipc.last_error
+                _write_runtime({
+                    "connected": False,
+                    "socket_path": "",
+                    "client_id": active_client_id,
+                    "last_error": ipc.last_error,
+                    "last_ack_ok": False,
+                    "updated_at": int(time.time()),
+                })
                 last_sent_key = "__init__"
                 time.sleep(5.0)
                 continue
+            print(f"[chino-rpc] connected to {ipc.connected_socket} (client_id={active_client_id})", file=sys.stderr, flush=True)
+            last_logged_err = ""
 
         act = compute_activity(cfg)
         key = json.dumps(act, sort_keys=True) if act is not None else "null"
         if key != last_sent_key:
             if ipc.set_activity(act):
                 last_sent_key = key
+                last_logged_err = ""
             else:
+                if ipc.last_error and ipc.last_error != last_logged_err:
+                    print(f"[chino-rpc] {ipc.last_error}", file=sys.stderr, flush=True)
+                    last_logged_err = ipc.last_error
                 last_sent_key = "__init__"
+
+        _write_runtime({
+            "connected": ipc.sock is not None,
+            "socket_path": ipc.connected_socket,
+            "client_id": active_client_id,
+            "last_error": ipc.last_error,
+            "last_ack_ok": ipc.last_ack_ok,
+            "last_activity_details": (act.get("details") if isinstance(act, dict) else None),
+            "updated_at": int(time.time()),
+        })
 
         poll = max(2.0, min(60.0, float(cfg.get("poll_interval") or 4.0)))
         time.sleep(poll)
@@ -989,6 +1284,9 @@ def main() -> int:
 
     sub.add_parser("setup", help="Wizard interaktif di terminal untuk memilih apa saja yang tampil")
     sub.add_parser("setup-app", help="Panduan mengganti Discord App ID & App Icon dengan Kafuu Chino")
+    sub.add_parser("doctor", help="Diagnosa koneksi IPC Vesktop, arRPC, & status service")
+    p_test = sub.add_parser("test", help="Kirim Rich Presence uji langsung ke Vesktop")
+    p_test.add_argument("seconds", nargs="?", type=int, default=20, help="Durasi test (detik)")
     sub.add_parser("reset", help="Kembalikan konfigurasi ke default")
 
     args = parser.parse_args(sys.argv[1:] if sys.argv[1:] else ["status"])
@@ -1021,9 +1319,19 @@ def main() -> int:
         print(f"{resolved} -> {'ON' if new_val else 'OFF'}")
         return 0
     if args.cmd == "set":
+        if args.key == "client_id":
+            cleaned_cid = args.value.strip()
+            if not re.fullmatch(r"\d{17,22}", cleaned_cid):
+                print(
+                    f"Error: client_id harus 17-22 digit angka Application ID dari Discord Developer Portal (dapat: {cleaned_cid!r}).",
+                    file=sys.stderr,
+                )
+                return 1
         parsed = _set_dotted_key(cfg, args.key, args.value)
         save_config(cfg)
         print(f"{args.key} = {parsed!r}")
+        if args.key == "client_id" and _service_active():
+            subprocess.run(["systemctl", "--user", "restart", "chino-discord-rpc.service"], check=False)
         return 0
     if args.cmd == "preset":
         cfg = _deep_merge(cfg, PRESETS[args.name])
@@ -1034,6 +1342,10 @@ def main() -> int:
         return cmd_setup_interactive(cfg)
     if args.cmd == "setup-app":
         return cmd_setup_app()
+    if args.cmd == "doctor":
+        return cmd_doctor(cfg)
+    if args.cmd == "test":
+        return cmd_test(cfg, args.seconds)
     if args.cmd == "reset":
         save_config(copy.deepcopy(DEFAULT_CONFIG))
         print(f"Konfigurasi dikembalikan ke default: {CONFIG_FILE}")

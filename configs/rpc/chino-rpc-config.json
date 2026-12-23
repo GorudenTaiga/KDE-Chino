@@ -22,6 +22,7 @@
     "dev_project_name": false,
     "dev_devenv_count": true,
     "dev_timestamps": true,
+    "dev_grace_seconds": 120,
     "small_icon": true,
     "idle_fallback": false,
     "status_display_type": 2
