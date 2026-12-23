@@ -85,12 +85,12 @@ flowchart LR
 
 Aturan tampilannya: Nunito untuk kata dan JetBrains Mono untuk angka, teks minimal 12 px, border 1 px, sudut 12/8/6 px, dan jarak 48 px dari tepi layar. `tests/test_widgets.py` dan `tests/test_layout.py` menjaganya.
 
-- **`local.chino.devdock`** — Mode kerja (Biasa, Fokus, Ngoding, Gaming, Hemat) yang mengatur notifikasi, tenaga, layar, dan container sekaligus lalu mengembalikannya, ringkasan `chino doctor`, kontrol 1-klik container `devenv`, unload VRAM Ollama, switcher `power-profiles-daemon`, slider brightness monitor eksternal (`ddcutil`), serta toggle tema & tiling (`Karousel` / `Krohnkite`).
+- **`local.chino.devdock`** — Mode kerja (Biasa, Fokus, Ngoding, Gaming, Hemat) yang mengatur notifikasi, tenaga, layar, dan container sekaligus lalu mengembalikannya, ringkasan `chino doctor`, kontrol 1-klik container `devenv`, unload VRAM Ollama, switcher `power-profiles-daemon`, slider brightness monitor eksternal (`ddcutil`), serta toggle tema.
 - **Kontrol Acer** (pengganti NitroSense, khusus Nitro V 16 ANV16-71) — Mode Hemat sampai Turbo dan kipas Otomatis, 50%, 75%, atau Maksimal dari **DevDock**, tanpa password. Memakai driver bawaan kernel ([`acer-control`](system/usr/local/lib/chino/acer-control)). Kipas kembali ke Otomatis saat laptop tidur, reboot, atau penjaganya berhenti. Pada 100 °C muncul peringatan ([`chino-heat-guard.py`](home/.local/bin/chino-heat-guard.py)): tutup aplikasi terberat, tunda 3 menit, atau matikan laptop. Di laptop lain, bagian ini tidak dipasang; daftar modelnya ada di `[[only]]` di `manifest.toml`.
 - **`local.chino.pomodoro`** — *Rabbit House Timer* dengan Auto DND, Auto Musik (`playerctl`), dan pencatat durasi sesi fokus.
 - **`local.chino.sholat`** — Jadwal sholat Kemenag di panel, diambil sebulan sekali untuk kota dari lokasi perangkat (paket `geoclue`) atau yang dipilih sendiri. Tanpa notifikasi dan tanpa suara.
 - **`local.chino.ai`** — Asisten AI desktop dengan tema dinamis, screenshot area (`spectacle`), dan memori persisten.
-- **`local.chino.mascot`** — Maskot interaktif Kafuu Chino & Tippy transparan di desktop (8 kostum cutout, animasi mengambang, Tippy berkedip, dan balon dialog). Memberi kabar saat RAM hampir penuh, backup tertunda, atau sudah 90 menit tanpa istirahat ([`chino-watch.py`](home/.local/bin/chino-watch.py)).
+- **`local.chino.mascot`** — Maskot interaktif Kafuu Chino & Tippy transparan di desktop (8 kostum cutout yang berganti tiap hari atau mengikuti mode kerja, animasi mengambang, Tippy berkedip, dan balon dialog). Memberi kabar saat RAM hampir penuh, backup tertunda, atau sudah 90 menit tanpa istirahat ([`chino-watch.py`](home/.local/bin/chino-watch.py)).
 - **`local.chino.photocard`** — Kartu Polaroid Chino dengan mode *Follow Now Playing* (`♪`) dan toggle Fit/Crop (`⤢/⊞`).
 - **`local.chino.glasscalendar`** & **`local.chino.glassnote`** — Kalender dan catatan kaca transparan di desktop.
 - **`local.chino.discord-rpc`** ([`chino-discord-rpc.py`](home/.local/bin/chino-discord-rpc.py) / [`chino-rpc`](home/.local/bin/chino-rpc)) — Rich Presence kustom untuk Vesktop (Pomodoro, MPRIS `playerctl`, dan konteks IDE/DevEnv) dengan ikon tematik ([`assets/rpc-icons`](assets/rpc-icons)), kontrol toggle langsung di **DevDock**, preset privasi (`full`, `balanced`, `privacy`, `minimal`), serta dukungan *custom* Discord Application ID.
@@ -102,8 +102,22 @@ Aturan tampilannya: Nunito untuk kata dan JetBrains Mono untuk angka, teks minim
 | Shortcut | Aksi |
 | :--- | :--- |
 | `Meta + Shift + T` | Toggle tema Catppuccin Mocha ↔ Latte (`chino-theme toggle`) |
-| *(belum diatur)* | Toggle Kitty drop-down scratchpad: beri shortcut untuk `chino-kitty-scratchpad` di System Settings > Shortcuts, lalu `chino sync` |
-| `Alt + Space` / `Meta + P` | KRunner (`ai: <tanya>`, `balas: <arahan>`, `ringkas`, `mocha`, `latte`, `devenv`, `vesktop`) |
+| `Meta + Shift + M` | Mode kerja berikutnya; boleh ditekan beberapa kali, yang dijalankan hanya yang terakhir ([`chino-mode`](home/.local/bin/chino-mode)) |
+| `Meta + Shift + C` | Pilih area layar, teksnya masuk clipboard ([`chino-salin-teks`](home/.local/bin/chino-salin-teks), diproses di laptop) |
+| `Meta + Shift + R` | Mulai atau hentikan rekaman layar ke `~/Videos/Rekaman` ([`chino-rekam`](home/.local/bin/chino-rekam)); island menampilkan durasinya, klik untuk berhenti |
+| `Ctrl + Alt + T` | Terminal yang turun dari atas layar |
+| `Alt + Space` / `Meta + P` | KRunner (`ai: <tanya>`, `balas: <arahan>`, `ringkas`, `mocha`, `latte`, `devenv`, `vesktop`, nama mode kerja, `proyek <nama>`, `rekam`) |
+
+`proyek <nama>` membuka folder di `~/Projects` di editor dan terminal ([`chino-proyek`](home/.local/bin/chino-proyek)). Container dan editornya bisa diatur di `~/.config/chino/projects.json`: `{"toko": {"services": ["postgres"], "editor": "code"}}`.
+
+---
+
+## 🌙 Kursor, Splash, Layar Kunci, dan Popup
+
+- **Kursor `chino-kelinci-malam`** digambar oleh [`tools/gambar_kursor.py`](tools/gambar_kursor.py), tanpa file gambar luar.
+- **Splash** bergerak dan berganti setiap login. Gambarnya diambil dari `~/.local/share/chino/splash`; folder itu tidak ada di repo. Jika kosong, yang tampil Tippy.
+- **Layar kunci** memakai latar [`local.chino.lockscreen`](home/.local/share/plasma/wallpapers/local.chino.lockscreen); jam dan kolom password tetap milik KDE.
+- **Notifikasi, popup, tooltip, dan dock** transparan dengan blur, dibuat oleh [`tools/gambar_tema.py`](tools/gambar_tema.py).
 
 ---
 
@@ -119,7 +133,7 @@ theme/palette.json   warna Mocha dan Latte yang dipakai chino-theme
 packages/            inti, aplikasi, nvidia, dan ekstensi Code - OSS
 assets/              wallpaper, sprite, ikon
 stacks/              docker-compose untuk dev-env dan open-webui (tanpa .env)
-tools/               pembuat tema Vesktop dan Chromium, logo, dan ikon
+tools/               pembuat tema Vesktop dan Chromium, logo, ikon, kursor, dan tema popup
 docs/ tests/         dokumentasi dan tes
 ```
 
