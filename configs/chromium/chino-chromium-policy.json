@@ -10,6 +10,7 @@
   "BackgroundModeEnabled": false,
   "HardwareAccelerationModeEnabled": true,
   "HighEfficiencyModeEnabled": true,
+  "MemorySaverModeSavings": 2,
   "DeveloperToolsAvailability": 1,
   "BuiltInDnsClientEnabled": true,
   "DnsOverHttpsMode": "automatic",

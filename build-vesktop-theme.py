@@ -14,6 +14,7 @@ WP_MOCHA_SRC = Path.home() / "Pictures/Wallpapers/chino-kafuu-mocha-16x10.png"
 WP_LATTE_SRC = Path.home() / "Pictures/Wallpapers/chino-kafuu-2k.png"
 AVATAR_SRC = Path.home() / ".config/fastfetch/chino-logo.png"
 THEME_DIR = Path.home() / ".config/vesktop/themes"
+VESKTOP_APP_SETTINGS = Path.home() / ".config/vesktop/settings.json"
 SETTINGS_FILE = Path.home() / ".config/vesktop/settings/settings.json"
 QUICK_CSS_FILE = Path.home() / ".config/vesktop/settings/quickCss.css"
 STATE_FILE = Path.home() / ".config/chino-theme-state"
@@ -1058,6 +1059,8 @@ def configure_plugins() -> None:
         themes.append("chino-rabbit-house.theme.css")
     data["enabledThemes"] = themes
     data["useQuickCss"] = True
+    # Allow Chromium/Electron background throttling to cut idle RAM & CPU
+    data["disableBackgroundOptimization"] = False
 
     plugins = data.get("plugins", {})
     enable_list = (
@@ -1125,9 +1128,28 @@ def configure_plugins() -> None:
     # Keep Vencord WebRichPresence off because Vesktop bundles native arRPC
     if "WebRichPresence (arRPC)" in plugins:
         plugins["WebRichPresence (arRPC)"]["enabled"] = False
+    # Avoid continuous GIF/avatar animation & eager settings preloading
+    plugins.setdefault("AlwaysAnimate", {})["enabled"] = False
+    if "BetterSettings" in plugins and isinstance(plugins["BetterSettings"], dict):
+        plugins["BetterSettings"]["eagerLoad"] = False
 
     data["plugins"] = plugins
     SETTINGS_FILE.write_text(json.dumps(data, indent=4), encoding="utf-8")
+
+    # Ensure Vesktop's own arRPC server is enabled in ~/.config/vesktop/settings.json
+    VESKTOP_APP_SETTINGS.parent.mkdir(parents=True, exist_ok=True)
+    app_cfg = {}
+    if VESKTOP_APP_SETTINGS.is_file():
+        try:
+            app_cfg = json.loads(VESKTOP_APP_SETTINGS.read_text(encoding="utf-8"))
+        except Exception:
+            app_cfg = {}
+    if not isinstance(app_cfg, dict):
+        app_cfg = {}
+    if app_cfg.get("arRPC") is not True:
+        app_cfg["arRPC"] = True
+        VESKTOP_APP_SETTINGS.write_text(json.dumps(app_cfg, indent=4) + "\n", encoding="utf-8")
+
     print(f"enabledThemes: {data['enabledThemes']}")
     print(f"Enabled curated plugins: {len(enable_list)} plugins configured")
 

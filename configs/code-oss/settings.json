@@ -37,4 +37,22 @@
     "rgba(148, 226, 213, 0.08)",
   ],
   "background.enabled": true,
+  "files.watcherExclude": {
+    "**/.git/objects/**": true,
+    "**/.git/subtree-cache/**": true,
+    "**/node_modules/**": true,
+    "**/vendor/**": true,
+    "**/target/**": true,
+    "**/.next/**": true,
+    "**/dist/**": true,
+    "**/build/**": true,
+  },
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/vendor": true,
+    "**/target": true,
+    "**/.next": true,
+    "**/dist": true,
+    "**/build": true,
+  },
 }

@@ -89,6 +89,7 @@ def deploy_configs() -> None:
         (CFG_SRC / "icons/vesktop-tray.png", CFG_DST / "vesktop/userAssets/tray"),
         (CFG_SRC / "icons/vesktop-tray-unread.png", CFG_DST / "vesktop/userAssets/trayUnread"),
         (CFG_SRC / "chromium/chromium-flags.conf", CFG_DST / "chromium-flags.conf"),
+        (CFG_SRC / "code-oss/code-flags.conf", CFG_DST / "code-flags.conf"),
         (CFG_SRC / "delta/catppuccin.gitconfig", CFG_DST / "delta/catppuccin.gitconfig"),
         (CFG_SRC / "atuin/config.toml", CFG_DST / "atuin/config.toml"),
         (CFG_SRC / "direnv/direnvrc", CFG_DST / "direnv/direnvrc"),
@@ -107,6 +108,16 @@ def deploy_configs() -> None:
     if not rpc_cfg_dst.is_file() and rpc_cfg_src.is_file():
         rpc_cfg_dst.parent.mkdir(parents=True, exist_ok=True)
         rpc_cfg_dst.write_text(rpc_cfg_src.read_text(encoding="utf-8"), encoding="utf-8")
+
+    vesktop_app_cfg = CFG_DST / "vesktop/settings.json"
+    if vesktop_app_cfg.parent.is_dir():
+        try:
+            vdata = json.loads(vesktop_app_cfg.read_text(encoding="utf-8")) if vesktop_app_cfg.is_file() else {}
+        except Exception:
+            vdata = {}
+        if isinstance(vdata, dict) and vdata.get("arRPC") is not True:
+            vdata["arRPC"] = True
+            vesktop_app_cfg.write_text(json.dumps(vdata, indent=4) + "\n", encoding="utf-8")
     for src, dst in pairs:
         if src.is_file():
             dst.parent.mkdir(parents=True, exist_ok=True)
@@ -619,7 +630,8 @@ def reload_services() -> None:
     subprocess.run(["systemctl", "--user", "disable", "--now", "chino-theme-auto.timer"], check=False)
     for unit in ("chino-discord-rpc.service",):
         if (CFG_DST / "systemd/user" / unit).is_file():
-            subprocess.run(["systemctl", "--user", "enable", "--now", unit], check=False)
+            subprocess.run(["systemctl", "--user", "enable", unit], check=False)
+            subprocess.run(["systemctl", "--user", "restart", unit], check=False)
     subprocess.run(["systemctl", "--user", "restart", "chino-ai-agent.service"], check=False)
     subprocess.run(["pkill", "-f", "chino-krunner-service.py"], check=False)
     print("[services] Reloaded KWin, enabled user timers & restarted Chino services")
