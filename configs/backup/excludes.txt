@@ -1,10 +1,10 @@
-Cache*
-*Cache
-CacheStorage
-Service Worker
+$HOME/.config/**/Cache*
+$HOME/.config/**/*Cache
+$HOME/.config/**/Service Worker
+$HOME/.config/Claude/claude-code
+$HOME/.config/Claude/vm_bundles
+$HOME/.local/share/**/Cache*
+$HOME/.local/share/**/*Cache
+$HOME/.local/share/Trash
 node_modules
-vendor
-Trash
-vm_bundles
-claude-code*
 __pycache__

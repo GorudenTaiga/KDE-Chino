@@ -8,7 +8,7 @@ export RESTIC_REPOSITORY="${CHINO_BACKUP_REPO:-$MOUNT/Backup/restic-chino}"
 export RESTIC_PASSWORD_FILE="${RESTIC_PASSWORD_FILE:-$HOME/.config/chino/restic-password}"
 STATE="${CHINO_BACKUP_STATE:-$HOME/.local/state/chino-backup}"
 EXCLUDES="${CHINO_BACKUP_EXCLUDES:-$HOME/.config/chino/backup-excludes.txt}"
-SOURCES="${CHINO_BACKUP_SOURCES:-$HOME/.config:$HOME/.local/share:$HOME/Projects:$HOME/Pictures:$HOME/.claude:$HOME/Claude Code:$HOME/.ssh:$HOME/.gnupg:$HOME/.zshrc:$HOME/.gitconfig}"
+SOURCES="${CHINO_BACKUP_SOURCES:-$HOME/.config:$HOME/.local/share:$HOME/Projects:$HOME/Pictures:$HOME/Documents:$HOME/.claude:$HOME/Claude Code:$HOME/.ssh:$HOME/.gnupg:$HOME/.zshrc:$HOME/.gitconfig}"
 
 MIN_AGE=$((20 * 3600))
 WARN_AGE=$((3 * 86400))

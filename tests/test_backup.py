@@ -134,17 +134,43 @@ class BackupTest(unittest.TestCase):
         self.assertEqual(self.snapshots(), 1)
         self.assertIn("tidak terbaca", self.chino("status").stdout)
 
-    def test_excludes_cache(self):
+    def listing_after_backup(self, *files):
         self.mount()
-        for name in ("Cache/x", "node_modules/x", "GPUCache/x"):
-            f = self.home / "data" / name
-            f.parent.mkdir()
+        for name in files:
+            f = self.home / name
+            f.parent.mkdir(parents=True, exist_ok=True)
             f.write_text("x")
+        self.env["CHINO_BACKUP_SOURCES"] += f":{self.home / '.config'}:{self.home / '.local/share'}"
         self.chino("run")
-        listing = self.restic("ls", "latest")
-        self.assertIn("catatan ku.txt", listing)
-        self.assertNotIn("Cache", listing)
-        self.assertNotIn("node_modules", listing)
+        return self.restic("ls", "latest").splitlines()
+
+    def test_excludes_cache(self):
+        junk = [
+            ".config/app/Cache/x", ".config/app/Profil 1/GPUCache/x", ".config/app/Service Worker/x",
+            ".config/app/a/b/CacheStorage/x", ".config/Claude/claude-code/x", ".config/Claude/vm_bundles/x",
+            ".local/share/Trash/x", "data/node_modules/x", "data/__pycache__/x",
+        ]
+        listing = self.listing_after_backup(*junk)
+        self.assertIn(str(self.home / "data/catatan ku.txt"), listing)
+        for name in junk:
+            with self.subTest(file=name):
+                self.assertNotIn(str(self.home / name), listing)
+
+    def test_keeps_own_files_that_look_like_cache(self):
+        own = ["data/CacheManager.ts", "data/RedisCache", "data/vendor/punyaku.go", "data/Trash/x",
+               ".config/Claude/claude-code-sessions/x"]
+        listing = self.listing_after_backup(*own)
+        for name in own:
+            with self.subTest(file=name):
+                self.assertIn(str(self.home / name), listing)
+
+    def test_documents_is_a_default_source(self):
+        self.mount()
+        (self.home / "Documents").mkdir()
+        (self.home / "Documents/surat.txt").write_text("x")
+        del self.env["CHINO_BACKUP_SOURCES"]
+        self.chino("run")
+        self.assertIn(str(self.home / "Documents/surat.txt"), self.restic("ls", "latest").splitlines())
 
 
 if __name__ == "__main__":
