@@ -5,6 +5,8 @@
 # ==============================================================================
 set -euo pipefail
 
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 blue()  { printf "\n\033[1;38;2;116;199;236m==> %s\033[0m\n" "$1"; }
 warn()  { printf "\033[1;38;2;249;226;175m[WARN] %s\033[0m\n" "$1"; }
 green() { printf "\033[1;38;2;166;227;161m[OK] %s\033[0m\n" "$1"; }
@@ -80,8 +82,8 @@ if [ "${SHELL:-}" != "/usr/bin/zsh" ] && [ -x /usr/bin/zsh ]; then
 fi
 
 blue "9/9 Menerapkan Ricing KDE Plasma 6 (Catppuccin Mocha Sapphire + Wallpaper Animasi Kafuu Chino + Layout)"
-chmod +x "$HOME/Projects/arch-setup/apply-kde-rice.sh"
-bash "$HOME/Projects/arch-setup/apply-kde-rice.sh" --layout
+chmod +x "$DIR/apply-kde-rice.sh"
+bash "$DIR/apply-kde-rice.sh" --layout
 
 blue "Ringkasan Verifikasi Cepat"
 for cmd in yay pnpm bun fnm uv nvim lazygit lazydocker zsh starship kitty eza bat fzf zoxide fd btop fastfetch ollama aider goose opencode; do

@@ -136,7 +136,7 @@ body,
 [class*="wrapper_"][class*="chat_"],
 [class*="wrapper_"][class*="guilds_"],
 [class*="sidebar_"],
-[class*="scrollerBase_"],
+[class*="scrollerBase_"]:not([role="listbox"]):not([role="menu"]):not([class*="datePickerContainer_"]):not([class*="popout_"]):not([class*="listbox_"]),
 [class*="container_"][class*="tabBody_"],
 [class*="peopleColumn_"],
 [class*="nowPlayingColumn_"],
@@ -164,6 +164,8 @@ body,
   --background-surface-higher: var(--chino-reaction-bg) !important;
   --background-surface-highest: var(--chino-reaction-bg) !important;
   --background-floating: var(--chino-glass-popout) !important;
+  --modal-background: var(--chino-glass-popout) !important;
+  --modal-footer-background: var(--chino-panel-solid) !important;
   --background-primary: transparent !important;
   --background-secondary: transparent !important;
   --background-secondary-alt: transparent !important;
@@ -327,6 +329,42 @@ section[class*="title_"][class*="container_"],
   border: 1px solid var(--chino-border-soft) !important;
   box-shadow: 0 8px 28px var(--chino-shadow-color), inset 0 1px 0 var(--chino-inset-glint) !important;
   overflow: hidden !important;
+}
+
+/* Search Results Right Panel */
+[class*="searchResultsWrap_"] {
+  --background-base-lowest: var(--chino-panel-solid) !important;
+  --background-base-lower: var(--chino-embed-bg) !important;
+  --background-base-low: var(--chino-glass-panel) !important;
+  --background-surface-high: var(--chino-panel-elevated) !important;
+  margin: 0 var(--chino-gap) var(--chino-gap) 0 !important;
+  border-radius: var(--chino-radius) !important;
+  background: var(--chino-glass-panel) !important;
+  border: 1px solid var(--chino-border-soft) !important;
+  box-shadow: 0 8px 28px var(--chino-shadow-color), inset 0 1px 0 var(--chino-inset-glint) !important;
+  overflow: hidden !important;
+}
+
+[class*="searchResultsWrap_"] [class*="searchHeader_"] {
+  background: var(--chino-glass-strong) !important;
+  border-bottom: 1px solid var(--chino-border-soft) !important;
+}
+
+[class*="searchResultsWrap_"] [class*="searchResult_"] {
+  background: var(--chino-embed-bg) !important;
+  border: 1px solid var(--chino-border-soft) !important;
+  border-radius: 12px !important;
+}
+
+[class*="searchResultsWrap_"] [class*="buttonsContainer_"] > [class*="button_"] {
+  background: var(--chino-panel-solid) !important;
+  border: 1px solid var(--chino-border-soft) !important;
+  border-radius: 6px !important;
+}
+
+[class*="searchResultsWrap_"] [class*="paginationDock_"] {
+  background: var(--chino-glass-strong) !important;
+  border-top: 1px solid var(--chino-border-soft) !important;
 }
 
 /* Friends / Home Columns */
@@ -545,11 +583,66 @@ code.inline {
 [class*="autocomplete_"],
 [class*="popoutContainer_"],
 [class*="contentWrapper_"],
-[class*="quickswitcher_"] {
+[class*="quickswitcher_"],
+[class*="container_"][class*="scrollerBase_"][role="listbox"],
+[class*="datePickerContainer_"][class*="scrollerBase_"],
+[class*="popout_"][class*="scrollerBase_"][role="listbox"],
+[class*="suggestions_"]:has([class*="suggestionsList_"]),
+[class*="listbox_"]:has([role="option"]),
+[class*="messagesPopoutWrap_"],
+[class*="rolePopout_"],
+[class*="attachPopout_"],
+[class*="noiseCancellationPopout_"],
+[class*="addGamePopout_"],
+[class*="contentWarningPopout_"] {
+  --background-base-lowest: var(--chino-panel-solid) !important;
+  --background-base-lower: var(--chino-panel-solid) !important;
+  --background-surface-high: var(--chino-panel-elevated) !important;
+  --background-surface-higher: var(--chino-surface-higher) !important;
   background: var(--chino-glass-popout) !important;
   border: 1px solid var(--chino-border) !important;
   border-radius: 16px !important;
   box-shadow: 0 18px 48px var(--chino-shadow-color) !important;
+}
+
+[class*="focusLock_"] > [class*="root_"]:not([class*="user-profile"]) {
+  --background-base-lowest: var(--chino-panel-solid) !important;
+  --background-base-lower: var(--chino-panel-solid) !important;
+  --background-surface-high: var(--chino-panel-elevated) !important;
+  --background-surface-higher: var(--chino-surface-higher) !important;
+  border-color: var(--chino-border) !important;
+  box-shadow: 0 18px 48px var(--chino-shadow-color) !important;
+}
+
+/* Search Filters & DatePicker Popout Polish */
+[class*="container_"][class*="scrollerBase_"][role="listbox"] [class*="groupHeader_"] > * {
+  color: var(--chino-sapphire) !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.2px !important;
+}
+
+[class*="container_"][class*="scrollerBase_"][role="listbox"] [class*="divider_"] {
+  background-color: var(--chino-border-soft) !important;
+}
+
+[class*="container_"][class*="scrollerBase_"][role="listbox"] [class*="itemContainer_"] {
+  border-radius: 10px !important;
+  transition: background-color 0.12s ease !important;
+}
+
+[class*="container_"][class*="scrollerBase_"][role="listbox"] [class*="itemContainer_"]:hover,
+[class*="container_"][class*="scrollerBase_"][role="listbox"] [class*="itemContainer_"][aria-selected="true"] {
+  background: linear-gradient(90deg, var(--chino-accent-soft), var(--chino-lavender-tint)) !important;
+}
+
+[class*="datePickerContainer_"] [class*="calendarPicker_"] .react-datepicker,
+[class*="datePickerContainer_"] [class*="calendarPicker_"] .react-datepicker__header {
+  background-color: transparent !important;
+  border-color: var(--chino-border-soft) !important;
+}
+
+[class*="datePickerContainer_"] [class*="calendarPicker_"] .react-datepicker {
+  border: none !important;
 }
 
 [class*="standardSidebarView_"],
@@ -845,6 +938,8 @@ LATTE_VARS_TEMPLATE = r"""
   --background-surface-higher: var(--chino-reaction-bg) !important;
   --background-surface-highest: var(--chino-reaction-bg) !important;
   --background-floating: var(--chino-glass-popout) !important;
+  --modal-background: var(--chino-glass-popout) !important;
+  --modal-footer-background: var(--chino-panel-solid) !important;
   --background-primary: transparent !important;
   --background-secondary: transparent !important;
   --background-secondary-alt: transparent !important;
@@ -939,6 +1034,7 @@ def extract_catppuccin_latte_vars() -> str:
                     "--background-surface-high", "--background-surface-higher", "--background-surface-highest",
                     "--background-primary", "--background-secondary", "--background-secondary-alt",
                     "--background-tertiary", "--chat-background-default", "--home-background",
+                    "--modal-background", "--modal-footer-background",
                 ):
                     continue
                 if "!important" not in v:
@@ -952,10 +1048,14 @@ def configure_plugins() -> None:
     if not SETTINGS_FILE.exists():
         return
     data = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
-    themes = []
-    if CATPPUCCIN_CSS.exists():
-        themes.append("catppuccin-mocha-sapphire.theme.css")
-    themes.append("chino-rabbit-house.theme.css")
+    existing_themes = data.get("enabledThemes", [])
+    if any("chino-rabbit-house" in t for t in existing_themes):
+        themes = existing_themes
+    else:
+        themes = []
+        if CATPPUCCIN_CSS.exists():
+            themes.append("catppuccin-mocha-sapphire.theme.css")
+        themes.append("chino-rabbit-house.theme.css")
     data["enabledThemes"] = themes
     data["useQuickCss"] = True
 

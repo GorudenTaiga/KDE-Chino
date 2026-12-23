@@ -10,11 +10,15 @@ import shutil
 import subprocess
 from pathlib import Path
 
-WP_MOCHA = Path.home() / "Pictures/Wallpapers/chino-kafuu-mocha-16x10.png"
-WP_LATTE = Path.home() / "Pictures/Wallpapers/chino-kafuu-2k.png"
-SPRITES_DIR = Path.home() / "Pictures/Chino-Sprites"
+NEWTAB_SRC = Path(__file__).resolve().parent / "newtab"
+REPO_DIR = NEWTAB_SRC.parent.parent.parent
+_PIC_WP_M = Path.home() / "Pictures/Wallpapers/chino-kafuu-mocha-16x10.png"
+_PIC_WP_L = Path.home() / "Pictures/Wallpapers/chino-kafuu-2k.png"
+_PIC_SPR = Path.home() / "Pictures/Chino-Sprites"
+WP_MOCHA = _PIC_WP_M if _PIC_WP_M.is_file() else (REPO_DIR / "assets/wallpapers/chino-kafuu-mocha-16x10.png")
+WP_LATTE = _PIC_WP_L if _PIC_WP_L.is_file() else (REPO_DIR / "assets/wallpapers/chino-kafuu-2k.png")
+SPRITES_DIR = _PIC_SPR if _PIC_SPR.is_dir() else (REPO_DIR / "assets/chino-sprites")
 AVATAR_SRC = SPRITES_DIR / "chino_2025_maid.png"
-NEWTAB_SRC = Path.home() / "Projects/arch-setup/configs/chromium/newtab"
 NEWTAB_OUT = Path.home() / ".local/share/chino-chromium-newtab"
 OUT_ROOT = Path.home() / ".local/share/chino-chromium-themes"
 

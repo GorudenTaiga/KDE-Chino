@@ -19,7 +19,7 @@ import uuid
 from pathlib import Path
 
 HOME = Path.home()
-SETUP_DIR = HOME / "Projects/arch-setup"
+SETUP_DIR = Path(__file__).resolve().parent
 BIN_SRC = SETUP_DIR / "bin"
 BIN_DST = HOME / ".local/bin"
 CFG_SRC = SETUP_DIR / "configs"

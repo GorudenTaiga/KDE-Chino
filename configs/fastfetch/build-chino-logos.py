@@ -9,8 +9,11 @@ import sys
 import tempfile
 from pathlib import Path
 
-SRC_SPRITE = Path.home() / "Pictures/Chino-Sprites/chino_2020_regene.png"
-OUT_DIR = Path.home() / "Projects/arch-setup/configs/fastfetch"
+OUT_DIR = Path(__file__).resolve().parent
+REPO_DIR = OUT_DIR.parent.parent
+_PIC_SPRITE = Path.home() / "Pictures/Chino-Sprites/chino_2020_regene.png"
+_REPO_SPRITE = REPO_DIR / "assets/chino-sprites/chino_2020_regene.png"
+SRC_SPRITE = _PIC_SPRITE if _PIC_SPRITE.is_file() else _REPO_SPRITE
 
 # Typographic density ramp (dark/edges -> midtones -> highlights)
 RAMP_DARK = "@#%&$WM"

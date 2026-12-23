@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-SRC="$HOME/Projects/arch-setup/sddm/chino-rabbit-house"
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SRC="$DIR/sddm/chino-rabbit-house"
 DST="/usr/share/sddm/themes/chino-rabbit-house"
 
 if [ ! -f "$SRC/Main.qml" ]; then
