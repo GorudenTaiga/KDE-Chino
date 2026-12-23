@@ -198,9 +198,9 @@ def cmd_install(args) -> int:
     def chino(*words):
         return lambda: subprocess.run([sys.executable, __file__, *words, *(["--yes"] if args.yes else [])]).returncode == 0
 
-    step("file", lambda: subprocess.run([sys.executable, __file__, "apply", "--yes", "--only", "files"]).returncode == 0)
+    step("file", chino("apply", "--only", "files"))
     if KDE_JSON.is_file():
-        step("pengaturan KDE", lambda: subprocess.run([sys.executable, __file__, "apply", "--yes", "--only", "kde"]).returncode == 0)
+        step("pengaturan KDE", chino("apply", "--only", "kde"))
     panels = PLASMA_JSON.is_file() and (HOME / ".config" / layout.APPLETS).is_file()
     if panels:
         step("susunan panel", chino("layout", "apply", "--reset"))
@@ -276,19 +276,25 @@ def cmd_sync(args) -> int:
     m = manifest.load(REPO)
     entries = files.resolve_new(m, HOME, args.path) if args.path else m.entries(HOME) + m.extras(HOME)
     backup = backup_dir()
-    changed = files.sync(entries, REPO, backup)
-    if not args.path and KDE_JSON.is_file() and kde.diff(kde.load(KDE_JSON, HOME)):
-        files.save_backup(KDE_JSON, REPO, backup / "repo")
-        for c in kde.sync(KDE_JSON, HOME):
-            print(f"  {c.item}")
-        changed.append(KDE_JSON)
+    settings, extra = [], {}
+    if not args.path and KDE_JSON.is_file():
+        settings, text = kde.collect(KDE_JSON, HOME)
+        if settings:
+            extra[KDE_JSON] = text
     if not args.path and (HOME / ".config" / layout.APPLETS).is_file():
-        text = json.dumps(layout.export(HOME), indent=2, ensure_ascii=False) + "\n"
-        if not PLASMA_JSON.is_file() or PLASMA_JSON.read_text() != text:
-            if PLASMA_JSON.is_file():
-                files.save_backup(PLASMA_JSON, REPO, backup / "repo")
-            files.write(PLASMA_JSON, text.encode(), False)
-            changed.append(PLASMA_JSON)
+        text = (json.dumps(layout.export(HOME), indent=2, ensure_ascii=False) + "\n").encode()
+        if not PLASMA_JSON.is_file() or PLASMA_JSON.read_bytes() != text:
+            extra[PLASMA_JSON] = text
+    if extra:
+        files.refuse_secrets(REPO, extra)  # sebelum file lain disimpan
+    changed = files.sync(entries, REPO, backup)
+    for path, text in extra.items():
+        if path.is_file():
+            files.save_backup(path, REPO, backup / "repo")
+        files.write(path, text, False)
+        changed.append(path)
+    for c in settings:
+        print(f"  {c.item}")
     for path in changed:
         print(f"  disimpan  {path.relative_to(REPO)}")
     if not args.path:

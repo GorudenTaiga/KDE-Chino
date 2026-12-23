@@ -165,6 +165,29 @@ class LayoutTest(unittest.TestCase):
         self.assertTrue(any("kickoff" in m and "dibiarkan" in m for m in messages), messages)
         self.assertEqual(self.text(fresh).count("plugin=org.kde.plasma.icontasks"), 1)
 
+    def test_same_kind_of_widget_added_by_user_is_not_overwritten(self):
+        data = layout.export(self.home)
+        path = self.home / ".config" / layout.APPLETS
+        mine = ("\n[Containments][29][Applets][90]\nimmutability=1\nplugin=org.kde.plasma.icontasks\n"
+                "\n[Containments][29][Applets][90][Configuration][General]\nlaunchers=applications:punyaku.desktop\n")
+        path.write_text(self.text(self.home).replace("AppletOrder=31;30", "AppletOrder=90;31;30") + mine)
+        self.assertFalse(layout.plan(data, self.home).changed)
+        # Isi repo berubah: yang paling mirip yang diperbarui, bukan milik pengguna.
+        data["panels"][0]["widgets"][1]["config"]["General"]["showOnlyCurrentScreen"] = "true"
+        layout.apply(data, self.home, self.home / "cadangan")
+        ini = layout.Ini.parse(self.text(self.home))
+        group = ("Containments", "29", "Applets", "%s", "Configuration", "General")
+        self.assertEqual(ini[tuple(x % "90" if "%" in x else x for x in group)], {"launchers": "applications:punyaku.desktop"})
+        self.assertEqual(ini[tuple(x % "30" if "%" in x else x for x in group)]["showOnlyCurrentScreen"], "true")
+
+    def test_unusual_line_separators_in_note(self):
+        path = self.home / ".config" / layout.APPLETS
+        path.write_text(self.text(self.home).replace("rahasia saya", "satu\u2028dua\x85tiga"))
+        data = layout.export(self.home)
+        data["desktops"][0]["widgets"][0]["geometry"] = [0, 0, 160, 160]
+        layout.apply(data, self.home, self.home / "cadangan")
+        self.assertIn("noteText=satu\u2028dua\x85tiga\n", self.text(self.home))
+
     def test_note_text_survives_reset(self):
         data = layout.export(self.home)
         data["desktops"][0]["widgets"][1]["geometry"] = [1, 2, 300, 400]

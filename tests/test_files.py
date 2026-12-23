@@ -72,7 +72,7 @@ class FilesTest(unittest.TestCase):
         self.put(self.repo / "assets/wallpapers/satu.png", "png")
         self.put(self.repo / "assets/icon.svg", "<svg/>")
         self.put(self.repo / "manifest.toml", MANIFEST)
-        self.put(self.repo / ".gitignore", "*token*\n")
+        self.put(self.repo / ".gitignore", (ROOT / ".gitignore").read_text())
         shutil.copy2(ROOT / "chino", self.repo / "chino")
         shutil.copytree(ROOT / "chinolib", self.repo / "chinolib", ignore=shutil.ignore_patterns("__pycache__"))
         for cmd in (["init", "-q"], ["add", "-A"],
@@ -192,6 +192,29 @@ class FilesTest(unittest.TestCase):
         self.put(self.home / ".zshrc", "milik saya\n", 0o600)
         self.apply()
         self.assertEqual((self.home / ".zshrc").stat().st_mode & 0o777, 0o600)
+
+    def test_secret_in_widget_or_kde_setting_is_refused(self):
+        rng = random.Random(1)
+        key = "AKIA" + "".join(rng.choices(string.ascii_uppercase + "234567", k=16))
+        panel = ("[Containments][1]\nactivityId=a\nlastScreen=0\nlocation=0\nplugin=org.kde.plasma.folder\n\n"
+                 "[Containments][1][Applets][2]\nplugin=widget.lain\n\n"
+                 "[Containments][1][Applets][2][Configuration][General]\nserverPassword=abc\nurl=%s\n")
+        conf = self.home / ".config/plasma-org.kde.plasma.desktop-appletsrc"
+        self.apply()
+        self.put(self.repo / "layout/plasma.json", '{"desktops": [], "panels": []}')
+        self.put(conf, panel % f"https://x/?aws={key}")
+        self.put(self.home / ".zshrc", "export LAIN=1\n")
+        before = self.repo_status()
+        r = self.chino("sync")
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("layout/plasma.json", r.stderr)
+        self.assertNotIn(key, r.stdout + r.stderr)
+        self.assertEqual(self.repo_status(), before)
+        self.put(conf, panel % "https://x/")
+        self.ok("sync")
+        saved = (self.repo / "layout/plasma.json").read_text()
+        self.assertIn("https://x/", saved)
+        self.assertNotIn("serverPassword", saved)
 
     def test_layout_in_apply_and_sync(self):
         conf = self.home / ".config/plasma-org.kde.plasma.desktop-appletsrc"
@@ -317,8 +340,9 @@ class FilesTest(unittest.TestCase):
 
     def test_sync_refuses_bad_paths(self):
         self.put(self.home / ".config/chino/bridge-token", "x")
+        self.put(self.home / ".config/chino/restic-password", "x")
         self.put(self.tmp / "luar.txt", "x")
-        for path in (self.home / ".config/chino/bridge-token", self.tmp / "luar.txt", self.home / "tidak-ada"):
+        for path in (self.home / ".config/chino/restic-password", self.home / ".config/chino/bridge-token", self.tmp / "luar.txt", self.home / "tidak-ada"):
             with self.subTest(path=path.name):
                 r = self.chino("sync", str(path))
                 self.assertEqual(r.returncode, 1)

@@ -122,6 +122,7 @@ Widget buatan orang lain dan lisensinya ada di [`docs/pihak-ketiga.md`](docs/pih
 
 ### 1. Laptop baru (Arch Linux)
 ```bash
+sudo pacman -Syu --needed git python
 git clone https://github.com/GorudenTaiga/KDE-Chino.git ~/Projects/KDE-Chino
 cd ~/Projects/KDE-Chino
 ./chino install                    # atau: ./chino install --tanpa nvidia,aplikasi

@@ -58,7 +58,9 @@ def apply(changes: list, services: list[str], boot: list[str], user: str, root: 
     if any("/systemd/" in name for name in changed):
         _sudo("systemctl", "daemon-reload")
     for name in sorted(changed & set(RELOAD)):
-        _sudo(*RELOAD[name])
+        # Ollama tidak terpasang jika kelompok paket nvidia dilewati.
+        if RELOAD[name][0] != "systemctl" or unit(RELOAD[name][-1]).get("LoadState") == "loaded":
+            _sudo(*RELOAD[name])
     if ZRAM in changed:
         # Mengganti ukuran sekarang berarti mematikan swap saat laptop dipakai.
         notes.append("Ukuran zram yang baru berlaku setelah reboot.")

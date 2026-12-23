@@ -41,6 +41,17 @@ class KdeTest(unittest.TestCase):
         self.assertIn("[Greeter][Wallpaper][org.kde.image][General]\n", text)
         self.assertIn(f"Image=file://{self.home}/a b.png\n", text)
 
+    def test_silent_write_failure_is_reported(self):
+        """kwriteconfig6 tidak melapor saat disk penuh."""
+        fake = self.home / "bin/kwriteconfig6"
+        fake.parent.mkdir()
+        fake.write_text("#!/bin/sh\nexit 0\n")
+        fake.chmod(0o755)
+        items = self.items(["kwinrc", ["Plugins"], "x", "true"])
+        with mock.patch.dict(os.environ, {"PATH": f"{fake.parent}:{os.environ['PATH']}"}):
+            with self.assertRaisesRegex(kde.ChinoError, "kwinrc.*x"):
+                kde.apply(kde.diff(items), self.home / "cadangan", self.home)
+
     def test_other_keys_untouched(self):
         (self.config / "kwinrc").write_text("[Plugins]\nlain=1\n\n[Milik Saya]\na=b\n")
         self.apply(self.items(["kwinrc", ["Plugins"], "blurEnabled", "false"]))
@@ -68,9 +79,11 @@ class KdeTest(unittest.TestCase):
         items = self.items(["kwinrc", ["Plugins"], "blurEnabled", "true"], ["kwinrc", ["A"], "path", "@HOME@/x"],
                            ["kwinrc", ["A"], "hilang", "1"])
         (self.config / "kwinrc").write_text(f"[Plugins]\nblurEnabled=false\n[A]\npath={self.home}/y\n")
-        self.assertEqual(len(kde.sync(self.json, self.home)), 3)
+        changes, text = kde.collect(self.json, self.home)
+        self.assertEqual(len(changes), 3)
+        self.json.write_bytes(text)
         self.assertEqual([i["value"] for i in json.loads(self.json.read_text())], ["false", "@HOME@/y", None])
-        self.assertEqual(kde.sync(self.json, self.home), [])
+        self.assertEqual(kde.collect(self.json, self.home), ([], text))
 
     def test_repo_settings_apply_cleanly(self):
         items = kde.load(ROOT / "layout/kde.json", self.home)

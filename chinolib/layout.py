@@ -4,6 +4,7 @@ Script Plasma di desktop yang berjalan sengaja tidak dipakai: Plasma 6.8 crash s
 ukuran panel di monitor yang sedang tidak terhubung.
 """
 import copy
+import re
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -20,6 +21,7 @@ ROOT = "Containments"
 IGNORED_KEYS = {"popupHeight", "popupWidth", "LastVideo", "LastVideoPosition", "DarkLightScheduleState",
                 "panelWidgets", "pluginFound", "globalSettings", "noteText", "favoritesPortedToKAstats"}
 IGNORED_GROUPS = {"ConfigDialog"}
+SECRET_KEY = re.compile(r"token|secret|passw|api_?key", re.I)
 # Ditulis oleh chino-theme.
 _GLASS = {"bgColor", "surfaceColor", "inputBgColor", "borderColor", "accentColor", "textColor", "subtextColor",
           "dimColor", "weekendColor", "userBubbleTextColor"}
@@ -37,7 +39,7 @@ class Ini(dict):
     @classmethod
     def parse(cls, text: str) -> "Ini":
         ini, group = cls(), None
-        for line in text.splitlines():
+        for line in text.split("\n"):  # splitlines() juga memotong di U+2028, yang boleh ada di dalam nilai
             if line.startswith("["):
                 group = ini.setdefault(tuple(line.strip()[1:-1].split("][")), {})
             elif "=" in line and group is not None:
@@ -61,7 +63,7 @@ class Ini(dict):
 
 
 def _ignored(plugin: str, group: tuple, key: str) -> bool:
-    return key in IGNORED_KEYS or key in THEME_KEYS.get(plugin, ()) or bool(IGNORED_GROUPS & set(group))
+    return key in IGNORED_KEYS or key in THEME_KEYS.get(plugin, ()) or bool(IGNORED_GROUPS & set(group) or SECRET_KEY.search(key))
 
 
 def _config(ini: Ini, prefix: tuple, plugin: str, home: str) -> dict:
@@ -181,16 +183,37 @@ def plan(data: dict, home: Path, reset: bool = False) -> Plan:
                     changed = True
         return changed
 
-    def set_widgets(cid, wanted, where):
-        old = _applets(ini, cid)
+    def match(cid, old, wanted):
+        """{urutan di repo: nomor widget}. Yang isinya sama didahulukan, lalu yang paling mirip,
+        supaya widget sejenis milik pengguna tidak tertimpa."""
         spare = defaultdict(list)
         for aid in old:
             spare[_plugin(ini, cid, aid)].append(aid)
+        boxes = _geometries(ini[(ROOT, cid)].get("ItemGeometriesHorizontal", ""))
+
+        def differences(w, aid):
+            have = _config(ini, (ROOT, cid, "Applets", aid, "Configuration"), w["plugin"], str(home))
+            pairs = [{(g, k, v) for g, kv in c.items() for k, v in kv.items()} for c in (have, w["config"])]
+            box = [int(float(n)) for n in boxes.get(f"Applet-{aid}", "").split(",") if n][:4]
+            return len(pairs[0] ^ pairs[1]) + ("geometry" in w and box != w["geometry"][:4])
+
+        found = {}
+        for limit in (0, float("inf")):
+            for i, w in enumerate(wanted):
+                near = [a for a in spare[w["plugin"]] if differences(w, a) <= limit]
+                if i not in found and near:
+                    found[i] = min(near, key=lambda a: differences(w, a))
+                    spare[w["plugin"]].remove(found[i])
+        return found
+
+    def set_widgets(cid, wanted, where):
+        old = _applets(ini, cid)
+        matched = match(cid, old, wanted)
         ids = []
-        for w in wanted:
+        for i, w in enumerate(wanted):
             name = w["plugin"]
-            new = not spare[name]
-            aid = new_id() if new else spare[name].pop(0)
+            new = i not in matched
+            aid = new_id() if new else matched[i]
             ids.append(aid)
             if new:
                 ini[(ROOT, cid, "Applets", aid)] = {"immutability": "1", "plugin": name}

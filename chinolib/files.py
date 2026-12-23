@@ -130,7 +130,7 @@ def git_ignored(repo: Path, paths: list[Path]) -> list[Path]:
     return [Path(p) for p in r.stdout.split("\0") if p]
 
 
-def _refuse_secrets(repo: Path, data: dict[Entry, bytes]) -> None:
+def refuse_secrets(repo: Path, data: dict[Path, bytes]) -> None:
     if not shutil.which("gitleaks"):
         raise ChinoError("gitleaks belum terpasang, jadi file belum bisa diperiksa dari kunci rahasia")
     with tempfile.TemporaryDirectory() as tmp:
@@ -162,7 +162,7 @@ def sync(entries: list[Entry], repo: Path, backup: Path) -> list[Path]:
     if bad := git_ignored(repo, list(data)):
         raise ChinoError("diabaikan oleh .gitignore, jadi tidak disimpan: "
                          + ", ".join(str(p.relative_to(repo)) for p in bad))
-    _refuse_secrets(repo, data)
+    refuse_secrets(repo, data)
     for src, content in data.items():
         try:
             if src.exists():

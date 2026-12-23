@@ -11,6 +11,7 @@ repos/
 providers.env
 *secret*
 *token*
+*password*
 *credentials*
 *.key
 *.pem

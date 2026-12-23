@@ -76,10 +76,13 @@ def apply(changes: list[KdeChange], backup: Path, home: Path) -> None:
     for c in changes:
         value = ["--delete", ""] if c.item.value is None else ["--", c.item.value]
         _run("kwriteconfig6", *_args(c.item), *value)
+    # kwriteconfig6 tidak melapor jika gagal menulis, misalnya saat disk penuh.
+    if left := diff([c.item for c in changes]):
+        raise ChinoError("pengaturan KDE ini tidak tersimpan (disk penuh?): " + ", ".join(str(c.item) for c in left))
 
 
-def sync(path: Path, home: Path) -> list[KdeChange]:
-    """Tulis nilai yang aktif ke kde.json. Mengembalikan yang berubah."""
+def collect(path: Path, home: Path) -> tuple[list[KdeChange], bytes]:
+    """Yang berubah di laptop, dan isi baru untuk kde.json."""
     changes = diff(load(path, home))
     live = {(c.item.file, c.item.group, c.item.key): c.current for c in changes}
     rows = json.loads(path.read_text())
@@ -87,11 +90,5 @@ def sync(path: Path, home: Path) -> list[KdeChange]:
         key = (r["file"], tuple(r["group"]), r["key"])
         if key in live:
             r["value"] = None if live[key] is None else live[key].replace(str(home), "@HOME@")
-    if changes:
-        dump(path, rows)
-    return changes
-
-
-def dump(path: Path, rows: list[dict]) -> None:
     lines = ",\n".join("  " + json.dumps(r, ensure_ascii=False) for r in rows)
-    files.write(path, f"[\n{lines}\n]\n".encode(), False)
+    return changes, f"[\n{lines}\n]\n".encode()

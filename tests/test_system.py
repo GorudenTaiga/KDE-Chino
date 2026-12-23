@@ -10,8 +10,9 @@ ROOT = Path(__file__).resolve().parent.parent
 SERVICE = """#!/bin/sh
 echo "systemctl $*" >> "$LOG"
 case "$*" in
+  *try-restart*ollama*) exit 5;;
   *show*) for a; do last=$a; done
-     case "$last" in tidak-ada*) echo LoadState=not-found; exit;; esac
+     case "$last" in tidak-ada*|ollama) echo LoadState=not-found; exit;; esac
      case "$last" in saat-boot*) echo LoadState=loaded; echo UnitFileState=disabled; echo ActiveState=inactive; exit;; esac
      echo LoadState=loaded; echo UnitFileState=enabled; echo ConditionResult=yes
      if [ "$last" = "$DOWN" ] ; then echo ActiveState=failed; else echo ActiveState=active; fi;;
@@ -84,6 +85,12 @@ class SystemTest(unittest.TestCase):
         self.assertIn("reboot", out)
         self.assertIn("tidak-ada", out)
 
+    def test_system_without_ollama_reaches_the_end(self):
+        self.put("system/etc/systemd/system/ollama.service.d/override.conf", "x\n")
+        code, out = self.chino("system", "--yes")
+        self.assertEqual(code, 0, out)
+        self.assertIn("enable saat-boot", self.log.read_text())
+
     def test_login_screen_is_enabled_but_not_started(self):
         code, out = self.chino("system", "--yes")
         self.assertEqual(code, 0, out)
@@ -127,6 +134,13 @@ class SystemTest(unittest.TestCase):
         code, out = self.chino("apply", "--yes")
         self.assertEqual(code, 0, out)
         self.assertIn("systemctl --user daemon-reload && systemctl --user restart satu.service", out)
+
+    def test_install_asks_before_overwriting(self):
+        (self.home / ".config").mkdir()
+        (self.home / ".config/a").write_text("suntingan saya\n")
+        code, out = self.chino("install", answer="y\n")
+        self.assertEqual((self.home / ".config/a").read_text(), "suntingan saya\n", out)
+        self.assertIn("Terapkan?", out)
 
     def test_install_dry_run_changes_nothing(self):
         code, out = self.chino("install", "--dry-run")
