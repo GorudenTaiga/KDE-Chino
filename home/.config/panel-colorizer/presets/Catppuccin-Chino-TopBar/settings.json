@@ -8,7 +8,7 @@
           "enabled": true,
           "lightnessValue": 0.5,
           "saturationValue": 0.5,
-          "alpha": 0.85,
+          "alpha": 0.55,
           "systemColor": "backgroundColor",
           "systemColorSet": "Window",
           "custom": "#1e1e2e",
@@ -115,7 +115,7 @@
           }
         },
         "border": {
-          "enabled": true,
+          "enabled": false,
           "customSides": false,
           "custom": {
             "widths": {
@@ -1505,9 +1505,9 @@
     "widgets": {
       "normal": {
         "enabled": true,
-        "blurBehind": true,
+        "blurBehind": false,
         "backgroundColor": {
-          "enabled": true,
+          "enabled": false,
           "lightnessValue": 0.5,
           "saturationValue": 0.5,
           "alpha": 0.56,
@@ -1569,7 +1569,7 @@
           "alpha": 1,
           "systemColor": "highlightColor",
           "systemColorSet": "Window",
-          "custom": "#222222",
+          "custom": "#cdd6f4",
           "list": [
             "#ED8796",
             "#A6DA95",
@@ -1587,7 +1587,7 @@
             "interval": 3000,
             "smoothing": 800
           },
-          "sourceType": 1
+          "sourceType": 0
         },
         "radius": {
           "enabled": true,
@@ -1609,7 +1609,7 @@
         },
         "spacing": 4,
         "border": {
-          "enabled": true,
+          "enabled": false,
           "customSides": false,
           "custom": {
             "widths": {
@@ -1668,7 +1668,7 @@
         },
         "shadow": {
           "background": {
-            "enabled": true,
+            "enabled": false,
             "color": {
               "lightnessValue": 0.5,
               "saturationValue": 0.5,
@@ -2118,17 +2118,16 @@
         }
       },
       "hovered": {
-        "enabled": false,
+        "enabled": true,
         "blurBehind": false,
-        "backgroundClipping": false,
         "backgroundColor": {
-          "enabled": false,
+          "enabled": true,
           "lightnessValue": 0.5,
           "saturationValue": 0.5,
-          "alpha": 1,
-          "systemColor": "backgroundColor",
-          "systemColorSet": "View",
-          "custom": "#013eff",
+          "alpha": 0.12,
+          "systemColor": "highlightColor",
+          "systemColorSet": "Window",
+          "custom": "#cdd6f4",
           "list": [
             "#ED8796",
             "#A6DA95",
@@ -2146,7 +2145,7 @@
             "interval": 3000,
             "smoothing": 800
           },
-          "sourceType": 1,
+          "sourceType": 0,
           "gradient": {
             "stops": [
               {
@@ -2178,13 +2177,13 @@
           }
         },
         "foregroundColor": {
-          "enabled": false,
-          "lightnessValue": 0.5,
+          "enabled": true,
+          "lightnessValue": 0.3,
           "saturationValue": 0.5,
           "alpha": 1,
           "systemColor": "highlightColor",
-          "systemColorSet": "View",
-          "custom": "#fc0000",
+          "systemColorSet": "Window",
+          "custom": "#cdd6f4",
           "list": [
             "#ED8796",
             "#A6DA95",
@@ -2194,7 +2193,7 @@
             "#8BD5CA",
             "#f5a97f"
           ],
-          "followColor": 0,
+          "followColor": 1,
           "saturationEnabled": false,
           "lightnessEnabled": false,
           "animation": {
@@ -2202,24 +2201,24 @@
             "interval": 3000,
             "smoothing": 800
           },
-          "sourceType": 1
+          "sourceType": 0
         },
         "radius": {
-          "enabled": false,
+          "enabled": true,
           "corner": {
-            "topLeft": 5,
-            "topRight": 5,
-            "bottomRight": 5,
-            "bottomLeft": 5
+            "topLeft": 10,
+            "topRight": 10,
+            "bottomRight": 10,
+            "bottomLeft": 10
           }
         },
         "margin": {
-          "enabled": false,
+          "enabled": true,
           "side": {
             "right": 0,
             "left": 0,
-            "top": 0,
-            "bottom": 0
+            "top": 4,
+            "bottom": 4
           }
         },
         "spacing": 4,
@@ -2252,14 +2251,14 @@
               }
             }
           },
-          "width": 0,
+          "width": 1,
           "color": {
             "lightnessValue": 0.5,
             "saturationValue": 0.5,
-            "alpha": 1,
-            "systemColor": "highlightColor",
-            "systemColorSet": "View",
-            "custom": "#ff6c06",
+            "alpha": 0.34,
+            "systemColor": "backgroundColor",
+            "systemColorSet": "Window",
+            "custom": "#f5c2e7",
             "list": [
               "#ED8796",
               "#A6DA95",
@@ -2277,65 +2276,7 @@
               "interval": 3000,
               "smoothing": 800
             },
-            "sourceType": 1,
-            "enabled": true
-          }
-        },
-        "borderSecondary": {
-          "enabled": false,
-          "customSides": false,
-          "custom": {
-            "widths": {
-              "left": 0,
-              "bottom": 3,
-              "right": 0,
-              "top": 0
-            },
-            "margin": {
-              "enabled": false,
-              "side": {
-                "right": 0,
-                "left": 0,
-                "top": 0,
-                "bottom": 0
-              }
-            },
-            "radius": {
-              "enabled": false,
-              "corner": {
-                "topLeft": 5,
-                "topRight": 5,
-                "bottomRight": 5,
-                "bottomLeft": 5
-              }
-            }
-          },
-          "width": 0,
-          "color": {
-            "lightnessValue": 0.5,
-            "saturationValue": 0.5,
-            "alpha": 1,
-            "systemColor": "highlightColor",
-            "systemColorSet": "View",
-            "custom": "#ff6c06",
-            "list": [
-              "#ED8796",
-              "#A6DA95",
-              "#EED49F",
-              "#8AADF4",
-              "#F5BDE6",
-              "#8BD5CA",
-              "#f5a97f"
-            ],
-            "followColor": 0,
-            "saturationEnabled": false,
-            "lightnessEnabled": false,
-            "animation": {
-              "enabled": false,
-              "interval": 3000,
-              "smoothing": 800
-            },
-            "sourceType": 1,
+            "sourceType": 0,
             "enabled": true
           }
         },
@@ -2405,6 +2346,65 @@
             "size": 5,
             "xOffset": 0,
             "yOffset": 0
+          }
+        },
+        "backgroundClipping": false,
+        "borderSecondary": {
+          "enabled": false,
+          "customSides": false,
+          "custom": {
+            "widths": {
+              "left": 0,
+              "bottom": 3,
+              "right": 0,
+              "top": 0
+            },
+            "margin": {
+              "enabled": false,
+              "side": {
+                "right": 0,
+                "left": 0,
+                "top": 0,
+                "bottom": 0
+              }
+            },
+            "radius": {
+              "enabled": false,
+              "corner": {
+                "topLeft": 5,
+                "topRight": 5,
+                "bottomRight": 5,
+                "bottomLeft": 5
+              }
+            }
+          },
+          "width": 0,
+          "color": {
+            "lightnessValue": 0.5,
+            "saturationValue": 0.5,
+            "alpha": 1,
+            "systemColor": "highlightColor",
+            "systemColorSet": "View",
+            "custom": "#ff6c06",
+            "list": [
+              "#ED8796",
+              "#A6DA95",
+              "#EED49F",
+              "#8AADF4",
+              "#F5BDE6",
+              "#8BD5CA",
+              "#f5a97f"
+            ],
+            "followColor": 0,
+            "saturationEnabled": false,
+            "lightnessEnabled": false,
+            "animation": {
+              "enabled": false,
+              "interval": 3000,
+              "smoothing": 800
+            },
+            "sourceType": 1,
+            "enabled": true
           }
         },
         "opacity": 1,
@@ -2732,17 +2732,16 @@
         }
       },
       "expanded": {
-        "enabled": false,
+        "enabled": true,
         "blurBehind": false,
-        "backgroundClipping": false,
         "backgroundColor": {
-          "enabled": false,
+          "enabled": true,
           "lightnessValue": 0.5,
           "saturationValue": 0.5,
-          "alpha": 1,
-          "systemColor": "backgroundColor",
-          "systemColorSet": "View",
-          "custom": "#013eff",
+          "alpha": 0.18,
+          "systemColor": "highlightColor",
+          "systemColorSet": "Window",
+          "custom": "#cdd6f4",
           "list": [
             "#ED8796",
             "#A6DA95",
@@ -2760,7 +2759,7 @@
             "interval": 3000,
             "smoothing": 800
           },
-          "sourceType": 1,
+          "sourceType": 0,
           "gradient": {
             "stops": [
               {
@@ -2792,13 +2791,13 @@
           }
         },
         "foregroundColor": {
-          "enabled": false,
-          "lightnessValue": 0.5,
+          "enabled": true,
+          "lightnessValue": 0.3,
           "saturationValue": 0.5,
           "alpha": 1,
           "systemColor": "highlightColor",
-          "systemColorSet": "View",
-          "custom": "#fc0000",
+          "systemColorSet": "Window",
+          "custom": "#cdd6f4",
           "list": [
             "#ED8796",
             "#A6DA95",
@@ -2808,7 +2807,7 @@
             "#8BD5CA",
             "#f5a97f"
           ],
-          "followColor": 0,
+          "followColor": 1,
           "saturationEnabled": false,
           "lightnessEnabled": false,
           "animation": {
@@ -2816,24 +2815,24 @@
             "interval": 3000,
             "smoothing": 800
           },
-          "sourceType": 1
+          "sourceType": 0
         },
         "radius": {
-          "enabled": false,
+          "enabled": true,
           "corner": {
-            "topLeft": 5,
-            "topRight": 5,
-            "bottomRight": 5,
-            "bottomLeft": 5
+            "topLeft": 10,
+            "topRight": 10,
+            "bottomRight": 10,
+            "bottomLeft": 10
           }
         },
         "margin": {
-          "enabled": false,
+          "enabled": true,
           "side": {
             "right": 0,
             "left": 0,
-            "top": 0,
-            "bottom": 0
+            "top": 4,
+            "bottom": 4
           }
         },
         "spacing": 4,
@@ -2866,14 +2865,14 @@
               }
             }
           },
-          "width": 0,
+          "width": 1,
           "color": {
             "lightnessValue": 0.5,
             "saturationValue": 0.5,
-            "alpha": 1,
-            "systemColor": "highlightColor",
-            "systemColorSet": "View",
-            "custom": "#ff6c06",
+            "alpha": 0.34,
+            "systemColor": "backgroundColor",
+            "systemColorSet": "Window",
+            "custom": "#f5c2e7",
             "list": [
               "#ED8796",
               "#A6DA95",
@@ -2891,65 +2890,7 @@
               "interval": 3000,
               "smoothing": 800
             },
-            "sourceType": 1,
-            "enabled": true
-          }
-        },
-        "borderSecondary": {
-          "enabled": false,
-          "customSides": false,
-          "custom": {
-            "widths": {
-              "left": 0,
-              "bottom": 3,
-              "right": 0,
-              "top": 0
-            },
-            "margin": {
-              "enabled": false,
-              "side": {
-                "right": 0,
-                "left": 0,
-                "top": 0,
-                "bottom": 0
-              }
-            },
-            "radius": {
-              "enabled": false,
-              "corner": {
-                "topLeft": 5,
-                "topRight": 5,
-                "bottomRight": 5,
-                "bottomLeft": 5
-              }
-            }
-          },
-          "width": 0,
-          "color": {
-            "lightnessValue": 0.5,
-            "saturationValue": 0.5,
-            "alpha": 1,
-            "systemColor": "highlightColor",
-            "systemColorSet": "View",
-            "custom": "#ff6c06",
-            "list": [
-              "#ED8796",
-              "#A6DA95",
-              "#EED49F",
-              "#8AADF4",
-              "#F5BDE6",
-              "#8BD5CA",
-              "#f5a97f"
-            ],
-            "followColor": 0,
-            "saturationEnabled": false,
-            "lightnessEnabled": false,
-            "animation": {
-              "enabled": false,
-              "interval": 3000,
-              "smoothing": 800
-            },
-            "sourceType": 1,
+            "sourceType": 0,
             "enabled": true
           }
         },
@@ -3021,6 +2962,65 @@
             "yOffset": 0
           }
         },
+        "backgroundClipping": false,
+        "borderSecondary": {
+          "enabled": false,
+          "customSides": false,
+          "custom": {
+            "widths": {
+              "left": 0,
+              "bottom": 3,
+              "right": 0,
+              "top": 0
+            },
+            "margin": {
+              "enabled": false,
+              "side": {
+                "right": 0,
+                "left": 0,
+                "top": 0,
+                "bottom": 0
+              }
+            },
+            "radius": {
+              "enabled": false,
+              "corner": {
+                "topLeft": 5,
+                "topRight": 5,
+                "bottomRight": 5,
+                "bottomLeft": 5
+              }
+            }
+          },
+          "width": 0,
+          "color": {
+            "lightnessValue": 0.5,
+            "saturationValue": 0.5,
+            "alpha": 1,
+            "systemColor": "highlightColor",
+            "systemColorSet": "View",
+            "custom": "#ff6c06",
+            "list": [
+              "#ED8796",
+              "#A6DA95",
+              "#EED49F",
+              "#8AADF4",
+              "#F5BDE6",
+              "#8BD5CA",
+              "#f5a97f"
+            ],
+            "followColor": 0,
+            "saturationEnabled": false,
+            "lightnessEnabled": false,
+            "animation": {
+              "enabled": false,
+              "interval": 3000,
+              "smoothing": 800
+            },
+            "sourceType": 1,
+            "enabled": true
+          }
+        },
         "opacity": 1,
         "fontConfig": {
           "enabled": false,
@@ -3044,7 +3044,7 @@
         "enabled": true,
         "blurBehind": false,
         "backgroundColor": {
-          "enabled": true,
+          "enabled": false,
           "lightnessValue": 0.5,
           "saturationValue": 0.5,
           "alpha": 0.35,
@@ -3100,13 +3100,13 @@
           }
         },
         "foregroundColor": {
-          "enabled": false,
+          "enabled": true,
           "lightnessValue": 0.5,
           "saturationValue": 0.5,
           "alpha": 1,
           "systemColor": "textColor",
           "systemColorSet": "Window",
-          "custom": "#fc0000",
+          "custom": "#cdd6f4",
           "list": [
             "#ED8796",
             "#A6DA95",
@@ -3124,7 +3124,7 @@
             "interval": 3000,
             "smoothing": 800
           },
-          "sourceType": 1
+          "sourceType": 0
         },
         "radius": {
           "enabled": true,
@@ -3623,17 +3623,16 @@
         "opacity": 1
       },
       "hovered": {
-        "enabled": false,
+        "enabled": true,
         "blurBehind": false,
-        "backgroundClipping": false,
         "backgroundColor": {
-          "enabled": false,
+          "enabled": true,
           "lightnessValue": 0.5,
           "saturationValue": 0.5,
-          "alpha": 1,
+          "alpha": 0.12,
           "systemColor": "backgroundColor",
-          "systemColorSet": "View",
-          "custom": "#013eff",
+          "systemColorSet": "Header",
+          "custom": "#cdd6f4",
           "list": [
             "#ED8796",
             "#A6DA95",
@@ -3651,7 +3650,7 @@
             "interval": 3000,
             "smoothing": 800
           },
-          "sourceType": 1,
+          "sourceType": 0,
           "gradient": {
             "stops": [
               {
@@ -3683,13 +3682,13 @@
           }
         },
         "foregroundColor": {
-          "enabled": false,
+          "enabled": true,
           "lightnessValue": 0.5,
           "saturationValue": 0.5,
           "alpha": 1,
-          "systemColor": "highlightColor",
-          "systemColorSet": "View",
-          "custom": "#fc0000",
+          "systemColor": "textColor",
+          "systemColorSet": "Window",
+          "custom": "#cdd6f4",
           "list": [
             "#ED8796",
             "#A6DA95",
@@ -3707,85 +3706,27 @@
             "interval": 3000,
             "smoothing": 800
           },
-          "sourceType": 1
+          "sourceType": 0
         },
         "radius": {
-          "enabled": false,
+          "enabled": true,
           "corner": {
-            "topLeft": 5,
-            "topRight": 5,
-            "bottomRight": 5,
-            "bottomLeft": 5
+            "topLeft": 8,
+            "topRight": 8,
+            "bottomRight": 8,
+            "bottomLeft": 8
           }
         },
         "margin": {
-          "enabled": false,
+          "enabled": true,
           "side": {
-            "right": 0,
-            "left": 0,
-            "top": 0,
-            "bottom": 0
+            "right": 2,
+            "left": 2,
+            "top": 4,
+            "bottom": 4
           }
         },
         "border": {
-          "enabled": false,
-          "customSides": false,
-          "custom": {
-            "widths": {
-              "left": 0,
-              "bottom": 3,
-              "right": 0,
-              "top": 0
-            },
-            "margin": {
-              "enabled": false,
-              "side": {
-                "right": 0,
-                "left": 0,
-                "top": 0,
-                "bottom": 0
-              }
-            },
-            "radius": {
-              "enabled": false,
-              "corner": {
-                "topLeft": 5,
-                "topRight": 5,
-                "bottomRight": 5,
-                "bottomLeft": 5
-              }
-            }
-          },
-          "width": 0,
-          "color": {
-            "lightnessValue": 0.5,
-            "saturationValue": 0.5,
-            "alpha": 1,
-            "systemColor": "highlightColor",
-            "systemColorSet": "View",
-            "custom": "#ff6c06",
-            "list": [
-              "#ED8796",
-              "#A6DA95",
-              "#EED49F",
-              "#8AADF4",
-              "#F5BDE6",
-              "#8BD5CA",
-              "#f5a97f"
-            ],
-            "followColor": 0,
-            "saturationEnabled": false,
-            "lightnessEnabled": false,
-            "animation": {
-              "enabled": false,
-              "interval": 3000,
-              "smoothing": 800
-            },
-            "sourceType": 1,
-            "enabled": true
-          }
-        },
-        "borderSecondary": {
           "enabled": false,
           "customSides": false,
           "custom": {
@@ -3909,6 +3850,65 @@
             "size": 5,
             "xOffset": 0,
             "yOffset": 0
+          }
+        },
+        "backgroundClipping": false,
+        "borderSecondary": {
+          "enabled": false,
+          "customSides": false,
+          "custom": {
+            "widths": {
+              "left": 0,
+              "bottom": 3,
+              "right": 0,
+              "top": 0
+            },
+            "margin": {
+              "enabled": false,
+              "side": {
+                "right": 0,
+                "left": 0,
+                "top": 0,
+                "bottom": 0
+              }
+            },
+            "radius": {
+              "enabled": false,
+              "corner": {
+                "topLeft": 5,
+                "topRight": 5,
+                "bottomRight": 5,
+                "bottomLeft": 5
+              }
+            }
+          },
+          "width": 0,
+          "color": {
+            "lightnessValue": 0.5,
+            "saturationValue": 0.5,
+            "alpha": 1,
+            "systemColor": "highlightColor",
+            "systemColorSet": "View",
+            "custom": "#ff6c06",
+            "list": [
+              "#ED8796",
+              "#A6DA95",
+              "#EED49F",
+              "#8AADF4",
+              "#F5BDE6",
+              "#8BD5CA",
+              "#f5a97f"
+            ],
+            "followColor": 0,
+            "saturationEnabled": false,
+            "lightnessEnabled": false,
+            "animation": {
+              "enabled": false,
+              "interval": 3000,
+              "smoothing": 800
+            },
+            "sourceType": 1,
+            "enabled": true
           }
         },
         "opacity": 1
@@ -4205,17 +4205,16 @@
         "opacity": 1
       },
       "expanded": {
-        "enabled": false,
+        "enabled": true,
         "blurBehind": false,
-        "backgroundClipping": false,
         "backgroundColor": {
-          "enabled": false,
+          "enabled": true,
           "lightnessValue": 0.5,
           "saturationValue": 0.5,
-          "alpha": 1,
+          "alpha": 0.18,
           "systemColor": "backgroundColor",
-          "systemColorSet": "View",
-          "custom": "#013eff",
+          "systemColorSet": "Header",
+          "custom": "#cdd6f4",
           "list": [
             "#ED8796",
             "#A6DA95",
@@ -4233,7 +4232,7 @@
             "interval": 3000,
             "smoothing": 800
           },
-          "sourceType": 1,
+          "sourceType": 0,
           "gradient": {
             "stops": [
               {
@@ -4265,13 +4264,13 @@
           }
         },
         "foregroundColor": {
-          "enabled": false,
+          "enabled": true,
           "lightnessValue": 0.5,
           "saturationValue": 0.5,
           "alpha": 1,
-          "systemColor": "highlightColor",
-          "systemColorSet": "View",
-          "custom": "#fc0000",
+          "systemColor": "textColor",
+          "systemColorSet": "Window",
+          "custom": "#cdd6f4",
           "list": [
             "#ED8796",
             "#A6DA95",
@@ -4289,85 +4288,27 @@
             "interval": 3000,
             "smoothing": 800
           },
-          "sourceType": 1
+          "sourceType": 0
         },
         "radius": {
-          "enabled": false,
+          "enabled": true,
           "corner": {
-            "topLeft": 5,
-            "topRight": 5,
-            "bottomRight": 5,
-            "bottomLeft": 5
+            "topLeft": 8,
+            "topRight": 8,
+            "bottomRight": 8,
+            "bottomLeft": 8
           }
         },
         "margin": {
-          "enabled": false,
+          "enabled": true,
           "side": {
-            "right": 0,
-            "left": 0,
-            "top": 0,
-            "bottom": 0
+            "right": 2,
+            "left": 2,
+            "top": 4,
+            "bottom": 4
           }
         },
         "border": {
-          "enabled": false,
-          "customSides": false,
-          "custom": {
-            "widths": {
-              "left": 0,
-              "bottom": 3,
-              "right": 0,
-              "top": 0
-            },
-            "margin": {
-              "enabled": false,
-              "side": {
-                "right": 0,
-                "left": 0,
-                "top": 0,
-                "bottom": 0
-              }
-            },
-            "radius": {
-              "enabled": false,
-              "corner": {
-                "topLeft": 5,
-                "topRight": 5,
-                "bottomRight": 5,
-                "bottomLeft": 5
-              }
-            }
-          },
-          "width": 0,
-          "color": {
-            "lightnessValue": 0.5,
-            "saturationValue": 0.5,
-            "alpha": 1,
-            "systemColor": "highlightColor",
-            "systemColorSet": "View",
-            "custom": "#ff6c06",
-            "list": [
-              "#ED8796",
-              "#A6DA95",
-              "#EED49F",
-              "#8AADF4",
-              "#F5BDE6",
-              "#8BD5CA",
-              "#f5a97f"
-            ],
-            "followColor": 0,
-            "saturationEnabled": false,
-            "lightnessEnabled": false,
-            "animation": {
-              "enabled": false,
-              "interval": 3000,
-              "smoothing": 800
-            },
-            "sourceType": 1,
-            "enabled": true
-          }
-        },
-        "borderSecondary": {
           "enabled": false,
           "customSides": false,
           "custom": {
@@ -4491,6 +4432,65 @@
             "size": 5,
             "xOffset": 0,
             "yOffset": 0
+          }
+        },
+        "backgroundClipping": false,
+        "borderSecondary": {
+          "enabled": false,
+          "customSides": false,
+          "custom": {
+            "widths": {
+              "left": 0,
+              "bottom": 3,
+              "right": 0,
+              "top": 0
+            },
+            "margin": {
+              "enabled": false,
+              "side": {
+                "right": 0,
+                "left": 0,
+                "top": 0,
+                "bottom": 0
+              }
+            },
+            "radius": {
+              "enabled": false,
+              "corner": {
+                "topLeft": 5,
+                "topRight": 5,
+                "bottomRight": 5,
+                "bottomLeft": 5
+              }
+            }
+          },
+          "width": 0,
+          "color": {
+            "lightnessValue": 0.5,
+            "saturationValue": 0.5,
+            "alpha": 1,
+            "systemColor": "highlightColor",
+            "systemColorSet": "View",
+            "custom": "#ff6c06",
+            "list": [
+              "#ED8796",
+              "#A6DA95",
+              "#EED49F",
+              "#8AADF4",
+              "#F5BDE6",
+              "#8BD5CA",
+              "#f5a97f"
+            ],
+            "followColor": 0,
+            "saturationEnabled": false,
+            "lightnessEnabled": false,
+            "animation": {
+              "enabled": false,
+              "interval": 3000,
+              "smoothing": 800
+            },
+            "sourceType": 1,
+            "enabled": true
           }
         },
         "opacity": 1

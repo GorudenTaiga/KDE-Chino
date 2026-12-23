@@ -381,11 +381,14 @@
           "plugin": "org.kde.plasma.digitalclock",
           "config": {
             "Appearance": {
+              "autoFontAndSize": "false",
               "boldText": "true",
               "customDateFormat": "ddd, d MMM",
               "dateDisplayFormat": "BesideTime",
               "dateFormat": "custom",
               "fontFamily": "Nunito",
+              "fontSize": "11",
+              "fontWeight": "700",
               "showDate": "true",
               "use24hFormat": "2"
             }
@@ -521,11 +524,14 @@
           "plugin": "org.kde.plasma.digitalclock",
           "config": {
             "Appearance": {
+              "autoFontAndSize": "false",
               "boldText": "true",
               "customDateFormat": "ddd, d MMM",
               "dateDisplayFormat": "BesideTime",
               "dateFormat": "custom",
               "fontFamily": "Nunito",
+              "fontSize": "11",
+              "fontWeight": "700",
               "showDate": "true",
               "use24hFormat": "2"
             }

@@ -5,6 +5,7 @@ import subprocess
 import tempfile
 import unittest
 import json
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from chinolib import files, manifest
@@ -145,12 +146,59 @@ Item { Component.onCompleted: {
             linear = [c / 255 / 12.92 if c / 255 <= 0.03928 else ((c / 255 + 0.055) / 1.055) ** 2.4 for c in channels]
             return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
 
+        blur = {r["key"]: r["value"] for r in json.loads((ROOT / "layout/kde.json").read_text())
+                if r["group"] == ["Effect-better-blur-dx"]}
+        self.assertEqual(blur.get("ForceContrastParams"), "true")  # tanpa ini Brightness tidak dipakai
+        behind = 255 * int(blur["Brightness"]) / 100
         alpha = mocha["panel_alpha"]
-        panel = [alpha * c + (1 - alpha) * 255 for c in rgb(mocha["panel_bg"])]
-        for key in ("glass_accent", "glass_text"):
-            self.assertGreaterEqual((light(rgb(mocha[key])) + 0.05) / (light(panel) + 0.05), 4.5, key)
+        self.assertLess(alpha, 0.7)  # agak transparan
+        panel = [alpha * c + (1 - alpha) * behind for c in rgb(mocha["panel_bg"])]
+        self.assertGreaterEqual((light(rgb(mocha["glass_text"])) + 0.05) / (light(panel) + 0.05), 4.5)
         for name in ("TopBar", "TopBar-Menempel", "Dock"):
             self.assertEqual(self.preset(name)["globalSettings"]["panel"]["normal"]["backgroundColor"]["alpha"], alpha, name)
+
+    def test_panels_have_no_outlines(self):
+        for name in ("TopBar", "TopBar-Menempel", "Dock"):
+            settings = self.preset(name)["globalSettings"]
+            for part in ("panel", "widgets", "trayWidgets"):
+                for state, style in settings[part].items():
+                    if isinstance(style, dict) and style.get("enabled"):
+                        self.assertFalse(style["border"]["enabled"] or style["borderSecondary"]["enabled"], (name, part, state))
+
+    def test_whole_panel_is_blurred(self):
+        """Panel Colorizer tidak memberi blur ke panel kalau ada satu saja widget di dalamnya yang meminta blur."""
+        self.install()
+        for mode in ("latte", "mocha"):
+            self.theme(mode)
+            for name in ("TopBar", "TopBar-Menempel", "Dock"):
+                settings = self.preset(name, self.home)["globalSettings"]
+                self.assertTrue(settings["panel"]["normal"]["blurBehind"], (mode, name))
+                for part in ("widgets", "trayWidgets"):
+                    for state, style in settings[part].items():
+                        self.assertFalse(isinstance(style, dict) and style.get("enabled") and style["blurBehind"], (mode, name, part, state))
+
+    def test_panel_widgets_light_up_under_the_cursor(self):
+        palette = json.loads((ROOT / "theme/palette.json").read_text())
+        self.install()
+        for mode in ("latte", "mocha"):
+            self.theme(mode)
+            for part in ("widgets", "trayWidgets"):
+                for state, filled in (("normal", False), ("hovered", True), ("expanded", True)):
+                    style = self.preset("TopBar", self.home)["globalSettings"][part][state]
+                    self.assertTrue(style["enabled"], (part, state))
+                    self.assertEqual(style["backgroundColor"]["enabled"], filled, (part, state))
+                    self.assertEqual(style["foregroundColor"]["custom"], palette[mode]["glass_text"], (mode, part, state))
+
+    def test_dock_theme_draws_every_task_state(self):
+        """Potongan yang hilang membuat Plasma menggambar penanda yang bolong."""
+        names = [r["value"] for r in json.loads((ROOT / "layout/kde.json").read_text()) if r["file"] == "plasmarc"]
+        self.assertEqual(names, ["chino"])
+        theme = ROOT / "home/.local/share/plasma/desktoptheme/chino"
+        self.assertEqual(json.loads((theme / "metadata.json").read_text())["KPlugin"]["Id"], "chino")
+        ids = {e.get("id") for e in ET.parse(theme / "widgets/tasks.svg").iter()}
+        for state in ("normal", "minimized", "focus", "hover", "attention", "progress"):
+            for piece in ("topleft", "top", "topright", "left", "center", "right", "bottomleft", "bottom", "bottomright"):
+                self.assertIn(f"{state}-{piece}", ids)
 
     def test_palettes_have_same_keys(self):
         palette = json.loads((ROOT / "theme/palette.json").read_text())

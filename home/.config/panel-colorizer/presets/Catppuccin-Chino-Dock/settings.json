@@ -8,7 +8,7 @@
           "enabled": true,
           "lightnessValue": 0.5,
           "saturationValue": 0.5,
-          "alpha": 0.85,
+          "alpha": 0.55,
           "systemColor": "backgroundColor",
           "systemColorSet": "View",
           "custom": "#1e1e2e",
@@ -108,14 +108,14 @@
         "padding": {
           "enabled": true,
           "side": {
-            "right": 2,
-            "left": 2,
+            "right": 8,
+            "left": 8,
             "top": 0,
             "bottom": 0
           }
         },
         "border": {
-          "enabled": true,
+          "enabled": false,
           "customSides": false,
           "custom": {
             "widths": {

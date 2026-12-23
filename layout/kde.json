@@ -21,6 +21,9 @@
   {"file": "kwinrc", "group": ["Effect-better-blur-dx"], "key": "BlurMatching", "value": "true"},
   {"file": "kwinrc", "group": ["Effect-better-blur-dx"], "key": "BlurMenus", "value": "true"},
   {"file": "kwinrc", "group": ["Effect-better-blur-dx"], "key": "BlurStrength", "value": "10"},
+  {"file": "kwinrc", "group": ["Effect-better-blur-dx"], "key": "ForceContrastParams", "value": "true"},
+  {"file": "kwinrc", "group": ["Effect-better-blur-dx"], "key": "Brightness", "value": "60"},
+  {"file": "kwinrc", "group": ["Effect-better-blur-dx"], "key": "Saturation", "value": "140"},
   {"file": "kwinrc", "group": ["Effect-better-blur-dx"], "key": "CornerRadius", "value": "12"},
   {"file": "kwinrc", "group": ["Effect-better-blur-dx"], "key": "NoiseStrength", "value": "1"},
   {"file": "kwinrc", "group": ["Effect-better-blur-dx"], "key": "WindowClasses", "value": "kitty\nkitty-scratchpad\nvesktop"},
@@ -53,7 +56,7 @@
   {"file": "kscreenlockerrc", "group": ["Greeter", "Wallpaper", "org.kde.image", "General"], "key": "Image", "value": "file://@HOME@/Pictures/Wallpapers/chino-kafuu-mocha-16x10.png"},
   {"file": "ksplashrc", "group": ["KSplash"], "key": "Engine", "value": "KSplashQML"},
   {"file": "ksplashrc", "group": ["KSplash"], "key": "Theme", "value": "org.kde.breeze.desktop"},
-  {"file": "plasmarc", "group": ["Theme"], "key": "name", "value": "default"},
+  {"file": "plasmarc", "group": ["Theme"], "key": "name", "value": "chino"},
   {"file": "kglobalshortcutsrc", "group": ["services", "chino-theme-toggle.desktop"], "key": "_launch", "value": "Meta+Shift+T"},
   {"file": "kglobalshortcutsrc", "group": ["services", "org.kde.krunner.desktop"], "key": "_launch", "value": "Alt+Space\tMeta+P"},
   {"file": "kglobalshortcutsrc", "group": ["services", "chino-kitty-scratchpad.desktop"], "key": "_launch", "value": null}

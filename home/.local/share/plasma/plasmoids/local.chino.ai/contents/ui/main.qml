@@ -412,7 +412,8 @@ PlasmoidItem {
                     radius: width / 2
                     color: "transparent"
                     border.width: 1
-                    border.color: root.busy ? "#f5c2e7" : (root.bridgeOnline ? "#74c7ec" : "#f38ba8")
+                    visible: root.busy || !root.bridgeOnline  // cincin hanya saat sibuk atau terputus
+                    border.color: root.busy ? "#f5c2e7" : "#f38ba8"
                 }
             }
 

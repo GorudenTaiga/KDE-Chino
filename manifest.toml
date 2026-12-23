@@ -60,11 +60,18 @@ path = ".config/panel-colorizer/presets/Catppuccin-Chino-TopBar/settings.json"
 keep = [
     ["globalSettings", "panel", "normal", "backgroundColor", "custom"],
     ["globalSettings", "panel", "normal", "backgroundColor", "alpha"],
-    ["globalSettings", "panel", "normal", "border", "color", "custom"],
     ["globalSettings", "widgets", "normal", "backgroundColor", "custom"],
-    ["globalSettings", "widgets", "normal", "backgroundColor", "alpha"],
-    ["globalSettings", "widgets", "normal", "border", "color", "custom"],
-    ["globalSettings", "widgets", "normal", "border", "color", "alpha"],
+    ["globalSettings", "widgets", "normal", "foregroundColor", "custom"],
+    ["globalSettings", "widgets", "hovered", "backgroundColor", "custom"],
+    ["globalSettings", "widgets", "hovered", "foregroundColor", "custom"],
+    ["globalSettings", "widgets", "expanded", "backgroundColor", "custom"],
+    ["globalSettings", "widgets", "expanded", "foregroundColor", "custom"],
+    ["globalSettings", "trayWidgets", "normal", "backgroundColor", "custom"],
+    ["globalSettings", "trayWidgets", "normal", "foregroundColor", "custom"],
+    ["globalSettings", "trayWidgets", "hovered", "backgroundColor", "custom"],
+    ["globalSettings", "trayWidgets", "hovered", "foregroundColor", "custom"],
+    ["globalSettings", "trayWidgets", "expanded", "backgroundColor", "custom"],
+    ["globalSettings", "trayWidgets", "expanded", "foregroundColor", "custom"],
 ]
 
 [[rule]]
@@ -72,11 +79,18 @@ path = ".config/panel-colorizer/presets/Catppuccin-Chino-TopBar-Menempel/setting
 keep = [
     ["globalSettings", "panel", "normal", "backgroundColor", "custom"],
     ["globalSettings", "panel", "normal", "backgroundColor", "alpha"],
-    ["globalSettings", "panel", "normal", "border", "color", "custom"],
     ["globalSettings", "widgets", "normal", "backgroundColor", "custom"],
-    ["globalSettings", "widgets", "normal", "backgroundColor", "alpha"],
-    ["globalSettings", "widgets", "normal", "border", "color", "custom"],
-    ["globalSettings", "widgets", "normal", "border", "color", "alpha"],
+    ["globalSettings", "widgets", "normal", "foregroundColor", "custom"],
+    ["globalSettings", "widgets", "hovered", "backgroundColor", "custom"],
+    ["globalSettings", "widgets", "hovered", "foregroundColor", "custom"],
+    ["globalSettings", "widgets", "expanded", "backgroundColor", "custom"],
+    ["globalSettings", "widgets", "expanded", "foregroundColor", "custom"],
+    ["globalSettings", "trayWidgets", "normal", "backgroundColor", "custom"],
+    ["globalSettings", "trayWidgets", "normal", "foregroundColor", "custom"],
+    ["globalSettings", "trayWidgets", "hovered", "backgroundColor", "custom"],
+    ["globalSettings", "trayWidgets", "hovered", "foregroundColor", "custom"],
+    ["globalSettings", "trayWidgets", "expanded", "backgroundColor", "custom"],
+    ["globalSettings", "trayWidgets", "expanded", "foregroundColor", "custom"],
 ]
 
 [[rule]]
@@ -84,7 +98,6 @@ path = ".config/panel-colorizer/presets/Catppuccin-Chino-Dock/settings.json"
 keep = [
     ["globalSettings", "panel", "normal", "backgroundColor", "custom"],
     ["globalSettings", "panel", "normal", "backgroundColor", "alpha"],
-    ["globalSettings", "panel", "normal", "border", "color", "custom"],
 ]
 
 [[link]]

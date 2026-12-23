@@ -85,6 +85,7 @@ Item {
     }
 
     FlowingRim {
+        visible: islandRoot && islandRoot.priorityMode !== "idle"  // cincin hanya saat ada kabar
         anchors.centerIn: parent
         anchors.alignWhenCentered: false
         maxPillWidth: islandRoot ? islandRoot.maxWidth : 650

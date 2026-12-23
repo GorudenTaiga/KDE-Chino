@@ -90,7 +90,7 @@ def update_gtk_settings(path: Path, dark_val: str, gtk_theme: str, cursor_name: 
 
 
 def write_panel_presets(t: dict) -> tuple:
-    """Chino Frosted Glass + Sakura/Sapphire pastel border. Hanya menulis file, tanpa menyentuh Plasma."""
+    """Kaca buram tanpa garis tepi. Hanya menulis file, tanpa menyentuh Plasma."""
     top_cfg = dock_cfg = None
     if TOP_PRESET.is_file():
         top_cfg = json.loads(TOP_PRESET.read_text(encoding="utf-8"))
@@ -99,13 +99,12 @@ def write_panel_presets(t: dict) -> tuple:
         pn["blurBehind"] = True
         pn["backgroundColor"]["custom"] = t["panel_bg"]
         pn["backgroundColor"]["alpha"] = t["panel_alpha"]
-        pn["border"]["color"]["custom"] = t["top_border"]
-        wn = gs["widgets"]["normal"]
-        wn["blurBehind"] = True
-        wn["backgroundColor"]["custom"] = t["widget_bg"]
-        wn["backgroundColor"]["alpha"] = t["widget_alpha"]
-        wn["border"]["color"]["custom"] = t["widget_border"]
-        wn["border"]["color"]["alpha"] = 0.34
+        for part in ("widgets", "trayWidgets"):
+            for state in ("normal", "hovered", "expanded"):
+                # Blur di widget mematikan blur seluruh panel (aturan Panel Colorizer).
+                gs[part][state]["blurBehind"] = False
+                gs[part][state]["foregroundColor"]["custom"] = t["glass_text"]
+                gs[part][state]["backgroundColor"]["custom"] = t["glass_text"]
         TOP_PRESET.write_text(json.dumps(top_cfg, indent=2), encoding="utf-8")
         if ATTACHED_PRESET.is_file():
             attached = json.loads(json.dumps(top_cfg))
@@ -118,7 +117,6 @@ def write_panel_presets(t: dict) -> tuple:
         pn["blurBehind"] = True
         pn["backgroundColor"]["custom"] = t["panel_bg"]
         pn["backgroundColor"]["alpha"] = t["panel_alpha"]
-        pn["border"]["color"]["custom"] = t["dock_border"]
         DOCK_PRESET.write_text(json.dumps(dock_cfg, indent=2), encoding="utf-8")
     return top_cfg, dock_cfg
 
