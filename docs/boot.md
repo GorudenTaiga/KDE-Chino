@@ -23,15 +23,15 @@ Berkasnya ada di folder `boot/`, bukan `system/`, jadi `chino system` tidak mema
 
 **Mencari masalah animasi:** `pasang catat` membuat Plymouth mencatat kerjanya di `/var/log/plymouth-chino.log`. Selama itu beberapa baris teks muncul sebelum animasi, karena permintaan catatannya sendiri tercetak di layar. Matikan lagi dengan `pasang`.
 
-**Perpindahan ke layar login:** gambar terakhir animasi ditahan sampai layar login siap (`serah-terima` dan `boot-selesai`). Jika layar login tidak muncul dalam 15 detik atau langsung tertutup, Plymouth ditutup dan SDDM dijalankan ulang sekali tanpa pengaturan mode layar.
+**Perpindahan ke layar login:** sebelum animasi ditutup, `serah-terima` menulis latar animasi ke `/dev/fb0`, supaya itu yang terlihat, bukan hitam, ketika tidak ada program yang memegang layar. Jika layar login tidak muncul dalam 15 detik atau langsung tertutup, `boot-selesai` menjalankan ulang SDDM sekali tanpa pengaturan mode layar.
+
+Gambar terakhir animasi pernah ditahan sampai layar login tampil. Dibatalkan 24 Desember 2026: driver NVIDIA macet saat X mulai di dua boot berturut-turut, sehingga login muncul 2 detik lebih lambat.
 
 **Satu mode layar dari awal sampai desktop:** mode bawaan panel 60 Hz, sedangkan desktop 165 Hz. Saat laptop dimatikan, perpindahan dari 165 ke 60 Hz membuat layar hitam sekitar 2 detik. Karena itu `pasang` membaca mode desktop dari pengaturan KWin, lalu memberikannya ke kernel dan animasi (`video=` di `/etc/kernel/cmdline-chino`) dan ke layar login (`/var/lib/chino/boot/xorg.conf`). Setelah mengganti kecepatan layar di desktop, jalankan `pasang` lagi. Boot lama tidak berubah.
 
 Hasil ukur 24 Desember 2026: jeda saat dimatikan turun dari 2,1 detik menjadi 0. Jeda lain tidak berubah: sekitar 5,3 detik dari animasi selesai sampai layar login tampil (server X di NVIDIA lama siap), dan 3,2 detik dari login sampai desktop siap.
 
 Layar login pernah dicoba tanpa server X (KWin, 24 Desember 2026). Dibatalkan: login ke desktop melambat dari 3,3 menjadi 8,3 detik karena driver NVIDIA macet saat layar berpindah.
-
-**Latar di balik layar:** `boot-selesai` menulis latar animasi ke `/dev/fb0`, supaya itu yang terlihat, bukan hitam, ketika tidak ada program yang memegang layar.
 
 **Sesudah `utama`:** laptop langsung masuk ke Arch Chino tanpa menu. Windows dan boot lama dibuka lewat F12. Coba F12 dulu sebelum menjalankannya.
 

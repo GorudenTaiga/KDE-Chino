@@ -1,24 +1,27 @@
 #!/bin/sh
-# Menggantikan `plymouth quit` sebelum SDDM mulai. Plymouth melepas layar tetapi gambarnya dibiarkan,
-# lalu ditutup oleh boot-selesai setelah layar login tampil. Boot tanpa animasi tidak berubah.
+# Menggantikan `plymouth quit` sebelum SDDM mulai. Boot tanpa animasi tidak berubah.
+# Animasinya benar-benar ditutup, tidak ditahan: driver NVIDIA pernah macet saat X mulai selagi Plymouth memegang layar.
 case " $(cat "$CHINO_ROOT/proc/cmdline") " in
     *" splash "* | *" splash") ;;
     *) exec plymouth quit ;;
 esac
 
-# `plymouth deactivate` meninggalkan tty1 dalam mode grafis, dan kernel menolak pindah dari tty seperti itu:
-# X lalu menunggu selamanya. Kembalikan ke mode teks (KDSETMODE, KD_TEXT). Dikosongkan dulu supaya tidak ada tulisan muncul.
-teks() {
-    printf '\033[H\033[2J\033[3J\033[?25l' > "$CHINO_ROOT/dev/tty1" &&
-        python3 -Ic 'import fcntl, os, sys; fcntl.ioctl(os.open(sys.argv[1], os.O_RDWR | os.O_NOCTTY), 0x4B3A, 0)' "$CHINO_ROOT/dev/tty1"
-}
+# Latar animasi di balik layar: ini yang terlihat, bukan hitam, setiap kali tidak ada program yang memegang layar.
+fb=$CHINO_ROOT/sys/class/graphics/fb0
+latar=$CHINO_ROOT/var/lib/chino/boot/latar.raw
+if [ -r "$latar" ] && [ -r "$fb/stride" ]; then
+    tinggi=$(cut -d, -f2 "$fb/virtual_size")
+    [ "$(stat -c %s "$latar")" -ne $(($(cat "$fb/stride") * tinggi)) ] || cat "$latar" > "$CHINO_ROOT/dev/fb0"
+fi
+
+# tty1 dikosongkan supaya tidak ada tulisan muncul setelah animasi ditutup.
+[ ! -e "$CHINO_ROOT/dev/tty1" ] || printf '\033[H\033[2J\033[3J\033[?25l' > "$CHINO_ROOT/dev/tty1"
 
 # Layar login memakai mode layar yang sama dengan animasi dan desktop. SDDM membacanya lewat
-# /etc/sddm.conf.d/90-chino-boot.conf. Berkasnya tidak ada jika mode layar tidak diketahui saat `pasang`.
-mode_layar() {
-    asal=$CHINO_ROOT/var/lib/chino/boot/sddm.conf
-    [ ! -e "$asal" ] || { mkdir -p "$CHINO_ROOT/run/chino" && cp "$asal" "$CHINO_ROOT/run/chino/sddm.conf"; }
-}
+# /etc/sddm.conf.d/90-chino-boot.conf. Hanya dipakai jika boot-selesai berjalan, karena itu yang membatalkannya kalau gagal.
+asal=$CHINO_ROOT/var/lib/chino/boot/sddm.conf
+if systemctl --no-block start chino-boot-selesai.service && [ -e "$asal" ]; then
+    mkdir -p "$CHINO_ROOT/run/chino" && cp "$asal" "$CHINO_ROOT/run/chino/sddm.conf"
+fi
 
-# Mode teks dicoba lebih dulu: jika gagal, Plymouth masih utuh dan bisa ditutup dengan cara biasa.
-teks && plymouth deactivate && teks && systemctl --no-block start chino-boot-selesai.service && mode_layar || exec plymouth quit
+exec plymouth quit

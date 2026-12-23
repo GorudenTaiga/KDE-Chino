@@ -1,5 +1,5 @@
 [Unit]
-Description=Tutup animasi boot setelah layar login tampil
+Description=Pastikan layar login tampil setelah animasi boot
 
 [Service]
 Type=oneshot

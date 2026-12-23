@@ -335,7 +335,7 @@ class HookTest(unittest.TestCase):
 
 
 class HandoverTest(unittest.TestCase):
-    """Gambar terakhir animasi ditahan sampai layar login siap, supaya konsol teks tidak terlihat."""
+    """Animasi ditutup sebelum X mulai, dengan latar animasi dan tty kosong di baliknya."""
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
@@ -356,7 +356,7 @@ class HandoverTest(unittest.TestCase):
         for name in ("plymouth", "systemctl", "sleep"):
             self.program(name, f'echo "{name} $*" >> {self.calls}; ! grep -qsx "{name} $1" {self.broken}')
         self.greeter("[ $(grep -c '^pgrep -f' %s) -gt 3 ]" % self.calls)
-        self.program("python3", f'for last; do :; done; echo "teks ${{last##*/}}" >> {self.calls}; ! grep -qsx teks {self.broken}')
+        self.program("plymouth", f'echo "plymouth $*" >> {self.calls}; cp {self.fb} {self.tmp}/fb-saat-ditutup')
         self.active = self.tmp / "sys/class/tty/tty0/active"
         self.active.write_text("tty2\n")
         self.tty = self.tmp / "dev/tty1"
@@ -374,17 +374,24 @@ class HandoverTest(unittest.TestCase):
         subprocess.run([ROOT / "boot/usr/local/lib/chino" / name], env={"PATH": f"{self.tmp}/bin:/usr/bin", "CHINO_ROOT": str(self.tmp)}, timeout=10)
         return self.calls.read_text().splitlines()
 
-    def test_animation_is_frozen_not_closed(self):
-        # Kernel menolak pindah dari tty1 selama tty1 masih mode grafis, dan X menunggu selamanya.
-        self.assertEqual(self.run_tool("serah-terima"), ["teks tty1", "plymouth deactivate", "teks tty1", "systemctl --no-block start chino-boot-selesai.service"])
-        self.assertIn("\033[2J", self.tty.read_text())  # tty1 kosong, jadi mode teks tidak memunculkan tulisan
+    def test_background_is_ready_before_the_animation_closes(self):
+        self.assertEqual(self.run_tool("serah-terima"), ["systemctl --no-block start chino-boot-selesai.service", "plymouth quit"])
+        self.assertEqual((self.tmp / "fb-saat-ditutup").read_bytes(), b"c" * 32)
+        self.assertIn("\033[2J", self.tty.read_text())  # tidak ada tulisan yang muncul setelah animasi ditutup
+
+    def test_plymouth_does_not_keep_the_screen_while_x_starts(self):
+        # Plymouth yang masih memegang layar membuat driver NVIDIA macet ("Flip event timeout") di 2 dari 4 boot.
+        for name in ("serah-terima", "boot-selesai"):
+            self.calls.write_text("")
+            self.assertFalse([c for c in self.run_tool(name) if "deactivate" in c or "retain" in c], name)
 
     def test_other_boots_behave_as_before(self):
         self.assertEqual(self.run_tool("serah-terima", "root=x rw"), ["plymouth quit"])
         self.assertFalse(self.conf.exists())
+        self.assertEqual(self.fb.read_bytes(), b"")
 
-    def test_screen_mode_for_login_only_after_a_clean_handover(self):
-        self.broken.write_text("plymouth deactivate\n")
+    def test_screen_mode_for_login_only_with_a_fallback(self):
+        self.broken.write_text("systemctl --no-block\n")
         self.run_tool("serah-terima")
         self.assertFalse(self.conf.exists())
         self.broken.unlink()
@@ -393,33 +400,26 @@ class HandoverTest(unittest.TestCase):
 
     def test_no_known_screen_mode_is_not_a_failure(self):
         self.wanted.unlink()
-        self.assertNotIn("plymouth quit", self.run_tool("serah-terima"))
+        self.assertEqual(self.run_tool("serah-terima")[-1], "plymouth quit")
         self.assertFalse(self.conf.exists())
-
-    def test_background_waits_behind_the_screen(self):
-        self.run_tool("boot-selesai")
-        self.assertEqual(self.fb.read_bytes(), b"c" * 32)
 
     def test_background_of_another_size_is_not_used(self):
         (self.tmp / "sys/class/graphics/fb0/stride").write_text("32\n")
-        self.run_tool("boot-selesai")
+        self.assertEqual(self.run_tool("serah-terima")[-1], "plymouth quit")
         self.assertEqual(self.fb.read_bytes(), b"")
 
     def test_failure_still_closes_plymouth(self):
-        for broken in ("teks", "plymouth deactivate", "systemctl --no-block"):
-            with self.subTest(broken):
-                self.calls.write_text("")
-                self.broken.write_text(broken + "\n")
-                self.assertEqual(self.run_tool("serah-terima")[-1], "plymouth quit")
-
-    def test_plain_quit_when_text_mode_is_refused(self):
-        (self.tmp / "bin/python3").unlink()  # python asli: tty1 di sini hanya berkas biasa, jadi permintaannya ditolak
-        self.assertEqual(self.run_tool("serah-terima"), ["plymouth quit"])
+        shutil.rmtree(self.tmp / "sys/class/graphics")
+        shutil.rmtree(self.tmp / "dev")
+        (self.tmp / "fb0").touch()
+        self.fb = self.tmp / "fb0"
+        self.program("plymouth", f'echo "plymouth $*" >> {self.calls}')
+        self.broken.write_text("systemctl --no-block\n")
+        self.assertEqual(self.run_tool("serah-terima")[-1], "plymouth quit")
 
     def test_waits_for_the_login_screen(self):
         calls = self.run_tool("boot-selesai")
         self.assertEqual(sum(c.startswith("pgrep -f") for c in calls), 4)
-        self.assertIn("plymouth quit --retain-splash", calls)
         self.assertFalse([c for c in calls if c.startswith("systemctl")])  # layar login yang sudah tampil tidak diganggu
         self.assertIn("\033[2J", self.tty.read_text())  # teks boot tidak muncul lagi saat pindah ke desktop
 
@@ -430,7 +430,7 @@ class HandoverTest(unittest.TestCase):
         self.active.write_text("tty1\n")
         calls = self.run_tool("boot-selesai")
         self.assertLessEqual(sum(c.startswith("pgrep") for c in calls), 160)
-        self.assertEqual(calls[-3:], ["plymouth quit --retain-splash", "systemctl reset-failed sddm.service", "systemctl --no-block try-restart sddm.service"])
+        self.assertEqual(calls[-2:], ["systemctl reset-failed sddm.service", "systemctl --no-block try-restart sddm.service"])
         self.assertFalse(self.conf.exists())  # percobaan kedua tanpa pengaturan kita
         self.assertEqual(self.tty.read_text(), "")  # pesan galatnya tetap terbaca
 
