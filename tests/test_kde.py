@@ -93,5 +93,17 @@ class KdeTest(unittest.TestCase):
         self.assertFalse(owned_by_theme & {(i.file, i.key) for i in items})
 
 
+class FontTest(unittest.TestCase):
+    def test_fonts_are_not_read_as_black(self):
+        """Qt 6 membaca font 10 kolom sebagai format lama: bobot 400 menjadi 900."""
+        fonts = {i["key"]: i["value"].split(",") for i in json.loads((ROOT / "layout/kde.json").read_text())
+                 if "font" in i["key"].lower() or i["key"] == "fixed"}
+        self.assertEqual(len(fonts), 6)
+        for key, columns in fonts.items():
+            with self.subTest(key):
+                self.assertEqual((len(columns), columns[4]), (16, "600" if key == "activeFont" else "400"))
+                self.assertGreaterEqual(int(columns[1]), 9)
+
+
 if __name__ == "__main__":
     unittest.main()
