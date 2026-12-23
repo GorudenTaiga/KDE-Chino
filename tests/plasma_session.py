@@ -50,8 +50,8 @@ class PlasmaSession:
             self._start("dbus-daemon", "--session", "--nofork", f"--address={bus}")
             self.env["DBUS_SESSION_BUS_ADDRESS"] = bus
             self._wait(lambda: (self.run / "bus").exists(), "bus")
-            self._start("kwin_wayland", "--virtual", "--width", "1920", "--height", "1200",
-                        "--output-count", str(self.outputs), "--no-lockscreen", "--socket", "wl-uji")
+            self.kwin = self._start("kwin_wayland", "--virtual", "--width", "1920", "--height", "1200",
+                                    "--output-count", str(self.outputs), "--no-lockscreen", "--socket", "wl-uji")
             self._wait(lambda: (self.run / "wl-uji").exists(), "kwin")
             self.env.update(WAYLAND_DISPLAY="wl-uji", QT_QPA_PLATFORM="wayland")
             # Tanpa ini kactivitymanagerd tidak menemukan layar dan desktop tidak pernah muncul.
@@ -83,6 +83,15 @@ class PlasmaSession:
             code, out = self._call("print(desktops().length)")
             return code == 0 and out.strip().isdigit() and int(out) >= self.outputs
         self._wait(ready, "plasmashell")
+
+    def open_window(self, visibility: str):
+        """Jendela kosong di layar pertama, misalnya "Maximized" atau "FullScreen"."""
+        path = self.tmp / f"jendela-{visibility}.qml"
+        path.write_text(f"""import QtQuick
+import QtQuick.Window
+Window {{ visibility: Window.{visibility}; color: "gray"; title: "uji" }}
+""")
+        return self._start("qml6", str(path))
 
     def stop_shell(self):
         time.sleep(1)  # beri waktu Plasma menyimpan susunan

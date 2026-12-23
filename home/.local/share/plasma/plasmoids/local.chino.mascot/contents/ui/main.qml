@@ -24,6 +24,7 @@ PlasmoidItem {
     readonly property color subtextColor: plasmoid.configuration.subtextColor || "#a6adc8"
 
     readonly property bool animateFloat: plasmoid.configuration.animateFloat !== false
+    readonly property bool moving: animateFloat && visible && !cover.covered
     readonly property int autoQuoteMinutes: plasmoid.configuration.autoQuoteMinutes !== undefined ? plasmoid.configuration.autoQuoteMinutes : 20
     readonly property int bubbleDurationMs: plasmoid.configuration.bubbleDurationMs > 0 ? plasmoid.configuration.bubbleDurationMs : 6500
 
@@ -136,6 +137,11 @@ PlasmoidItem {
         triggerReaction("🎨", "Mengganti tema Rabbit House Latte ↔ Mocha!")
     }
 
+    DesktopCover {
+        id: cover
+        screenGeometry: Plasmoid.containment.screenGeometry
+    }
+
     Timer {
         id: bubbleHideTimer
         interval: root.bubbleDurationMs
@@ -154,7 +160,7 @@ PlasmoidItem {
     Timer {
         id: blinkIntervalTimer
         interval: 3600
-        running: root.animateFloat && root.visible && root.activeCompanion.f2 !== ""
+        running: root.moving && root.activeCompanion.f2 !== ""
         repeat: true
         onTriggered: blinkPulseTimer.restart()
     }
@@ -169,14 +175,14 @@ PlasmoidItem {
 
     SequentialAnimation on bobY {
         loops: Animation.Infinite
-        running: root.animateFloat && root.visible
+        running: root.moving
         NumberAnimation { to: -5; duration: 1900; easing.type: Easing.InOutSine }
         NumberAnimation { to: 3; duration: 1900; easing.type: Easing.InOutSine }
     }
 
     SequentialAnimation on tippyBobY {
         loops: Animation.Infinite
-        running: root.animateFloat && root.visible && root.activeCompanion.f1 !== ""
+        running: root.moving && root.activeCompanion.f1 !== ""
         NumberAnimation { to: 4; duration: 1500; easing.type: Easing.InOutSine }
         NumberAnimation { to: -5; duration: 1500; easing.type: Easing.InOutSine }
     }

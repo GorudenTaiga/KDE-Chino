@@ -8,6 +8,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from tests import plasma_session
+from tools import ukur_widget
 
 ROOT = Path(__file__).resolve().parent.parent
 NS = {"k": "http://www.kde.org/standards/kcfg/1.0"}
@@ -64,6 +65,32 @@ class WidgetTest(unittest.TestCase):
             errors = {line[:300] for line in s.output().splitlines()
                       if "/plasmoids/" in line and ("Error" in line or "is not a type" in line or "error" in line)}
         self.assertEqual(errors, set())
+
+
+@unittest.skipUnless(plasma_session.available(), "butuh Plasma")
+class CpuTest(unittest.TestCase):
+    """Widget yang diam tidak boleh terus menggambar. Batasnya longgar: bergerak sekitar 3%, diam 0%."""
+    LIMIT = 1.0
+
+    def cpu(self, s):
+        time.sleep(1.5)
+        return ukur_widget.cpu_percent(s.shell.pid, 3)
+
+    def test_mascot_stops_when_covered(self):
+        with ukur_widget.session(ukur_widget.arrangement(lambda n: "mascot" in n)) as s:
+            self.assertGreater(self.cpu(s), self.LIMIT)
+            window = s.open_window("Maximized")
+            self.assertLess(self.cpu(s), self.LIMIT)
+            window.terminate()
+            self.assertGreater(self.cpu(s), self.LIMIT)
+
+    def test_mascot_ignores_window_on_other_screen(self):
+        data = ukur_widget.arrangement(lambda n: "mascot" in n, screens=2)
+        first, second = data["desktops"]
+        first["widgets"], second["widgets"] = [], first["widgets"]
+        with ukur_widget.session(data, screens=2) as s:
+            s.open_window("FullScreen")
+            self.assertGreater(self.cpu(s), self.LIMIT)
 
 
 if __name__ == "__main__":
