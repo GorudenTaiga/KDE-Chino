@@ -28,7 +28,6 @@ SPECS = {
         "src_wp": WP_MOCHA,
         "darken_overlay": "rgba(17,17,27,0.46)",
         "frame_top_grad": "xc:#11111b",
-        "frame_accent": "#74c7ec",
         "frame_secondary": "#b4befe",
         "toolbar_bg": "#1e1e2e",
         "toolbar_accent": "rgba(116,199,236,0.42)",
@@ -73,7 +72,6 @@ SPECS = {
         "src_wp": WP_LATTE,
         "darken_overlay": "rgba(239,241,245,0.48)",
         "frame_top_grad": "xc:#dce0e8",
-        "frame_accent": "#209fb5",
         "frame_secondary": "#7287fd",
         "toolbar_bg": "#eff1f5",
         "toolbar_accent": "rgba(32,159,181,0.40)",
@@ -149,7 +147,8 @@ def build_chrome_textures(img_dir: Path, spec: dict) -> dict[str, str]:
     if not shutil.which("magick"):
         return images
 
-    # 1. Tab Strip / Frame texture (subtle top Sapphire->Lavender hairline + clean gradient)
+    # 1. Bingkai polos. Jangan beri garis di tepi atas: Chromium menggeser gambar ini
+    #    sekitar 16 px, jadi garisnya jatuh di tengah bilah jendela mengambang (mis. Meet).
     frame_path = img_dir / "frame.png"
     subprocess.run(
         [
@@ -157,10 +156,6 @@ def build_chrome_textures(img_dir: Path, spec: dict) -> dict[str, str]:
             "-size",
             "400x120",
             spec["frame_top_grad"],
-            "-fill",
-            spec["frame_accent"],
-            "-draw",
-            "rectangle 0,0 400,1",
             str(frame_path),
         ],
         check=False,
