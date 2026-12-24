@@ -39,7 +39,7 @@ Layar login pernah dicoba tanpa server X (KWin, 24 Desember 2026). Dibatalkan: l
 
 **Sesudah `utama`:** menu ini muncul setiap kali laptop dinyalakan. Coba dulu dengan `uji menu`, termasuk membuka Windows dari sana. F12 tetap bisa dipakai.
 
-BIOS Acer menyimpan daftar urutannya sendiri dan bisa mengembalikan urutan lama saat laptop dinyalakan. Jika itu terjadi, dahulukan "Menu Rabbit House" di BIOS: F2, tab Boot.
+BIOS Acer menyimpan daftar urutannya sendiri dan bisa mengembalikan urutan lama saat laptop dinyalakan. Jika itu terjadi, dahulukan "Menu Rabbit House" di BIOS: F2, tab Boot. Namanya di sana tampil sebagai `<null string>`; nomornya sama dengan urutan `BootOrder` di `efibootmgr`. Naikkan ke nomor 1, lalu F10.
 
 **Sesudah pembaruan kernel:** jika boot Chino gagal dibuat, menu ini dan boot yang tertinggal otomatis turun ke belakang boot lama, jadi menu lama yang muncul. Jika BIOS mengabaikan urutan itu, menu baru sendiri yang membuka "Boot lama" secara otomatis. `chino doctor` memberi tahu. Perbaiki dengan:
 
