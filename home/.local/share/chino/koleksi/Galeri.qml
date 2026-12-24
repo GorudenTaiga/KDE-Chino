@@ -202,7 +202,7 @@ FocusScope {
             Kontrol.ScrollBar.vertical: Kontrol.ScrollBar { }
             visible: root.keadaan === ""
             function cukupi() { if (root.diDrive && root.lanjut && !root.memuat && !root.galat && contentY + height > contentHeight - 2 * cellHeight) root.muat(false) }
-            onContentYChanged: cukupi()
+            onContentYChanged: Qt.callLater(cukupi)  // tidak langsung: muat() mengubah tinggi footer yang sedang dihitung
             onHeightChanged: Qt.callLater(cukupi)
             Keys.onReturnPressed: { root.buka(currentIndex); tombolUtama.forceActiveFocus() }
             Keys.onEnterPressed: { root.buka(currentIndex); tombolUtama.forceActiveFocus() }

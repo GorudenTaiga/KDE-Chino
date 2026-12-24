@@ -238,6 +238,15 @@ Item {{ {size}
         self.configure()
         self.qml("""function test_a() { tekan("tabDrive"); tekan("tombolMuat"); tryCompare(cari("kisi"), "count", 130) }""", size="width: 3400; height: 1800")
 
+    def test_scrolling_at_the_bottom_while_more_arrives(self):
+        self.configure()
+        self.qml("""function test_a() {
+            tekan("tabDrive"); tekan("tombolMuat"); tryCompare(cari("kisi"), "count", 60)
+            const k = cari("kisi")
+            for (let i = 0; i < 300 && k.count < 130; i++) { k.contentY = Math.max(0, k.originY + k.contentHeight - k.height); wait(10) }
+            tryCompare(k, "count", 130)
+        }""")
+
     def test_opens_with_search(self):
         self.configure()
         self.qml("""function test_a() { tryCompare(cari("kisi"), "count", 13); compare(g.halaman, "drive"); compare(cari("kolomCari").text, "nakkar") }""",
