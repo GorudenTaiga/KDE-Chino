@@ -375,6 +375,14 @@
           "config": {}
         },
         {
+          "plugin": "local.chino.suhu",
+          "config": {}
+        },
+        {
+          "plugin": "local.chino.catatan",
+          "config": {}
+        },
+        {
           "plugin": "org.kde.plasma.panelspacer",
           "config": {}
         },
@@ -521,6 +529,14 @@
         },
         {
           "plugin": "org.kde.plasma.marginsseparator",
+          "config": {}
+        },
+        {
+          "plugin": "local.chino.suhu",
+          "config": {}
+        },
+        {
+          "plugin": "local.chino.catatan",
           "config": {}
         },
         {

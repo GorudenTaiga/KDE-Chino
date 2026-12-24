@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Custom Chino Rice"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Suhu CPU di panel; GPU, RAM, SSD, WiFi, dan kipas di popup",
+        "EnabledByDefault": true,
+        "Icon": "temperature-normal",
+        "Id": "local.chino.suhu",
+        "License": "MIT",
+        "Name": "Suhu Laptop",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

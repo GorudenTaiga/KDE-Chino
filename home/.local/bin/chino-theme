@@ -235,7 +235,7 @@ function styleWidget(w) {{
         w.writeConfig('textColor', T.glass_text);
         w.writeConfig('subtextColor', T.glass_subtext);
         w.writeConfig('userBubbleTextColor', T.user_bubble_text);
-    }} else if (tp === 'local.chino.devdock' || tp === 'local.chino.sholat') {{
+    }} else if (['devdock', 'sholat', 'catatan', 'suhu'].indexOf(tp.replace('local.chino.', '')) >= 0) {{
         w.currentConfigGroup = ['General'];
         w.writeConfig('bgColor', T.glass_bg_strong);
         w.writeConfig('surfaceColor', T.glass_surface);

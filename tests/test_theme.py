@@ -276,7 +276,7 @@ Item { Component.onCompleted: {
 
     def test_widget_popups_have_one_background(self):
         """Warna sendiri di atas latar popup Plasma terlihat sebagai kotak ganda."""
-        for name in ("ai", "devdock", "pomodoro", "sholat"):
+        for name in ("ai", "devdock", "pomodoro", "sholat", "catatan", "suhu"):
             text = (ROOT / f"home/.local/share/plasma/plasmoids/local.chino.{name}/contents/ui/main.qml").read_text()
             popup = text[text.index("    fullRepresentation: Rectangle {"):][:900]
             self.assertIn('color: Plasmoid.formFactor === PlasmaCore.Types.Planar ? root.bgColor : "transparent"', popup, name)

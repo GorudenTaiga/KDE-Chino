@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Custom Chino Rice"
+            }
+        ],
+        "Category": "Utilities",
+        "Description": "Catatan di panel atas, tersimpan ke disk setiap kali diketik",
+        "EnabledByDefault": true,
+        "Icon": "accessories-notes",
+        "Id": "local.chino.catatan",
+        "License": "MIT",
+        "Name": "Catatan",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

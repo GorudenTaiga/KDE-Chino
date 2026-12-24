@@ -143,7 +143,7 @@ TestCase {{ name: "Lebar"
             names = json.dumps([d.name for d in dirs])
             s.script(f"""var p = panels()[0], d = desktops()[0];
                 {names}.forEach(function(n) {{
-                    (n.indexOf('local.chino') || /ai|pomodoro|devdock/.test(n) ? p : d).addWidget(n)
+                    (n.indexOf('local.chino') || /ai|pomodoro|devdock|catatan|suhu/.test(n) ? p : d).addWidget(n)
                        .writeConfig('scrumEnabled', true) }})""")
             time.sleep(3)
             errors = {line[:300] for line in s.output().splitlines()
@@ -153,7 +153,7 @@ TestCase {{ name: "Lebar"
 
 class PanelButtonTest(unittest.TestCase):
     def test_lights_up_under_the_cursor(self):
-        for name in ("devdock", "pomodoro", "ai"):
+        for name in ("devdock", "pomodoro", "ai", "catatan", "suhu"):
             text = (ROOT / f"home/.local/share/plasma/plasmoids/local.chino.{name}/contents/ui/main.qml").read_text()
             compact = text[text.index("compactRepresentation:"):text.index("fullRepresentation:")]
             self.assertRegex(compact, r"opacity: \w+\.containsMouse && !root\.expanded \? 0\.12 : 0", name)
@@ -253,6 +253,10 @@ class CpuTest(unittest.TestCase):
         with ukur_widget.session(data, screens=2) as s:
             s.open_window("FullScreen")
             self.assertGreater(self.cpu(s), self.LIMIT)
+
+    def test_temperature_and_notes_are_light(self):
+        with ukur_widget.session(ukur_widget.arrangement(lambda n: n in ("local.chino.suhu", "local.chino.catatan"))) as s:
+            self.assertLess(self.calm(s), self.LIMIT)
 
     def island(self, playing):
         media = json.dumps({"title": "Uji", "artist": "Uji", "source": "uji", "bus_name": "uji", "speaker": "",

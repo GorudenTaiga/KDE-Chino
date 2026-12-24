@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="bgColor" type="String">
+      <default>#ee1e1e2e</default>
+    </entry>
+    <entry name="surfaceColor" type="String">
+      <default>#cc313244</default>
+    </entry>
+    <entry name="inputBgColor" type="String">
+      <default>#6611111b</default>
+    </entry>
+    <entry name="borderColor" type="String">
+      <default>#7074c7ec</default>
+    </entry>
+    <entry name="accentColor" type="String">
+      <default>#74c7ec</default>
+    </entry>
+    <entry name="textColor" type="String">
+      <default>#cdd6f4</default>
+    </entry>
+    <entry name="subtextColor" type="String">
+      <default>#a6adc8</default>
+    </entry>
+  </group>
+</kcfg>
