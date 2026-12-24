@@ -492,7 +492,7 @@
           "plugin": "org.kde.plasma.icontasks",
           "config": {
             "General": {
-              "launchers": "applications:kitty.desktop,applications:code-oss.desktop,applications:org.kde.dolphin.desktop,applications:chromium.desktop,applications:vesktop.desktop,applications:ai.opencode.desktop.desktop,applications:bruno.desktop"
+              "launchers": "applications:org.kde.dolphin.desktop,applications:chromium.desktop"
             }
           }
         },
