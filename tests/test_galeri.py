@@ -247,6 +247,18 @@ Item {{ {size}
             tryCompare(k, "count", 130)
         }""")
 
+    def test_scrolling_goes_on_with_a_picture_open(self):
+        self.configure()
+        self.google.files += [{**f, "id": f"{f['id']}-{n}"} for n in (1, 2) for f in self.google.files]
+        total = len(self.google.files)
+        self.qml(f"""function test_a() {{
+            tekan("tabDrive"); tekan("tombolMuat"); tryCompare(cari("kisi"), "count", 60)
+            const k = cari("kisi")
+            function gulir(sampai) {{ for (let i = 0; i < 400 && k.count < sampai; i++) {{ mouseWheel(k, 200, 300, 0, -480); wait(15) }} }}
+            gulir(180); g.buka(5); ada("rinci"); gulir({total})
+            compare(k.count, {total})
+        }}""")
+
     def test_opens_with_search(self):
         self.configure()
         self.qml("""function test_a() { tryCompare(cari("kisi"), "count", 13); compare(g.halaman, "drive"); compare(cari("kolomCari").text, "nakkar") }""",
