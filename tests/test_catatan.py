@@ -82,6 +82,13 @@ class NotesTest(unittest.TestCase):
             click("undo"); storage.load()
             compare(storage.notes.map(n => n.text).join(), "dua,satu") }""")
 
+    def test_notes_made_in_the_same_millisecond_stay_apart(self):
+        self.run_page("""function test_fast() {
+            const real = Date.now; Date.now = () => 1766500000000
+            for (const t of ["a", "b", "c"]) { view.create(); write(t); view.flush() }
+            Date.now = real
+            compare(storage.notes.map(n => n.text).sort().join(), "a,b,c") }""")
+
     def test_special_characters(self):
         text = "Kopi ☕ \"kutip\", koma; 50% \\\\ @x = [a]\\n\\n- baris"
         self.run_page(f"""function test_write() {{ storage.put("a", '{text}'); storage.load()

@@ -28,7 +28,12 @@ Item {
         editor.forceActiveFocus()
     }
 
-    function create() { open(Date.now().toString(36)) }
+    function create() {
+        flush()
+        let id = Date.now()
+        while (store.notes.some(n => n.id === id.toString(36))) id++
+        open(id.toString(36))
+    }
 
     function flush() {
         delay.stop()
