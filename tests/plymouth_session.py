@@ -37,7 +37,7 @@ class PlymouthSession:
             self._start("bwrap", "--die-with-parent", "--unshare-pid", "--dev-bind", "/", "/", "--proc", "/proc", "kwin_wayland", "--virtual", "--width", w, "--height", h, "--no-lockscreen", "--socket", self.tmp.name, env=env)
             self._wait(lambda: (run / self.tmp.name).exists(), "kwin")
             read, write = os.pipe()
-            self._start("Xwayland", "-geometry", f"{w}x{h}", "-displayfd", str(write), env={**env, "WAYLAND_DISPLAY": self.tmp.name}, pass_fds=(write,))
+            self._start("Xwayland", "-noreset", "-geometry", f"{w}x{h}", "-displayfd", str(write), env={**env, "WAYLAND_DISPLAY": self.tmp.name}, pass_fds=(write,))
             os.close(write)
             self.display = ":" + os.read(read, 16).decode().strip()
             os.close(read)
@@ -110,7 +110,9 @@ done"""
         raise RuntimeError("plymouthd tidak ditemukan")
 
     def shot(self, path: Path):
-        subprocess.run(["import", "-display", self.display, "-window", "root", str(path)], check=True, timeout=15, capture_output=True)
+        r = subprocess.run(["import", "-display", self.display, "-window", "root", str(path)], timeout=15, capture_output=True, text=True)
+        if r.returncode:
+            raise RuntimeError(f"potret layar gagal: {r.stderr.strip()[:300]}")
 
     def output(self) -> str:
         self.log.flush()

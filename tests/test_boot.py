@@ -216,6 +216,23 @@ class RealPlymouthTest(unittest.TestCase):
                              capture_output=True, check=True).stdout
         return tuple(out[:3])
 
+    def until(self, ready, what, limit=15):
+        end = time.monotonic() + limit
+        while not ready():
+            self.assertLess(time.monotonic(), end, f"{what}: tidak dalam {limit} detik")
+
+    def shot_color(self, p):
+        p.shot(self.tmp / "tunggu.png")
+        return self.color(self.tmp / "tunggu.png", 100, 1000)
+
+    def changed(self, p, pause):
+        """Banyaknya piksel yang berubah selama jeda itu."""
+        p.shot(self.tmp / "x.png")
+        time.sleep(pause)
+        p.shot(self.tmp / "y.png")
+        r = subprocess.run(["magick", "compare", "-metric", "AE", self.tmp / "x.png", self.tmp / "y.png", "null:"], capture_output=True, text=True)
+        return float(r.stderr.split()[0])
+
     def test_nothing_keeps_running(self):
         """KWin yang tertinggal memakai 250 MB per tes, juga saat tesnya dimatikan paksa."""
         def alive(name):
@@ -289,10 +306,12 @@ with PlymouthSession({str(self.theme)!r}) as p:
     def test_last_picture_stays_until_quit(self):
         with plymouth_session.PlymouthSession(self.theme) as p:
             p.tell("show-splash")
-            time.sleep(1.5)
+            # Jendela uji menggambar terlambat saat CPU sibuk: tunggu tampil, lalu tunggu diam.
+            self.until(lambda: self.shot_color(p)[2] > 60, "gambar tampil")
             p.tell("deactivate")
+            self.until(lambda: self.changed(p, 0.3) == 0, "gambar diam")
             p.shot(self.tmp / "tahan.png")
-            time.sleep(0.5)
+            time.sleep(1)
             p.shot(self.tmp / "lagi.png")
             p.tell("quit", "--retain-splash")
             p._wait(lambda: p.box.poll() is not None, "berhenti")
