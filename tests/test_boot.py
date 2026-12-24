@@ -512,6 +512,19 @@ printf 'Boot0001* Linux Boot Manager\\tHD(1)\\nBoot0009* Arch Chino\\tHD(4)\\nBo
         self.kernel("aman", "lama")  # masih bisa dipilih dari menu, jadi menu lama yang harus muncul
         self.assertEqual(self.check()[:2], (1, "0009,0001,0003,000B,000A"))
 
+    def test_menu_is_told_even_if_firmware_ignores_the_order(self):
+        mark = self.tmp / "boot/chino/EFI/chino/tertinggal"
+        self.kernel("aman", "lama")
+        self.check()  # partisi tidak terpasang: tidak ada yang bisa ditandai, tetapi tetap melapor
+        self.assertFalse(mark.exists())
+        mark.parent.mkdir(parents=True)
+        (self.build / "utama").unlink()
+        self.assertEqual(self.check()[0], 1)
+        self.assertTrue(mark.exists())
+        self.kernel("aman", "baru")
+        self.assertEqual(self.check()[0], 0)
+        self.assertFalse(mark.exists())
+
     def test_pacman_runs_it_after_mkinitcpio(self):
         hook = ROOT / "boot/etc/pacman.d/hooks/95-chino-boot.hook"
         self.assertGreater(hook.name, "90-mkinitcpio-install.hook")
@@ -807,10 +820,24 @@ class MenuTest(unittest.TestCase):
     def test_waits_fifteen_seconds_then_arch_then_old_boot(self):
         for line in ("set timeout=15", "set default=0", "set fallback=3"):
             self.assertIn(line, self.config.splitlines())
+        self.assertIn("test", self.b.MODULES.split())
+
+    def test_stale_boot_is_not_opened_by_itself(self):
+        # GRUB memakai bahasa mirip sh: jalankan bagian awalnya di sh dengan partisi tiruan.
+        part = self.tmp / "partisi/EFI/chino"
+        part.mkdir(parents=True, exist_ok=True)
+        head = self.config.split("menuentry", 1)[0].replace("($chino)", str(self.tmp / "partisi"))
+        head = re.sub(r"^( *)set (\w+=)", r"\1\2", head, flags=re.M)
+        ignore = "loadfont() { :; }; terminal_output() { :; }; background_image() { :; }; search() { :; }\n"
+        def default():
+            return subprocess.run(["sh", "-c", ignore + head + "\necho $default"], capture_output=True, text=True).stdout.strip()
+        self.assertEqual(default(), "0")
+        (part / "tertinggal").touch()
+        self.assertEqual(re.findall(r'menuentry "([^"]+)"', self.config)[int(default())], "Boot lama")
 
     def test_every_command_is_built_in(self):
         used = {w for line in self.config.splitlines() if (w := line.strip().split(" ")[0]) and w[0] not in "#}"}
-        self.assertLessEqual(used, {"set", "insmod", "loadfont", "terminal_output", "menuentry", "search", "background_image", "chainloader"})
+        self.assertLessEqual(used, {"set", "insmod", "loadfont", "terminal_output", "menuentry", "search", "background_image", "chainloader", "if", "fi"})
         for module in ("chain", "search_fs_uuid", "fat", "part_gpt", "gfxmenu", "gfxterm_background", "png", "font", "normal"):
             self.assertIn(module, self.b.MODULES.split())
 

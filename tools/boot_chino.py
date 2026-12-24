@@ -235,6 +235,7 @@ def undo() -> None:
             run("mount", target)
         for path in PATHS.values():
             (target / path).unlink(missing_ok=True)
+        (target / "EFI/chino/tertinggal").unlink(missing_ok=True)
         run("umount", target)
         block(fstab)
 
@@ -291,7 +292,7 @@ def main(args: list) -> int:
         print(f"\nGagal: {e}\nBoot lama tidak berubah. Untuk membersihkan: sudo python3 tools/boot_chino.py batal", file=sys.stderr)
         return 1
     print("\n" + {"pasang": "Selesai. Boot lama tetap yang utama.", "uji": "Boot berikutnya memakai ini sekali. Sesudahnya kembali ke boot lama.",
-                  "utama": "Menu pilihan sekarang muncul setiap kali laptop dinyalakan.", "batal": "Semua sudah dikembalikan."}[args[0]])
+                  "utama": "Menu pilihan didahulukan. Jika setelah reboot masih menu lama yang muncul, dahulukan \"Menu Rabbit House\" di BIOS (F2, tab Boot).", "batal": "Semua sudah dikembalikan."}[args[0]])
     return 0
 
 
