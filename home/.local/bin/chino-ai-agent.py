@@ -812,7 +812,7 @@ def exec_tool(name: str, args: dict, confirm: Callable[[str], bool] | None = Non
             "chromium": ["chromium"], "browser": ["chromium"], "discord": ["vesktop"],
             "vesktop": ["vesktop"], "dolphin": ["dolphin"], "bruno": ["bruno"],
             "dbeaver": ["dbeaver"], "opencode": ["opencode-desktop"],
-            "opencode-desktop": ["opencode-desktop"], "konsole": ["konsole"],
+            "opencode-desktop": ["opencode-desktop"], "konsole": ["kitty"],
             "btop": ["kitty", "btop"], "nvtop": ["kitty", "nvtop"],
         }
         key = target.lower()

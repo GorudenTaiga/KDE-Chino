@@ -37,6 +37,17 @@ class RepoTest(unittest.TestCase):
         self.assertGreater(checked, 5)
         self.assertEqual(missing, [])
 
+    def test_terminal_is_kitty(self):
+        """Konsole tidak dipakai: tidak dijalankan oleh apa pun di sini dan tidak ikut dipasang."""
+        runs = re.compile(r"konsole\s+-|command -v konsole|\[\"konsole\"")
+        found = [f"{f.relative_to(ROOT)}: {line.strip()[:80]}" for f in tracked()
+                 if f.suffix in (".qml", ".xml", ".py", ".sh", ".desktop", "") and f.is_relative_to(HOME)
+                 for line in f.read_text(errors="ignore").splitlines() if runs.search(line)]
+        self.assertEqual(found, [])
+        packages = [p for f in (ROOT / "packages").glob("*.txt") for p in f.read_text().split()]
+        self.assertIn("kitty", packages)
+        self.assertEqual([p for p in packages if "konsole" in p], [])
+
     def test_references_exist(self):
         old = r"\b(?:apply|install|optimize|sync)-[a-z0-9-]+\.(?:py|sh)\b"
         for path in subprocess.run(["git", "grep", "-lE", r"(apply|install|optimize|sync)-[a-z0-9-]+\.(py|sh)", "--", ":!tests"],

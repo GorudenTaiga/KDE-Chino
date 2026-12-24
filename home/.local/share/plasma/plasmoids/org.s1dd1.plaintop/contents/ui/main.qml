@@ -114,7 +114,7 @@ PlasmoidItem {
             cmd = (String(root.cfg.editor).trim() || "kate") + " " + cmd
         if (it.terminal === true) {
             const body = it.hold === true ? cmd + "; printf '\\n[Enter] '; read -r _" : cmd
-            cmd = (String(root.cfg.terminal).trim() || "konsole -e") + " sh -c " + monitorData.sh(body)
+            cmd = (String(root.cfg.terminal).trim() || "kitty") + " sh -c " + monitorData.sh(body)
         } else if (it.gui === true || it.editor === true) {
             cmd = "sh -c " + monitorData.sh(cmd)
         }

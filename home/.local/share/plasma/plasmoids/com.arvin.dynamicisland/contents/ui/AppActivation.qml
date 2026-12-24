@@ -43,8 +43,7 @@ Item {
         // Open default terminal running htop, else top
         var cmd = "bash -lc '" +
             "MON=$(command -v htop || command -v top); " +
-            "if command -v konsole >/dev/null; then konsole -e $MON; " +
-            "elif command -v kitty >/dev/null; then kitty -e $MON; " +
+            "if command -v kitty >/dev/null; then kitty $MON; " +
             "elif command -v alacritty >/dev/null; then alacritty -e $MON; " +
             "elif command -v ghostty >/dev/null; then ghostty -e $MON; " +
             "elif command -v foot >/dev/null; then foot $MON; " +
@@ -95,8 +94,7 @@ Item {
                 "  else gio launch \"$DESK\" 2>/dev/null || xdg-open \"$DESK\"; fi; " +
                 "  exit 0; fi; " +
                 "if command -v ollama >/dev/null; then " +
-                "  if command -v konsole >/dev/null; then konsole -e ollama list; " +
-                "  elif command -v kitty >/dev/null; then kitty -e ollama list; " +
+                "  if command -v kitty >/dev/null; then kitty --hold ollama list; " +
                 "  else ollama list; fi; fi'"
             execSource.exec(ollamaCmd)
             return

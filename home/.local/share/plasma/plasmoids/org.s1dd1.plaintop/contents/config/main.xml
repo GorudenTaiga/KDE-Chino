@@ -21,9 +21,9 @@
       <default>true</default>
     </entry>
     <!-- The terminal the actions open: a command the rest is appended to, as
-         "konsole -e sh -c '…'". Empty means konsole. -->
+         "kitty sh -c '…'". Empty means kitty. -->
     <entry name="terminal" type="String">
-      <default>konsole -e</default>
+      <default>kitty</default>
     </entry>
     <!-- The editor a repository is opened in; its path is the argument. -->
     <entry name="editor" type="String">

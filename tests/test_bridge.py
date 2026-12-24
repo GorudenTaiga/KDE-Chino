@@ -293,6 +293,9 @@ class ToolBypassTest(unittest.TestCase):
         old = os.environ["PATH"]
         self.addCleanup(os.environ.__setitem__, "PATH", old)
         os.environ["PATH"] = f"{self.dir}:{old}"
+        with mock.patch.object(agent.shutil, "which", return_value="/usr/bin/ada"), mock.patch.object(agent.subprocess, "Popen") as popen:
+            agent.exec_tool("open_app_or_url", {"target": "konsole"})
+        self.assertEqual(popen.call_args.args[0], ["kitty"])
         self.assertIn("Buka widget Chino AI", agent.exec_tool("open_app_or_url", {"target": "aplikasi-uji"}))
         self.assertIn("diblokir", agent.exec_tool("open_app_or_url", {"target": "reboot-uji"}, confirm=self.approve))
         self.assertEqual(self.asked, [])

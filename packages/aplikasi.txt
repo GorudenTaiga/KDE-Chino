@@ -30,7 +30,6 @@ intel-ucode
 just
 kcolorchooser
 kdegraphics-thumbnailers
-konsole
 lazydocker
 lazygit
 libreoffice-fresh
@@ -68,5 +67,4 @@ aur/bruno-bin
 aur/claude-desktop-extra
 aur/vesktop-bin
 flatpak/com.dbxio.dbx
-flatpak/org.kde.konsole
 flatpak/org.localsend.localsend_app

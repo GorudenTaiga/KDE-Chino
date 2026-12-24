@@ -52,7 +52,7 @@ KCM.SimpleKCM {
                 rowSpacing: Kirigami.Units.smallSpacing
 
                 Label { text: i18n("Terminal:"); Layout.alignment: Qt.AlignRight | Qt.AlignVCenter }
-                TextField { id: terminalField; Layout.fillWidth: true; placeholderText: "konsole -e" }
+                TextField { id: terminalField; Layout.fillWidth: true; placeholderText: "kitty" }
 
                 Label { text: i18n("Editor:"); Layout.alignment: Qt.AlignRight | Qt.AlignVCenter }
                 TextField { id: editorField; Layout.fillWidth: true; placeholderText: "kate" }

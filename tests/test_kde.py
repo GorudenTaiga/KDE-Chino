@@ -140,7 +140,7 @@ class KeyTest(unittest.TestCase):
                 if r["file"] == "kglobalshortcutsrc" and r["value"] and r["group"][0] == "services"]
         keys = [code for r in rows for code in shortcuts.codes(r["value"])]
         self.assertEqual(len(keys), len(set(keys)))
-        for r in rows:
+        for r in (r for r in rows if r["value"] != "none"):  # yang dimatikan boleh tidak terpasang
             places = (ROOT / "home/.local/share/applications", Path("/usr/share/applications"), Path("/usr/share/kglobalaccel"))
             self.assertTrue(any((p / r["group"][1]).is_file() for p in places), r["group"][1])
 
@@ -152,7 +152,8 @@ class LiveShortcutTest(unittest.TestCase):
             (home / ".config/kglobalshortcutsrc").write_text("[kwin]\nKrohnkiteFocusRight=Meta+J,none,Krohnkite: Focus Right\n")
             apps = home / ".local/share/applications"
             apps.mkdir(parents=True)
-            shutil.copy("/usr/share/applications/org.kde.konsole.desktop", apps)
+            (apps / "org.kde.konsole.desktop").write_text(
+                "[Desktop Entry]\nType=Application\nName=Konsole\nExec=true\nX-KDE-Shortcuts=Ctrl+Alt+T\n")
             for name in ("uji-turun", "uji-lain"):
                 (apps / f"{name}.desktop").write_text(
                     f"[Desktop Entry]\nType=Application\nName={name}\nExec=touch {home}/{name}\n")
