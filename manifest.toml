@@ -232,6 +232,7 @@ user = [
     "chino-update-check.service",
     "chino-watch.service",
     "chino-backup.timer",
+    "chino-backup-cloud.timer",
     "vicinae.service",
 ]
 system = ["docker", "earlyoom", "firewalld", "thermald", "power-profiles-daemon", "bluetooth", "paccache.timer"]

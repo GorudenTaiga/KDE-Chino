@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=FormaKnot
+GenericName=File Utility & Brankas Vault
+Comment=Universal File Converter, PDF Studio & Brankas Password/API Key oleh IWNOTS
+Exec=@HOME@/.local/bin/formaknot %U
+Icon=@HOME@/.local/opt/formaknot/formaknot.png
+Terminal=false
+Type=Application
+Categories=Utility;Office;Security;
+StartupWMClass=formaknot
+Keywords=pdf;vault;brankas;password;converter;compress;

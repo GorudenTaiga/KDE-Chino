@@ -1,0 +1,38 @@
+# Caddy Local HTTPS Dev Gateway — KDE-Chino
+# Otomatis menerbitkan sertifikat TLS internal untuk domain *.localhost.
+# Jalankan `sudo caddy trust` sekali agar Chromium langsung mempercayai CA lokal.
+{
+	admin 127.0.0.1:2019
+}
+
+adminer.localhost {
+	tls internal
+	reverse_proxy 127.0.0.1:8080
+}
+
+mailpit.localhost {
+	tls internal
+	reverse_proxy 127.0.0.1:8025
+}
+
+ai.localhost {
+	tls internal
+	reverse_proxy 127.0.0.1:3000
+}
+
+dozzle.localhost {
+	tls internal
+	reverse_proxy 127.0.0.1:8088
+}
+
+s3.localhost {
+	tls internal
+	reverse_proxy 127.0.0.1:9001
+}
+
+qdrant.localhost {
+	tls internal
+	reverse_proxy 127.0.0.1:6333
+}
+
+import /etc/caddy/conf.d/*.caddy

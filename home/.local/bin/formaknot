@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Launcher wrapper FormaKnot untuk Arch Linux + KDE Plasma 6 Wayland + NVIDIA
+set -euo pipefail
+
+APP="${FORMAKNOT_APPIMAGE:-$HOME/.local/opt/formaknot/FormaKnot.AppImage}"
+if [ ! -x "$APP" ]; then
+    notify-send -a "FormaKnot" -i dialog-warning "FormaKnot belum terpasang" \
+        "Unduh AppImage ke $APP atau jalankan ulang pemasang." 2>/dev/null || true
+    echo "FormaKnot AppImage tidak ditemukan di $APP" >&2
+    exit 1
+fi
+
+# Cegah layar putih WebKitGTK pada GPU NVIDIA + Wayland
+if [ "${XDG_SESSION_TYPE:-}" = "wayland" ] && [ -e /dev/nvidia0 ]; then
+    export WEBKIT_DISABLE_DMABUF_RENDERER="${WEBKIT_DISABLE_DMABUF_RENDERER:-1}"
+fi
+
+exec "$APP" "$@"

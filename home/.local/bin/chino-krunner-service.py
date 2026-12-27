@@ -40,6 +40,9 @@ QUICK_ACTIONS = {
     "bg glass": ("cmd:bg_glass", "Latar Aplikasi -> Glass (Blur Polos)", "preferences-desktop-effects", "Aktifkan frosted glass blur tanpa karakter"),
     "bg solid": ("cmd:bg_solid", "Latar Aplikasi -> Solid (Share Screen)", "video-display", "Matikan transparansi & karakter saat share screen"),
     "bg acak": ("cmd:bg_random", "Acak Sprite Kafuu Chino di Semua Aplikasi", "view-refresh", "Ganti sprite/wallpaper Kafuu Chino secara acak"),
+    "formaknot": ("cmd:formaknot", "Buka FormaKnot (File Studio & Brankas Vault)", "document-encrypt", "Aplikasi utilitas file & brankas IWNOTS"),
+    "tunnel stop": ("cmd:share_stop", "Hentikan Tunnel Publik (chino-share)", "process-stop", "Putuskan cloudflared tunnel sekarang juga"),
+    "tailscale": ("cmd:tailscale_status", "Cek Status Tailscale", "network-vpn", "Tampilkan status node Tailscale"),
 }
 
 WORK_MODES = {
@@ -389,6 +392,18 @@ class ChinoFallbackRunner(dbus.service.Object):
             return
         if match_id == "cmd:bg_random":
             subprocess.Popen([str(Path.home() / ".local/bin/chino-bg"), "random"])
+            return
+        if match_id == "cmd:formaknot":
+            subprocess.Popen(["systemd-run", "--user", "--quiet", "--collect", "--slice=app.slice", str(Path.home() / ".local/bin/formaknot")])
+            return
+        if match_id == "cmd:share_stop":
+            subprocess.Popen([str(Path.home() / ".local/bin/chino-share"), "stop"])
+            return
+        if match_id == "cmd:tailscale_status":
+            subprocess.Popen([
+                "bash", "-c",
+                "out=$(tailscale status 2>&1 | head -n 4); notify-send -a 'Tailscale' 'Status Tailscale' \"${out:-Tidak aktif}\"",
+            ])
             return
         if match_id == "cmd:theme_latte":
             subprocess.Popen(["chino-theme", "latte"])

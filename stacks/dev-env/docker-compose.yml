@@ -5,6 +5,7 @@ services:
     image: postgres:18-alpine
     container_name: dev-postgres
     restart: "no"
+    mem_limit: 512m
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-dev}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
@@ -27,6 +28,7 @@ services:
     image: mysql:8.4
     container_name: dev-mysql
     restart: "no"
+    mem_limit: 1024m
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
       MYSQL_DATABASE: ${MYSQL_DATABASE:-devdb}
@@ -52,6 +54,7 @@ services:
     image: mcr.microsoft.com/mssql/server:2022-latest
     container_name: dev-sqlserver
     restart: "no"
+    mem_limit: 2048m
     environment:
       ACCEPT_EULA: "Y"
       MSSQL_PID: ${MSSQL_PID:-Developer}
@@ -73,6 +76,7 @@ services:
     image: redis:7-alpine
     container_name: dev-redis
     restart: "no"
+    mem_limit: 256m
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
     command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
@@ -93,6 +97,7 @@ services:
     image: mongo:8
     container_name: dev-mongo
     restart: "no"
+    mem_limit: 1024m
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:-dev}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:?Set MONGO_INITDB_ROOT_PASSWORD in .env}
@@ -114,6 +119,7 @@ services:
     image: adminer:latest
     container_name: dev-adminer
     restart: "no"
+    mem_limit: 128m
     environment:
       ADMINER_DEFAULT_SERVER: postgres
       ADMINER_DESIGN: nette
@@ -126,9 +132,51 @@ services:
     image: axllent/mailpit:latest
     container_name: dev-mailpit
     restart: "no"
+    mem_limit: 128m
     ports:
       - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
       - "127.0.0.1:${MAILPIT_WEB_PORT:-8025}:8025"
+    networks:
+      - devnet
+
+  minio:
+    image: minio/minio:latest
+    container_name: dev-minio
+    restart: "no"
+    mem_limit: 512m
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-devminio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-devminio12345}
+    ports:
+      - "127.0.0.1:${MINIO_API_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - miniodata:/data
+    networks:
+      - devnet
+
+  dozzle:
+    image: amir20/dozzle:latest
+    container_name: dev-dozzle
+    restart: "no"
+    mem_limit: 64m
+    ports:
+      - "127.0.0.1:${DOZZLE_PORT:-8088}:8080"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - devnet
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: dev-qdrant
+    restart: "no"
+    mem_limit: 512m
+    ports:
+      - "127.0.0.1:${QDRANT_PORT:-6333}:6333"
+    volumes:
+      - qdrantdata:/qdrant/storage
     networks:
       - devnet
 
@@ -138,6 +186,8 @@ volumes:
   mssqldata:
   redisdata:
   mongodata:
+  miniodata:
+  qdrantdata:
 
 networks:
   devnet:

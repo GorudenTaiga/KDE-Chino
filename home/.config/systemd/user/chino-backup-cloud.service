@@ -1,0 +1,9 @@
+[Unit]
+Description=Sinkronisasi backup terenkripsi Chino ke Google Drive (restic + rclone)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'if command -v rclone >/dev/null 2>&1 && rclone listremotes 2>/dev/null | grep -qx "gdrive:"; then exec %h/.local/bin/chino-backup cloud; fi'
+Nice=15
+IOSchedulingClass=idle

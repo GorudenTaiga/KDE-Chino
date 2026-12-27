@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""chino-share: Bagikan server lokal sementara via Cloudflared atau kelola Tailscale.
+
+Menulis status tunnel ke $XDG_RUNTIME_DIR/chino/tunnel.json agar Dynamic Island
+menampilkan indikator keselamatan selama tunnel publik aktif.
+
+Penggunaan:
+  chino-share <port>                  # buka tunnel sementara ke 127.0.0.1:<port>
+  chino-share stop                    # hentikan tunnel yang sedang berjalan
+  chino-share status                  # lihat status tunnel & Tailscale
+  chino-share tailscale [status|up|down|serve <port>]
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+RUN = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "chino"
+STATE = RUN / "tunnel.json"
+URL_RE = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com")
+
+
+def write_state(data: dict | None) -> None:
+    RUN.mkdir(parents=True, exist_ok=True)
+    if data is None:
+        STATE.unlink(missing_ok=True)
+        return
+    tmp = STATE.with_name(f".tunnel.{os.getpid()}")
+    tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(STATE)
+
+
+def read_state() -> dict | None:
+    try:
+        data = json.loads(STATE.read_text(encoding="utf-8"))
+        pid = int(data.get("pid", 0))
+        if pid > 0:
+            os.kill(pid, 0)
+            return data
+    except (OSError, ValueError, TypeError):
+        STATE.unlink(missing_ok=True)
+    return None
+
+
+def stop_tunnel() -> int:
+    st = read_state()
+    if not st:
+        print("Tidak ada tunnel aktif.")
+        return 0
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        try:
+            os.kill(int(st["pid"]), sig)
+        except OSError:
+            break
+        time.sleep(0.4)
+    write_state(None)
+    subprocess.run(["notify-send", "-a", "Chino Share", "Tunnel Dihentikan", f"Port {st.get('port')} tidak lagi publik."], check=False)
+    print(f"Tunnel port {st.get('port')} dihentikan.")
+    return 0
+
+
+def start_tunnel(port: int) -> int:
+    if not shutil.which("cloudflared"):
+        print("cloudflared tidak ditemukan.", file=sys.stderr)
+        return 1
+    if read_state():
+        stop_tunnel()
+    proc = subprocess.Popen(
+        ["cloudflared", "tunnel", "--no-autoupdate", "--url", f"http://127.0.0.1:{port}"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+
+    def cleanup(*_):
+        if proc.poll() is None:
+            proc.terminate()
+        write_state(None)
+        sys.exit(0)
+
+    signal.signal(signal.SIGINT, cleanup)
+    signal.signal(signal.SIGTERM, cleanup)
+    write_state({"active": True, "port": port, "pid": proc.pid, "url": "", "started": int(time.time())})
+    found_url = ""
+    try:
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            if not found_url and (m := URL_RE.search(line)):
+                found_url = m.group(0)
+                write_state({"active": True, "port": port, "pid": proc.pid, "url": found_url, "started": int(time.time())})
+                if shutil.which("wl-copy"):
+                    subprocess.run(["wl-copy"], input=found_url, text=True, check=False)
+                subprocess.run(
+                    ["notify-send", "-a", "Chino Share", "-i", "network-transmit-receive",
+                     f"Tunnel Publik Aktif (:{port})", f"{found_url}\n(Disalin ke clipboard — hentikan dengan: chino-share stop)"],
+                    check=False,
+                )
+                print(f"Tunnel aktif -> {found_url} (disalin ke clipboard). Tekan Ctrl+C untuk berhenti.", flush=True)
+        proc.wait()
+    finally:
+        write_state(None)
+    return proc.returncode or 0
+
+
+def cmd_tailscale(args: list[str]) -> int:
+    if not shutil.which("tailscale"):
+        print("tailscale belum terpasang.", file=sys.stderr)
+        return 1
+    sub = args[0] if args else "status"
+    if sub == "status":
+        return subprocess.run(["tailscale", "status"]).returncode
+    if sub == "up":
+        return subprocess.run(["sudo", "tailscale", "up"]).returncode
+    if sub == "down":
+        return subprocess.run(["sudo", "tailscale", "down"]).returncode
+    if sub == "serve" and len(args) >= 2:
+        return subprocess.run(["tailscale", "serve", "--bg", args[1]]).returncode
+    print("Penggunaan: chino-share tailscale [status|up|down|serve <port>]", file=sys.stderr)
+    return 2
+
+
+def main() -> int:
+    args = sys.argv[1:]
+    if not args or args[0] in ("-h", "--help"):
+        print(__doc__)
+        return 0
+    if args[0] == "stop":
+        return stop_tunnel()
+    if args[0] == "status":
+        st = read_state()
+        print(f"Tunnel: AKTIF :{st['port']} -> {st.get('url') or 'menunggu URL...'}" if st else "Tunnel: mati")
+        if shutil.which("tailscale"):
+            r = subprocess.run(["tailscale", "status", "--json"], capture_output=True, text=True)
+            if r.returncode == 0:
+                try:
+                    ts = json.loads(r.stdout)
+                    print(f"Tailscale: {ts.get('BackendState')} ({ts.get('Self', {}).get('DNSName', '-')})")
+                except ValueError:
+                    pass
+        return 0
+    if args[0] == "tailscale":
+        return cmd_tailscale(args[1:])
+    if args[0].isdigit():
+        return start_tunnel(int(args[0]))
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
