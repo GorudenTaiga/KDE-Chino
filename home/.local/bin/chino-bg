@@ -1,0 +1,556 @@
+#!/usr/bin/env python3
+"""chino-bg: Kelola & kustomisasi background Kafuu Chino + Frosted Glass Blur di semua aplikasi.
+
+Penggunaan:
+  chino-bg status
+  chino-bg list [kata]
+  chino-bg mode chino|glass|solid
+  chino-bg set <code|kitty|vesktop|obsidian|all> <gambar|acak|none> [--opacity 0.14] [--tint 0.91] [--style corner|fullscreen] [--size ...] [--position ...]
+  chino-bg glass <active_opacity> [inactive_opacity]
+  chino-bg random [code|kitty|vesktop|obsidian|all]
+  chino-bg wallpaper <gambar|acak> [layar]
+  chino-bg lockscreen <gambar|acak>
+  chino-bg fastfetch <mosaic|pure|cutout>
+  chino-bg edit
+  chino-bg apply
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import os
+import random
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HOME = Path.home()
+CONFIG = HOME / ".config/chino/backgrounds.json"
+ASSET_DIRS = (
+    ("sprite", HOME / "Pictures/Chino-Sprites"),
+    ("wallpaper", HOME / "Pictures/Wallpapers"),
+    ("koleksi", HOME / "Pictures/Koleksi-Chino"),
+)
+IMG_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
+
+KITTY_BG_CONF = HOME / ".config/kitty/background.conf"
+CODE_SETTINGS = HOME / ".config/Code - OSS/User/settings.json"
+VESKTOP_QUICK_CSS = HOME / ".config/vesktop/settings/quickCss.css"
+VESKTOP_BLUR_STATE = HOME / ".config/chino-vesktop-blur"
+KWIN_RULES = HOME / ".config/kwinrulesrc"
+BG_MARK_START = "/* === CHINO-BG:START === */"
+BG_MARK_END = "/* === CHINO-BG:END === */"
+
+DEFAULT_CONFIG = {
+    "mode": "chino",
+    "apps": {
+        "code": {
+            "enabled": True,
+            "style": "corner",
+            "image": "chino_2026_chara.webp",
+            "opacity": 0.14,
+            "size": "auto 44%",
+            "position": "98% 100%",
+        },
+        "kitty": {
+            "enabled": True,
+            "opacity": 0.85,
+            "blur": 1,
+            "image": "chino-kafuu-mocha-16x10.png",
+            "tint": 0.91,
+            "layout": "cscaled",
+        },
+        "vesktop": {
+            "enabled": True,
+            "blur": True,
+            "image": "chino_2025_maid.png",
+            "opacity": 0.13,
+            "size": "auto 48%",
+            "position": "right 16px bottom 12px",
+        },
+        "obsidian": {
+            "enabled": True,
+            "image": "chino_2023_conductor.webp",
+            "opacity": 0.12,
+            "size": "auto 46%",
+            "position": "right 18px bottom 14px",
+            "glass_opacity": 0.90,
+        },
+        "glass_windows": {
+            "enabled": True,
+            "active_opacity": 94,
+            "inactive_opacity": 88,
+            "classes": ["code-oss", "obsidian", "bruno", "opencode", "claude", "formaknot"],
+        },
+    },
+}
+
+
+def load_config() -> dict:
+    if CONFIG.is_file():
+        try:
+            data = json.loads(CONFIG.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and isinstance(data.get("apps"), dict):
+                merged = json.loads(json.dumps(DEFAULT_CONFIG))
+                merged["mode"] = data.get("mode", merged["mode"])
+                for k, v in data["apps"].items():
+                    if isinstance(v, dict) and k in merged["apps"]:
+                        merged["apps"][k].update(v)
+                    else:
+                        merged["apps"][k] = v
+                return merged
+        except (OSError, ValueError):
+            pass
+    return json.loads(json.dumps(DEFAULT_CONFIG))
+
+
+def save_config(cfg: dict) -> None:
+    CONFIG.parent.mkdir(parents=True, exist_ok=True)
+    CONFIG.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def catalog() -> list[tuple[str, Path]]:
+    items: list[tuple[str, Path]] = []
+    for kind, folder in ASSET_DIRS:
+        if not folder.is_dir():
+            continue
+        for p in sorted(folder.iterdir(), key=lambda x: x.name.casefold()):
+            if p.is_file() and p.suffix.lower() in IMG_EXTS:
+                items.append((kind, p))
+    return items
+
+
+def resolve_image(spec: str | None, prefer_kind: str | None = None) -> Path | None:
+    if not spec or spec.lower() in ("none", "off", "mati", "-"):
+        return None
+    direct = Path(spec).expanduser()
+    if direct.is_file():
+        return direct.resolve()
+    items = catalog()
+    if not items:
+        return None
+    if spec.lower() in ("acak", "random"):
+        pool = [p for k, p in items if not prefer_kind or k == prefer_kind] or [p for _, p in items]
+        return random.choice(pool)
+    if spec.isdigit():
+        idx = int(spec) - 1
+        if 0 <= idx < len(items):
+            return items[idx][1]
+    low = spec.lower()
+    for _, p in items:
+        if p.name.lower() == low or p.stem.lower() == low:
+            return p
+    for _, p in items:
+        if low in p.name.lower():
+            return p
+    return None
+
+
+def data_uri(path: Path) -> str:
+    mime = {
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".webp": "image/webp",
+        ".gif": "image/gif",
+    }.get(path.suffix.lower(), "image/png")
+    b64 = base64.b64encode(path.read_bytes()).decode("ascii")
+    return f"data:{mime};base64,{b64}"
+
+
+def apply_kitty(cfg: dict) -> None:
+    mode = cfg["mode"]
+    k = cfg["apps"]["kitty"]
+    if not KITTY_BG_CONF.parent.is_dir():
+        return
+    if mode == "solid" or not k.get("enabled", True):
+        opacity, blur, img_line = 1.0, 0, "background_image none"
+    else:
+        opacity = float(k.get("opacity", 0.85))
+        blur = int(k.get("blur", 1))
+        img = resolve_image(k.get("image"), "wallpaper") if mode == "chino" else None
+        img_line = f"background_image {img}" if img else "background_image none"
+    tint = float(k.get("tint", 0.91))
+    layout = str(k.get("layout", "cscaled"))
+    KITTY_BG_CONF.write_text(
+        "# Ditulis oleh chino-bg (kustomisasi lewat: chino-bg set kitty ...)\n"
+        f"background_opacity {opacity:.2f}\n"
+        f"background_blur {blur}\n"
+        f"{img_line}\n"
+        f"background_image_layout {layout}\n"
+        f"background_tint {tint:.2f}\n",
+        encoding="utf-8",
+    )
+    subprocess.run(["pkill", "-USR1", "-x", "kitty"], check=False)
+
+
+def _strip_jsonc_trailing_commas(text: str) -> str:
+    return re.sub(r",(\s*[}\]])", r"\1", text)
+
+
+def apply_code(cfg: dict) -> None:
+    if not CODE_SETTINGS.is_file():
+        return
+    mode = cfg["mode"]
+    c = cfg["apps"]["code"]
+    raw = CODE_SETTINGS.read_text(encoding="utf-8")
+    try:
+        data = json.loads(_strip_jsonc_trailing_commas(raw))
+    except ValueError:
+        return
+    img = resolve_image(c.get("image"), "sprite") if (mode == "chino" and c.get("enabled", True)) else None
+    if img:
+        uri = img.as_uri()
+        style = str(c.get("style", "corner"))
+        data["background.enabled"] = True
+        if style == "fullscreen":
+            data["background.fullscreen"] = {
+                "images": [uri],
+                "opacity": float(c.get("opacity", 0.10)),
+                "size": str(c.get("size", "cover")),
+                "position": str(c.get("position", "center")),
+            }
+            data["background.editor"] = {"useFront": True, "images": []}
+        else:
+            data["background.editor"] = {
+                "useFront": True,
+                "images": [uri],
+                "style": {
+                    "background-position": str(c.get("position", "98% 100%")),
+                    "background-size": str(c.get("size", "auto 44%")),
+                    "opacity": float(c.get("opacity", 0.14)),
+                },
+            }
+            data["background.fullscreen"] = {"images": [], "opacity": 0.1}
+    else:
+        data["background.enabled"] = False
+        data["background.editor"] = {"useFront": True, "images": []}
+        data["background.fullscreen"] = {"images": [], "opacity": 0.1}
+    CODE_SETTINGS.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def apply_vesktop(cfg: dict) -> None:
+    if not VESKTOP_QUICK_CSS.parent.is_dir():
+        return
+    mode = cfg["mode"]
+    v = cfg["apps"]["vesktop"]
+    want_blur = mode != "solid" and bool(v.get("blur", True)) and bool(v.get("enabled", True))
+    VESKTOP_BLUR_STATE.parent.mkdir(parents=True, exist_ok=True)
+    VESKTOP_BLUR_STATE.write_text(("on" if want_blur else "off") + "\n", encoding="utf-8")
+
+    existing = VESKTOP_QUICK_CSS.read_text(encoding="utf-8") if VESKTOP_QUICK_CSS.is_file() else ""
+    stripped = re.sub(rf"{re.escape(BG_MARK_START)}.*?{re.escape(BG_MARK_END)}\n*", "", existing, flags=re.S).strip()
+
+    img = resolve_image(v.get("image"), "sprite") if (mode == "chino" and v.get("enabled", True)) else None
+    parts = [stripped] if stripped else []
+    if img and img.stat().st_size <= 4 * 1024 * 1024:
+        op = float(v.get("opacity", 0.13))
+        size = str(v.get("size", "auto 48%"))
+        pos = str(v.get("position", "right 16px bottom 12px"))
+        css = (
+            f"{BG_MARK_START}\n"
+            "body::after {\n"
+            "  content: '';\n"
+            "  position: fixed;\n"
+            "  inset: 0;\n"
+            "  pointer-events: none;\n"
+            "  z-index: 1;\n"
+            f"  background-image: url('{data_uri(img)}');\n"
+            "  background-repeat: no-repeat;\n"
+            f"  background-position: {pos};\n"
+            f"  background-size: {size};\n"
+            f"  opacity: {op:.2f};\n"
+            "}\n"
+            f"{BG_MARK_END}"
+        )
+        parts.append(css)
+    VESKTOP_QUICK_CSS.write_text(("\n\n".join(parts) + "\n") if parts else "", encoding="utf-8")
+
+
+def obsidian_vaults() -> list[Path]:
+    obs = HOME / ".config/obsidian/obsidian.json"
+    out: list[Path] = []
+    if obs.is_file():
+        try:
+            for meta in json.loads(obs.read_text(encoding="utf-8")).get("vaults", {}).values():
+                p = Path(meta.get("path", ""))
+                if (p / ".obsidian").is_dir():
+                    out.append(p)
+        except (OSError, ValueError):
+            pass
+    return out
+
+
+def apply_obsidian(cfg: dict) -> None:
+    mode = cfg["mode"]
+    o = cfg["apps"]["obsidian"]
+    img = resolve_image(o.get("image"), "sprite") if (mode == "chino" and o.get("enabled", True)) else None
+    op = float(o.get("opacity", 0.12))
+    size = str(o.get("size", "auto 46%"))
+    pos = str(o.get("position", "right 18px bottom 14px"))
+    glass = float(o.get("glass_opacity", 0.90)) if mode != "solid" else 1.0
+    css_lines = ["/* Dikelola oleh chino-bg — ubah dengan: chino-bg set obsidian ... */"]
+    if mode != "solid":
+        css_lines.append(
+            f".theme-dark {{ --background-primary: rgba(30, 30, 46, {glass:.2f}); "
+            f"--background-secondary: rgba(24, 24, 37, {max(0.70, glass - 0.06):.2f}); }}"
+        )
+    if img:
+        css_lines.append(
+            ".workspace-leaf-content[data-type='markdown'] .view-content::after {\n"
+            "  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 0;\n"
+            f"  background-image: url('{img.as_uri()}'); background-repeat: no-repeat;\n"
+            f"  background-position: {pos}; background-size: {size}; opacity: {op:.2f};\n"
+            "}"
+        )
+    content = "\n".join(css_lines) + "\n"
+    for vault in obsidian_vaults():
+        snip = vault / ".obsidian/snippets/chino-glass.css"
+        snip.parent.mkdir(parents=True, exist_ok=True)
+        snip.write_text(content, encoding="utf-8")
+        app_cfg = vault / ".obsidian/appearance.json"
+        try:
+            app_data = json.loads(app_cfg.read_text(encoding="utf-8")) if app_cfg.is_file() else {}
+            enabled = list(app_data.get("enabledCssSnippets", []))
+            if mode == "solid":
+                enabled = [s for s in enabled if s != "chino-glass"]
+            elif "chino-glass" not in enabled:
+                enabled.append("chino-glass")
+            app_data["enabledCssSnippets"] = enabled
+            app_cfg.write_text(json.dumps(app_data, indent=2) + "\n", encoding="utf-8")
+        except (OSError, ValueError):
+            pass
+
+
+def apply_kwin_glass(cfg: dict) -> None:
+    mode = cfg["mode"]
+    g = cfg["apps"]["glass_windows"]
+    rule_id = "chino-glass-apps"
+    classes = " ".join(str(c) for c in g.get("classes", []) if c)
+    if not classes:
+        return
+    enabled = mode != "solid" and bool(g.get("enabled", True))
+    active_op = int(g.get("active_opacity", 94)) if enabled else 100
+    inactive_op = int(g.get("inactive_opacity", 88)) if enabled else 100
+
+    # Baca daftar aturan yang sudah ada tanpa merusak aturan milik pengguna lain
+    existing_rules = []
+    if KWIN_RULES.is_file():
+        m = re.search(r"^rules=(.*)$", KWIN_RULES.read_text(encoding="utf-8", errors="ignore"), re.M)
+        if m:
+            existing_rules = [r for r in m.group(1).split(",") if r]
+    if rule_id not in existing_rules:
+        existing_rules.append(rule_id)
+
+    def kw(group: str, key: str, val: str) -> None:
+        subprocess.run(["kwriteconfig6", "--file", "kwinrulesrc", "--group", group, "--key", key, val], check=False)
+
+    kw("General", "count", str(len(existing_rules)))
+    kw("General", "rules", ",".join(existing_rules))
+    kw(rule_id, "Description", "Chino Frosted Glass Apps (dikelola chino-bg)")
+    kw(rule_id, "wmclass", classes)
+    kw(rule_id, "wmclasscomplete", "false")
+    kw(rule_id, "wmclassmatch", "3")  # Regular expression / substring class list
+    kw(rule_id, "opacityactive", str(active_op))
+    kw(rule_id, "opacityactiverule", "2" if enabled else "0")
+    kw(rule_id, "opacityinactive", str(inactive_op))
+    kw(rule_id, "opacityinactiverule", "2" if enabled else "0")
+    # Format regex: (code-oss|obsidian|...)
+    kw(rule_id, "wmclass", f"({'|'.join(re.escape(str(c)) for c in g.get('classes', []) if c)})")
+    subprocess.run(["qdbus6", "org.kde.KWin", "/KWin", "reconfigure"], capture_output=True, check=False)
+
+
+def apply_all(cfg: dict, notify: bool = False) -> None:
+    apply_kitty(cfg)
+    apply_code(cfg)
+    apply_vesktop(cfg)
+    apply_obsidian(cfg)
+    apply_kwin_glass(cfg)
+    if notify:
+        subprocess.run(["notify-send", "-a", "Chino BG", "Latar Aplikasi Diperbarui", f"Mode: {cfg['mode']}"], check=False)
+
+
+def set_desktop_wallpaper(spec: str, screen: int | None = None) -> int:
+    img = resolve_image(spec, "wallpaper")
+    if not img:
+        print(f"Gambar tidak ditemukan: {spec}", file=sys.stderr)
+        return 1
+    uri = json.dumps(img.as_uri())
+    cond = "true" if screen is None else f"d.screen === {int(screen)}"
+    js = (
+        f"desktops().forEach(function(d) {{ if ({cond}) {{ "
+        f"d.wallpaperPlugin = 'org.kde.image'; "
+        f"d.currentConfigGroup = ['Wallpaper', 'org.kde.image', 'General']; "
+        f"d.writeConfig('Image', {uri}); }} }});"
+    )
+    subprocess.run(["qdbus6", "org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.evaluateScript", js], check=False)
+    print(f"Wallpaper desktop diubah ke: {img.name}")
+    return 0
+
+
+def set_lockscreen(spec: str) -> int:
+    img = resolve_image(spec, "wallpaper")
+    if not img:
+        print(f"Gambar tidak ditemukan: {spec}", file=sys.stderr)
+        return 1
+    subprocess.run([
+        "kwriteconfig6", "--file", "kscreenlockerrc",
+        "--group", "Greeter", "--group", "Wallpaper", "--group", "local.chino.lockscreen", "--group", "General",
+        "--key", "Image", img.as_uri(),
+    ], check=False)
+    print(f"Layar kunci diubah ke: {img.name}")
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(prog="chino-bg", description="Kustomisasi background & glass blur Kafuu Chino.")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    sub.add_parser("status", help="Lihat pengaturan latar setiap aplikasi")
+    p_list = sub.add_parser("list", help="Daftar semua sprite & wallpaper Kafuu Chino")
+    p_list.add_argument("filter", nargs="?", default="")
+
+    p_mode = sub.add_parser("mode", help="Ubah mode global: chino | glass | solid")
+    p_mode.add_argument("value", choices=["chino", "glass", "solid"])
+
+    p_set = sub.add_parser("set", help="Atur gambar/opasitas per aplikasi atau semua")
+    p_set.add_argument("app", choices=["code", "kitty", "vesktop", "obsidian", "all"])
+    p_set.add_argument("image", help="Nama file, nomor dari `chino-bg list`, path, `acak`, atau `none`")
+    p_set.add_argument("--opacity", type=float)
+    p_set.add_argument("--tint", type=float)
+    p_set.add_argument("--style", choices=["corner", "fullscreen"])
+    p_set.add_argument("--size")
+    p_set.add_argument("--position")
+
+    p_glass = sub.add_parser("glass", help="Atur opasitas kaca jendela KWin (0-100)")
+    p_glass.add_argument("active", type=int)
+    p_glass.add_argument("inactive", type=int, nargs="?")
+
+    p_rand = sub.add_parser("random", help="Acak sprite/wallpaper Kafuu Chino")
+    p_rand.add_argument("app", nargs="?", default="all", choices=["code", "kitty", "vesktop", "obsidian", "all"])
+
+    p_wp = sub.add_parser("wallpaper", help="Ganti wallpaper desktop")
+    p_wp.add_argument("image")
+    p_wp.add_argument("screen", type=int, nargs="?")
+
+    p_lock = sub.add_parser("lockscreen", help="Ganti gambar layar kunci")
+    p_lock.add_argument("image")
+
+    p_ff = sub.add_parser("fastfetch", help="Ganti gaya logo Fastfetch (mosaic|pure|cutout)")
+    p_ff.add_argument("style", choices=["mosaic", "pure", "cutout"])
+
+    sub.add_parser("edit", help="Buka backgrounds.json lalu terapkan")
+    sub.add_parser("apply", help="Terapkan ulang backgrounds.json")
+
+    args = parser.parse_args()
+    cfg = load_config()
+
+    if args.cmd == "status":
+        print(f"Mode global : {cfg['mode']}")
+        print(f"Config      : {CONFIG}")
+        for app in ("code", "kitty", "vesktop", "obsidian"):
+            a = cfg["apps"][app]
+            print(f"  {app:10s}: image={a.get('image')} opacity={a.get('opacity')} enabled={a.get('enabled')}")
+        g = cfg["apps"]["glass_windows"]
+        print(f"  glass_win : active={g.get('active_opacity')}% inactive={g.get('inactive_opacity')}% classes={','.join(g.get('classes', []))}")
+        return 0
+
+    if args.cmd == "list":
+        q = args.filter.lower()
+        for i, (kind, p) in enumerate(catalog(), 1):
+            if not q or q in p.name.lower() or q in kind:
+                print(f"  {i:2d}. [{kind:9s}] {p.name}")
+        return 0
+
+    if args.cmd == "mode":
+        cfg["mode"] = args.value
+        save_config(cfg)
+        apply_all(cfg, notify=True)
+        print(f"Mode latar diubah ke: {args.value}")
+        return 0
+
+    if args.cmd == "set":
+        targets = ["code", "kitty", "vesktop", "obsidian"] if args.app == "all" else [args.app]
+        for app in targets:
+            prefer = "wallpaper" if app == "kitty" else "sprite"
+            if args.image.lower() in ("none", "off", "mati", "-"):
+                cfg["apps"][app]["image"] = "none"
+            else:
+                img = resolve_image(args.image, prefer)
+                if not img:
+                    print(f"Gambar tidak ditemukan: {args.image} (lihat `chino-bg list`)", file=sys.stderr)
+                    return 1
+                cfg["apps"][app]["image"] = img.name if any(img.parent == d for _, d in ASSET_DIRS) else str(img)
+            if args.opacity is not None:
+                cfg["apps"][app]["opacity"] = args.opacity
+            if args.tint is not None and app == "kitty":
+                cfg["apps"][app]["tint"] = args.tint
+            if args.style is not None and app == "code":
+                cfg["apps"][app]["style"] = args.style
+            if args.size is not None:
+                cfg["apps"][app]["size"] = args.size
+            if args.position is not None:
+                cfg["apps"][app]["position"] = args.position
+        save_config(cfg)
+        apply_all(cfg, notify=True)
+        return 0
+
+    if args.cmd == "glass":
+        cfg["apps"]["glass_windows"]["active_opacity"] = max(60, min(100, args.active))
+        cfg["apps"]["glass_windows"]["inactive_opacity"] = max(60, min(100, args.inactive if args.inactive is not None else args.active - 5))
+        save_config(cfg)
+        apply_kwin_glass(cfg)
+        print(f"Opasitas kaca jendela: aktif {cfg['apps']['glass_windows']['active_opacity']}%, tidak aktif {cfg['apps']['glass_windows']['inactive_opacity']}%")
+        return 0
+
+    if args.cmd == "random":
+        targets = ["code", "kitty", "vesktop", "obsidian"] if args.app == "all" else [args.app]
+        for app in targets:
+            prefer = "wallpaper" if app == "kitty" else "sprite"
+            img = resolve_image("acak", prefer)
+            if img:
+                cfg["apps"][app]["image"] = img.name
+        cfg["mode"] = "chino"
+        save_config(cfg)
+        apply_all(cfg, notify=True)
+        return 0
+
+    if args.cmd == "wallpaper":
+        return set_desktop_wallpaper(args.image, args.screen)
+
+    if args.cmd == "lockscreen":
+        return set_lockscreen(args.image)
+
+    if args.cmd == "fastfetch":
+        mapping = {
+            "mosaic": HOME / ".config/fastfetch/chino-text-mosaic.png",
+            "pure": HOME / ".config/fastfetch/chino-text-pure.png",
+            "cutout": HOME / ".config/fastfetch/chino-cutout.png",
+        }
+        src = mapping[args.style]
+        if not src.is_file():
+            print(f"File tidak ditemukan: {src}", file=sys.stderr)
+            return 1
+        shutil.copy2(src, HOME / ".config/fastfetch/chino-logo.png")
+        print(f"Logo Fastfetch diubah ke: {args.style}")
+        return 0
+
+    if args.cmd == "edit":
+        save_config(cfg)
+        editor = os.environ.get("VISUAL") or os.environ.get("EDITOR") or "nvim"
+        subprocess.run([editor, str(CONFIG)], check=False)
+        apply_all(load_config(), notify=True)
+        return 0
+
+    if args.cmd == "apply":
+        apply_all(cfg, notify=False)
+        return 0
+
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

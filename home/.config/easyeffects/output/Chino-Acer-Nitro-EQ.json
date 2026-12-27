@@ -1,0 +1,61 @@
+{
+  "output": {
+    "blocklist": [],
+    "plugins_order": [
+      "equalizer#0",
+      "bass_enhancer#0",
+      "limiter#0"
+    ],
+    "equalizer#0": {
+      "balance": 0.0,
+      "bypass": false,
+      "input-gain": 0.0,
+      "left": {
+        "band0": { "frequency": 60.0, "gain": 2.5, "mode": "RLC (BT)", "q": 1.2, "type": "Bell" },
+        "band1": { "frequency": 160.0, "gain": 2.0, "mode": "RLC (BT)", "q": 1.1, "type": "Bell" },
+        "band2": { "frequency": 450.0, "gain": -1.5, "mode": "RLC (BT)", "q": 1.4, "type": "Bell" },
+        "band3": { "frequency": 1200.0, "gain": 0.5, "mode": "RLC (BT)", "q": 1.2, "type": "Bell" },
+        "band4": { "frequency": 3500.0, "gain": 2.0, "mode": "RLC (BT)", "q": 1.2, "type": "Bell" },
+        "band5": { "frequency": 9000.0, "gain": 2.5, "mode": "RLC (BT)", "q": 1.0, "type": "Hi-shelf" }
+      },
+      "mode": "IIR",
+      "num-bands": 6,
+      "output-gain": 0.0,
+      "pitch-left": 0.0,
+      "pitch-right": 0.0,
+      "right": {
+        "band0": { "frequency": 60.0, "gain": 2.5, "mode": "RLC (BT)", "q": 1.2, "type": "Bell" },
+        "band1": { "frequency": 160.0, "gain": 2.0, "mode": "RLC (BT)", "q": 1.1, "type": "Bell" },
+        "band2": { "frequency": 450.0, "gain": -1.5, "mode": "RLC (BT)", "q": 1.4, "type": "Bell" },
+        "band3": { "frequency": 1200.0, "gain": 0.5, "mode": "RLC (BT)", "q": 1.2, "type": "Bell" },
+        "band4": { "frequency": 3500.0, "gain": 2.0, "mode": "RLC (BT)", "q": 1.2, "type": "Bell" },
+        "band5": { "frequency": 9000.0, "gain": 2.5, "mode": "RLC (BT)", "q": 1.0, "type": "Hi-shelf" }
+      },
+      "split-channels": false
+    },
+    "bass_enhancer#0": {
+      "amount": 2.5,
+      "blend": 0.0,
+      "bypass": false,
+      "floor": 20.0,
+      "floor-active": false,
+      "harmonics": 6.5,
+      "input-gain": 0.0,
+      "output-gain": 0.0,
+      "scope": 110.0
+    },
+    "limiter#0": {
+      "alr": false,
+      "attack": 5.0,
+      "bypass": false,
+      "dithering": "None",
+      "input-gain": 0.0,
+      "lookahead": 5.0,
+      "mode": "Herm Thin",
+      "output-gain": 0.0,
+      "oversampling": "None",
+      "release": 50.0,
+      "threshold": -1.0
+    }
+  }
+}

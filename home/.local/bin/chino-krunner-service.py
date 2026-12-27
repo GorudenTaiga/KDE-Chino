@@ -36,6 +36,10 @@ QUICK_ACTIONS = {
     "rpc": ("cmd:rpc_toggle", "Toggle Vesktop Rich Presence Daemon", "media-playback-start", "Aktif/nonaktifkan chino-discord-rpc.service"),
     "ringkas": ("cmd:clip_summarize", "Ringkas Teks Clipboard via Chino AI", "edit-copy", "Ringkas chat/artikel yang disalin & salin balik ke clipboard"),
     "tangkap": ("cmd:tangkap", "Tangkap & Anotasi Layar (Satty)", "applets-screenshooter", "Pilih area layar lalu edit anotasi dengan Satty"),
+    "bg chino": ("cmd:bg_chino", "Latar Aplikasi -> Chino (Glass + Sprite)", "preferences-desktop-wallpaper", "Aktifkan frosted glass + sprite Kafuu Chino"),
+    "bg glass": ("cmd:bg_glass", "Latar Aplikasi -> Glass (Blur Polos)", "preferences-desktop-effects", "Aktifkan frosted glass blur tanpa karakter"),
+    "bg solid": ("cmd:bg_solid", "Latar Aplikasi -> Solid (Share Screen)", "video-display", "Matikan transparansi & karakter saat share screen"),
+    "bg acak": ("cmd:bg_random", "Acak Sprite Kafuu Chino di Semua Aplikasi", "view-refresh", "Ganti sprite/wallpaper Kafuu Chino secara acak"),
 }
 
 WORK_MODES = {
@@ -373,6 +377,18 @@ class ChinoFallbackRunner(dbus.service.Object):
             return
         if match_id == "cmd:tangkap":
             subprocess.Popen([str(Path.home() / ".local/bin/chino-tangkap")])
+            return
+        if match_id == "cmd:bg_chino":
+            subprocess.Popen([str(Path.home() / ".local/bin/chino-bg"), "mode", "chino"])
+            return
+        if match_id == "cmd:bg_glass":
+            subprocess.Popen([str(Path.home() / ".local/bin/chino-bg"), "mode", "glass"])
+            return
+        if match_id == "cmd:bg_solid":
+            subprocess.Popen([str(Path.home() / ".local/bin/chino-bg"), "mode", "solid"])
+            return
+        if match_id == "cmd:bg_random":
+            subprocess.Popen([str(Path.home() / ".local/bin/chino-bg"), "random"])
             return
         if match_id == "cmd:theme_latte":
             subprocess.Popen(["chino-theme", "latte"])

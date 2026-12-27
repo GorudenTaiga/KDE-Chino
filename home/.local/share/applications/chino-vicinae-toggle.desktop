@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Vicinae Command Palette
+Comment=Buka/tutup Vicinae (Clipboard, Window Switcher, Snippets, Extensions)
+Exec=/usr/bin/vicinae toggle
+Icon=vicinae
+Terminal=false
+Type=Application
+Categories=Utility;
+NoDisplay=true

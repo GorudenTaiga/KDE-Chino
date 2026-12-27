@@ -1,0 +1,50 @@
+{
+  "mode": "chino",
+  "apps": {
+    "code": {
+      "enabled": true,
+      "style": "corner",
+      "image": "chino_2026_chara.webp",
+      "opacity": 0.14,
+      "size": "auto 44%",
+      "position": "98% 100%"
+    },
+    "kitty": {
+      "enabled": true,
+      "opacity": 0.85,
+      "blur": 1,
+      "image": "chino-kafuu-mocha-16x10.png",
+      "tint": 0.91,
+      "layout": "cscaled"
+    },
+    "vesktop": {
+      "enabled": true,
+      "blur": true,
+      "image": "chino_2025_maid.png",
+      "opacity": 0.13,
+      "size": "auto 48%",
+      "position": "right 16px bottom 12px"
+    },
+    "obsidian": {
+      "enabled": true,
+      "image": "chino_2023_conductor.webp",
+      "opacity": 0.12,
+      "size": "auto 46%",
+      "position": "right 18px bottom 14px",
+      "glass_opacity": 0.90
+    },
+    "glass_windows": {
+      "enabled": true,
+      "active_opacity": 94,
+      "inactive_opacity": 88,
+      "classes": [
+        "code-oss",
+        "obsidian",
+        "bruno",
+        "opencode",
+        "claude",
+        "formaknot"
+      ]
+    }
+  }
+}

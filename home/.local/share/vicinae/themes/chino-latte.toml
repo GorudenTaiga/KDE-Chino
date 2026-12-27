@@ -1,0 +1,30 @@
+[meta]
+name = "Chino Latte Sapphire"
+description = "Catppuccin Latte Sapphire untuk KDE-Chino"
+variant = "light"
+inherits = "vicinae-light"
+
+[colors.core]
+accent = "#209fb5"
+accent_foreground = "#eff1f5"
+background = "#eff1f5"
+foreground = "#4c4f69"
+secondary_background = "#e6e9ef"
+border = "#bcc0cc"
+
+[colors.main_window]
+border = "#209fb5"
+footer = { background = "colors.core.secondary_background" }
+
+[colors.settings_window]
+border = "#bcc0cc"
+
+[colors.accents]
+blue = "#1e66f5"
+green = "#40a02b"
+magenta = "#ea76cb"
+orange = "#fe640b"
+red = "#d20f39"
+yellow = "#df8e1d"
+cyan = "#209fb5"
+purple = "#8839ef"

@@ -1,0 +1,92 @@
+{
+  "menus": [
+    {
+      "root": {
+        "type": "submenu",
+        "name": "Rabbit House",
+        "icon": "☕",
+        "iconTheme": "emoji",
+        "children": [
+          {
+            "type": "command",
+            "name": "Tangkap Layar (Satty)",
+            "icon": "📸",
+            "iconTheme": "emoji",
+            "data": { "command": "$HOME/.local/bin/chino-tangkap" }
+          },
+          {
+            "type": "command",
+            "name": "Salin Teks (OCR)",
+            "icon": "📋",
+            "iconTheme": "emoji",
+            "data": { "command": "$HOME/.local/bin/chino-salin-teks" }
+          },
+          {
+            "type": "command",
+            "name": "Mode Kerja Berikutnya",
+            "icon": "⚡",
+            "iconTheme": "emoji",
+            "data": { "command": "$HOME/.local/bin/chino-mode berikut" }
+          },
+          {
+            "type": "submenu",
+            "name": "Latar Kafuu Chino",
+            "icon": "🎨",
+            "iconTheme": "emoji",
+            "children": [
+              {
+                "type": "command",
+                "name": "Mode Chino (Glass + Sprite)",
+                "icon": "✨",
+                "iconTheme": "emoji",
+                "data": { "command": "$HOME/.local/bin/chino-bg mode chino" }
+              },
+              {
+                "type": "command",
+                "name": "Mode Glass (Blur Polos)",
+                "icon": "🪟",
+                "iconTheme": "emoji",
+                "data": { "command": "$HOME/.local/bin/chino-bg mode glass" }
+              },
+              {
+                "type": "command",
+                "name": "Mode Solid (Share Screen)",
+                "icon": "🛡️",
+                "iconTheme": "emoji",
+                "data": { "command": "$HOME/.local/bin/chino-bg mode solid" }
+              },
+              {
+                "type": "command",
+                "name": "Acak Sprite Chino",
+                "icon": "🎲",
+                "iconTheme": "emoji",
+                "data": { "command": "$HOME/.local/bin/chino-bg random" }
+              }
+            ]
+          },
+          {
+            "type": "command",
+            "name": "Rekam Layar",
+            "icon": "🎬",
+            "iconTheme": "emoji",
+            "data": { "command": "$HOME/.local/bin/chino-rekam tombol" }
+          },
+          {
+            "type": "command",
+            "name": "Toggle Tema Mocha/Latte",
+            "icon": "🌙",
+            "iconTheme": "emoji",
+            "data": { "command": "$HOME/.local/bin/chino-theme toggle" }
+          }
+        ]
+      },
+      "shortcut": "",
+      "shortcutID": "rabbit-house",
+      "centered": false,
+      "warpMouse": false,
+      "anchored": false,
+      "hoverMode": false
+    }
+  ],
+  "collections": []
+}

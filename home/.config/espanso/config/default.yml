@@ -1,0 +1,5 @@
+# Espanso Wayland Default Config (KDE Plasma 6 + kdotool)
+toggle_key: OFF
+show_notifications: false
+auto_restart: true
+clipboard_threshold: 100

@@ -1,0 +1,30 @@
+[meta]
+name = "Chino Mocha Sapphire"
+description = "Catppuccin Mocha Sapphire untuk KDE-Chino"
+variant = "dark"
+inherits = "vicinae-dark"
+
+[colors.core]
+accent = "#74c7ec"
+accent_foreground = "#11111b"
+background = "#1e1e2e"
+foreground = "#cdd6f4"
+secondary_background = "#181825"
+border = "#45475a"
+
+[colors.main_window]
+border = "#74c7ec"
+footer = { background = "colors.core.secondary_background" }
+
+[colors.settings_window]
+border = "#45475a"
+
+[colors.accents]
+blue = "#89b4fa"
+green = "#a6e3a1"
+magenta = "#f5c2e7"
+orange = "#fab387"
+red = "#f38ba8"
+yellow = "#f9e2af"
+cyan = "#74c7ec"
+purple = "#cba6f7"

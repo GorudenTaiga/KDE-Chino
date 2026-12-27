@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Kando Pie Menu (Rabbit House)
+Comment=Menu radial cepat KDE-Chino
+Exec=flatpak run menu.kando.Kando --menu "Rabbit House"
+Icon=preferences-desktop-launch-feedback
+Terminal=false
+Type=Application
+Categories=Utility;
+NoDisplay=true

@@ -158,17 +158,35 @@ def apply_mode(mode: str, quiet: bool = False) -> None:
         if new != txt:
             CODE_SETTINGS.write_text(new, encoding="utf-8")
 
-    # 4. Kitty colors (reload live via SIGUSR1!)
+    # 4. Kitty colors (full ANSI 0-15 + tab bar, reload live via SIGUSR1!)
     if KITTY_THEME.parent.is_dir():
+        ansi = t.get("kitty_ansi", [])
+        ansi_lines = "\n".join(f"color{i:<2d} {c}" for i, c in enumerate(ansi))
         KITTY_THEME.write_text(
-            "# Ditulis oleh chino-theme\n"
+            f"# Ditulis oleh chino-theme ({t['label']})\n"
             f"foreground              {t['kitty_fg']}\n"
             f"background              {t['kitty_bg']}\n"
+            f"selection_foreground    {t['kitty_sel_fg']}\n"
+            f"selection_background    {t['kitty_sel_bg']}\n"
             f"cursor                  {t['kitty_cursor']}\n"
-            f"cursor_trail_color      {t['kitty_cursor']}\n",
+            f"cursor_trail_color      {t['kitty_cursor']}\n"
+            f"cursor_text_color       {t['kitty_sel_fg']}\n"
+            f"url_color               {t['kitty_url']}\n"
+            f"active_border_color     {t['kitty_border_active']}\n"
+            f"inactive_border_color   {t['kitty_border_inactive']}\n"
+            f"active_tab_foreground   {t['kitty_tab_active_fg']}\n"
+            f"active_tab_background   {t['kitty_tab_active_bg']}\n"
+            f"inactive_tab_foreground {t['kitty_tab_inactive_fg']}\n"
+            f"inactive_tab_background {t['kitty_tab_inactive_bg']}\n"
+            f"tab_bar_background      {t['kitty_tab_bar_bg']}\n"
+            + (ansi_lines + "\n" if ansi_lines else ""),
             encoding="utf-8",
         )
         subprocess.run(["pkill", "-USR1", "-x", "kitty"], check=False)
+
+    # 4b. Shell theme cache (Starship palette, bat, fzf) tanpa mengotori file repo
+    sync_shell_theme(mode, t)
+    sync_vicinae(t)
 
     # 5. btop theme (if theme file exists)
     if BTOP_CONF.is_file() and Path(t["btop_theme"]).is_file():
@@ -273,6 +291,12 @@ function styleWidget(w) {{
         w.writeConfig('accentColor', T.glass_accent);
         w.writeConfig('textColor', T.glass_text);
         w.writeConfig('subtextColor', T.glass_subtext);
+    }} else if (tp === 'org.s1dd1.plaintop') {{
+        w.currentConfigGroup = ['General'];
+        w.writeConfig('colorFg', T.plaintop_fg);
+        w.writeConfig('colorDim', T.plaintop_dim);
+        w.writeConfig('colorAccent', T.plaintop_accent);
+        w.writeConfig('colorValue', T.plaintop_value);
     }}
 }}
 
@@ -385,6 +409,50 @@ def sync_vesktop(mode: str, blur_enabled: bool | None = None) -> None:
             pass
 
 
+def sync_shell_theme(mode: str, t: dict) -> None:
+    cache_dir = HOME / ".cache/chino"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    starship_src = HOME / ".config/starship.toml"
+    starship_out = cache_dir / "starship.toml"
+    if starship_src.is_file():
+        txt = starship_src.read_text(encoding="utf-8")
+        txt = re.sub(r"^palette\s*=\s*'[^']*'", f"palette = '{t['starship_palette']}'", txt, count=1, flags=re.M)
+        starship_out.write_text(txt, encoding="utf-8")
+    (cache_dir / "shell-theme.zsh").write_text(
+        f"# Ditulis oleh chino-theme ({mode})\n"
+        f"export CHINO_THEME_MODE='{mode}'\n"
+        f"export BAT_THEME='{t['bat_theme']}'\n"
+        f"export FZF_DEFAULT_OPTS=\"--color={t['fzf_colors']}\"\n"
+        + (f"export STARSHIP_CONFIG='{starship_out}'\n" if starship_out.is_file() else ""),
+        encoding="utf-8",
+    )
+
+
+def sync_vicinae(t: dict) -> None:
+    if subprocess.run(["pgrep", "-x", "vicinae"], capture_output=True).returncode == 0:
+        subprocess.run(["vicinae", "theme", "set", t["vicinae_theme"]], capture_output=True, check=False)
+
+
+def astronomical_mode() -> str:
+    """Utamakan Mocha kecuali opt-in ~/.config/chino/auto-theme-enabled bernilai on."""
+    flag = HOME / ".config/chino/auto-theme-enabled"
+    if not flag.is_file() or flag.read_text(encoding="utf-8").strip().lower() not in ("1", "on", "true", "ya"):
+        return "mocha"
+    now = dt.datetime.now()
+    hhmm = now.strftime("%H:%M")
+    sunrise, sunset = "06:00", "18:00"
+    sholat = HOME / ".local/share/chino/sholat.json"
+    if sholat.is_file():
+        try:
+            day = json.loads(sholat.read_text(encoding="utf-8")).get("days", {}).get(now.strftime("%Y-%m-%d"), {})
+            if isinstance(day, dict):
+                sunrise = str(day.get("terbit") or sunrise)[:5]
+                sunset = str(day.get("maghrib") or sunset)[:5]
+        except (OSError, ValueError, AttributeError):
+            pass
+    return "latte" if sunrise <= hhmm < sunset else "mocha"
+
+
 def sync_delta(mode: str) -> None:
     DELTA_CURRENT.parent.mkdir(parents=True, exist_ok=True)
     feature = "catppuccin-latte" if mode == "latte" else "catppuccin-mocha"
@@ -489,9 +557,9 @@ def main() -> None:
     if arg == "toggle":
         mode = "latte" if current_mode() == "mocha" else "mocha"
     elif arg == "auto":
-        mode = "mocha"
+        mode = astronomical_mode()
         if mode == current_mode():
-            print("Already in mocha (default dark) mode")
+            print(f"Already in {mode} mode")
             return
     elif arg in THEMES:
         mode = arg

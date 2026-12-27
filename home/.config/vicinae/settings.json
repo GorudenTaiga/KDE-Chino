@@ -1,0 +1,53 @@
+{
+  "$schema": "https://vicinae.com/schemas/config.json",
+  "telemetry": {
+    "system_info": false
+  },
+  "input_server": {
+    "enabled": true
+  },
+  "tray": {
+    "enabled": false
+  },
+  "updates": {
+    "show_notice": false
+  },
+  "search_files_in_root": false,
+  "escape_key_behavior": "navigate_back",
+  "pop_on_backspace": true,
+  "pop_to_root_on_close": true,
+  "font": {
+    "normal": {
+      "family": "Nunito"
+    }
+  },
+  "theme": {
+    "dark": {
+      "name": "chino-mocha",
+      "icon_theme": "Tela-circle-blue-dark"
+    },
+    "light": {
+      "name": "chino-latte",
+      "icon_theme": "Tela-circle-blue"
+    }
+  },
+  "launcher_window": {
+    "opacity": 0.88,
+    "material": "auto",
+    "rounding": 12,
+    "client_side_decorations": {
+      "enabled": true,
+      "border_width": 1,
+      "shadow_size": 12
+    },
+    "size": {
+      "width": 780,
+      "height": 490
+    },
+    "layer_shell": {
+      "enabled": true,
+      "keyboard_interactivity": "exclusive",
+      "layer": "top"
+    }
+  }
+}

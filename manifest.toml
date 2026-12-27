@@ -21,6 +21,10 @@ mode = "once"
 path = ".config/chino/modes.json"
 mode = "once"
 
+[[rule]] # kustomisasi background & sprite Kafuu Chino per aplikasi
+path = ".config/chino/backgrounds.json"
+mode = "once"
+
 [[rule]]
 path = ".local/share/applications/*.desktop"
 template = true
@@ -56,7 +60,7 @@ mode = "once"
 
 [[rule]]
 path = ".config/Code - OSS/User/settings.json"
-keep = [["workbench.colorTheme"]]
+keep = [["workbench.colorTheme"], ["background.enabled"], ["background.editor"], ["background.fullscreen"]]
 
 [[rule]]
 path = ".config/fastfetch/config.jsonc"
@@ -228,6 +232,7 @@ user = [
     "chino-update-check.service",
     "chino-watch.service",
     "chino-backup.timer",
+    "vicinae.service",
 ]
 system = ["docker", "earlyoom", "firewalld", "thermald", "power-profiles-daemon", "bluetooth", "paccache.timer"]
 # Dinyalakan mulai boot berikutnya, tidak saat itu juga.
