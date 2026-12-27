@@ -1,0 +1,31 @@
+layout {
+    default_tab_template {
+        children
+        pane size=1 borderless=true {
+            plugin location="file:~/.local/share/zellij/plugins/zjstatus.wasm" {
+                format_left   "{mode} #[fg=#74c7ec,bold]☕ {session} #[fg=#585b70]│ {tabs}"
+                format_right  "#[fg=#a6e3a1]Web #[fg=#585b70]│ #[fg=#74c7ec,bold]{datetime}"
+                format_space  "#[bg=#181825]"
+                hide_frame_for_single_pane "true"
+                mode_normal   "#[bg=#74c7ec,fg=#11111b,bold] NORMAL #[bg=#181825]"
+                tab_normal    "#[fg=#a6adc8] {index}:{name} "
+                tab_active    "#[bg=#313244,fg=#74c7ec,bold] {index}:{name} #[bg=#181825]"
+                datetime        "{format}"
+                datetime_format "%H:%M"
+                datetime_timezone "Asia/Jakarta"
+            }
+        }
+    }
+    tab name="web" focus=true {
+        pane split_direction="vertical" {
+            pane size="65%" name="editor" command="nvim"
+            pane split_direction="horizontal" size="35%" {
+                pane size="50%" name="dev-server"
+                pane size="50%" name="shell"
+            }
+        }
+    }
+    tab name="git" {
+        pane command="lazygit"
+    }
+}

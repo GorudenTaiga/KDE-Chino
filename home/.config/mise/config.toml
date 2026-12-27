@@ -1,0 +1,7 @@
+# mise — Project-Aware Polyglot Runtime Manager (KDE-Chino)
+# Membaca otomatis patokan tiap proyek (.nvmrc, .node-version, package.json, go.mod, .python-version, .php-version, mise.toml)
+[settings]
+idiomatic_version_file_enable_tools = ["node", "python", "go", "php", "rust"]
+auto_install = false
+not_found_auto_install = false
+status = { show_env = false, show_tools = false }

@@ -93,9 +93,14 @@ if [ -r /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh ]; th
 fi
 
 # Modern CLI tool integrations
+[ -r "$HOME/.cache/chino/shell-theme.zsh" ] && source "$HOME/.cache/chino/shell-theme.zsh"
 command -v fzf >/dev/null 2>&1 && source <(fzf --zsh)
 command -v zoxide >/dev/null 2>&1 && eval "$(zoxide init zsh)"
-command -v fnm >/dev/null 2>&1 && eval "$(fnm env --use-on-cd --shell zsh)"
+if command -v mise >/dev/null 2>&1; then
+    eval "$(mise activate zsh)"
+elif command -v fnm >/dev/null 2>&1; then
+    eval "$(fnm env --use-on-cd --shell zsh)"
+fi
 command -v direnv >/dev/null 2>&1 && eval "$(direnv hook zsh)"
 command -v atuin >/dev/null 2>&1 && eval "$(atuin init zsh --disable-up-arrow)"
 command -v starship >/dev/null 2>&1 && eval "$(starship init zsh)"
@@ -135,6 +140,43 @@ fi
 alias lg='lazygit'
 alias lzd='lazydocker'
 alias nv='nvim'
+command -v atac >/dev/null 2>&1 && alias api='atac'
+command -v scooter >/dev/null 2>&1 && alias sr='scooter'
+command -v rainfrog >/dev/null 2>&1 && alias db='devenv ui'
+
+# Yazi wrapper: otomatis cd ke folder terakhir saat keluar dari Yazi
+y() {
+    local tmp="$(mktemp -t "yazi-cwd.XXXXXX")" cwd
+    yazi "$@" --cwd-file="$tmp"
+    IFS= read -r -d '' cwd < "$tmp"
+    [ -n "$cwd" ] && [ "$cwd" != "$PWD" ] && builtin cd -- "$cwd"
+    rm -f -- "$tmp"
+}
+
+# Zellij Sessionizer cepat untuk proyek (~/Projects & Umum)
+zjs() {
+    local pick dir name layout="dev"
+    if command -v tv >/dev/null 2>&1; then
+        pick="$(chino-proyek list 2>/dev/null | tv 2>/dev/null)" || return 0
+    elif command -v fzf >/dev/null 2>&1; then
+        pick="$(chino-proyek list 2>/dev/null | fzf --prompt='Proyek ❯ ')" || return 0
+    else
+        echo "Pasang television (tv) atau fzf untuk zjs." >&2; return 1
+    fi
+    [ -n "$pick" ] || return 0
+    if [[ "$pick" == Umum/* ]]; then
+        dir="/run/media/$USER/Umum/Projects/${pick#Umum/}"
+        [ -d "$dir" ] || chino-proyek umum >/dev/null 2>&1
+    else
+        dir="$HOME/Projects/$pick"
+    fi
+    [ -d "$dir" ] || { echo "Folder tidak ditemukan: $dir" >&2; return 1; }
+    name="${${pick:t}//[^a-zA-Z0-9_-]/-}"
+    if [ -f "$dir/artisan" ]; then layout="laravel"
+    elif [ -f "$dir/package.json" ]; then layout="web"
+    fi
+    (cd "$dir" && zellij attach -c "$name" options --default-layout "$layout")
+}
 command -v xh >/dev/null 2>&1 && alias http='xh' && alias https='xh --https'
 command -v dust >/dev/null 2>&1 && alias du='dust'
 command -v just >/dev/null 2>&1 && alias j='just'

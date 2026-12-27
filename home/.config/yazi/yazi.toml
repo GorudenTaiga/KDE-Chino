@@ -1,4 +1,4 @@
-# Yazi Config — Kitty Image Preview + Dev Friendly
+# Yazi 26.9 Config — Kitty Image Preview + Plugins (git, piper/glow, smart-enter, mount)
 [mgr]
 ratio          = [1, 4, 3]
 sort_by        = "natural"
@@ -20,3 +20,12 @@ image_quality   = 85
 sixel_fraction  = 15
 ueberzug_scale  = 1
 ueberzug_offset = [0, 0, 0, 0]
+
+[plugin]
+prepend_fetchers = [
+  { id = "git", url = "*", run = "git" },
+  { id = "git", url = "*/", run = "git" },
+]
+prepend_previewers = [
+  { url = "*.md", run = 'piper -- CLICOLOR_FORCE=1 glow -w=$w -s=dark "$1"' },
+]

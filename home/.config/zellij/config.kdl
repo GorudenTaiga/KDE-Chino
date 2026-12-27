@@ -1,11 +1,14 @@
-// Zellij Config — Catppuccin Mocha Sapphire
+// Zellij 0.46 Config — Catppuccin Mocha Sapphire (Auto Dark/Light via Kitty CSI 2031)
 theme "catppuccin-mocha"
+theme_dark "catppuccin-mocha"
+theme_light "catppuccin-latte"
 default_layout "dev"
 pane_frames false
 simplified_ui true
 mouse_mode true
 copy_command "wl-copy"
 scroll_buffer_size 20000
+session_serialization true
 
 themes {
     catppuccin-mocha {
@@ -20,5 +23,18 @@ themes {
         cyan "#89dceb"
         white "#cdd6f4"
         orange "#fab387"
+    }
+    catppuccin-latte {
+        fg "#4c4f69"
+        bg "#eff1f5"
+        black "#dce0e8"
+        red "#d20f39"
+        green "#40a02b"
+        yellow "#df8e1d"
+        blue "#209fb5"
+        magenta "#8839ef"
+        cyan "#04a5e5"
+        white "#4c4f69"
+        orange "#fe640b"
     }
 }

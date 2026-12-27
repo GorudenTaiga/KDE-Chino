@@ -1,0 +1,9 @@
+[metadata]
+name = "chino"
+description = "Perintah & alat ekosistem KDE-Chino"
+
+[source]
+command = "ls -1 ~/.local/bin/chino* ~/.local/bin/devenv 2>/dev/null | xargs -n1 basename | sort -u"
+
+[preview]
+command = "head -n 25 ~/.local/bin/{} 2>/dev/null"

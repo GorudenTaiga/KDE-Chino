@@ -39,6 +39,10 @@ path = ".config/kitty/theme.conf"
 mode = "once"
 
 [[rule]]
+path = ".config/kitty/background.conf"
+mode = "once"
+
+[[rule]]
 path = ".config/Kvantum/kvantum.kvconfig"
 mode = "once"
 

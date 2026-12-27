@@ -1,0 +1,10 @@
+[metadata]
+name = "projects"
+description = "Buka proyek di ~/Projects dan Umum/Projects"
+requirements = ["chino-proyek"]
+
+[source]
+command = "chino-proyek list"
+
+[preview]
+command = "echo 'Proyek: {}'"

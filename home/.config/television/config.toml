@@ -1,0 +1,24 @@
+# Television (tv) — Catppuccin Mocha Sapphire
+tick_rate = 50
+default_channel = "files"
+
+[ui]
+ui_scale = 92
+input_bar_position = "top"
+theme = "catppuccin"
+
+[ui.preview_panel]
+size = 55
+scrollbar = true
+
+[keybindings]
+esc = "quit"
+ctrl-c = "quit"
+down = "select_next_entry"
+up = "select_prev_entry"
+ctrl-j = "select_next_entry"
+ctrl-k = "select_prev_entry"
+enter = "confirm_selection"
+tab = "toggle_selection_down"
+ctrl-u = "scroll_preview_half_page_up"
+ctrl-d = "scroll_preview_half_page_down"
