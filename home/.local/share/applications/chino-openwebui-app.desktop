@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Open WebUI (Chromium App)
+Comment=Buka asisten AI lokal Open WebUI dalam jendela Chromium khusus tanpa bilah alamat
+Exec=@HOME@/.local/bin/chino-webapp ai
+Icon=preferences-desktop-locale
+Terminal=false
+Type=Application
+Categories=Development;Utility;
+StartupWMClass=chrome-ai.localhost__-Default

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" data-theme="mocha">
+<html lang="id" data-theme="mocha" data-accent="sapphire" data-layout="bento">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -8,32 +8,63 @@
   <link rel="stylesheet" href="newtab.css" />
 </head>
 <body>
-  <div class="bg-layer" aria-hidden="true"></div>
-  <div class="bg-veil" aria-hidden="true"></div>
+  <div id="bg-layer" class="bg-layer" aria-hidden="true"></div>
+  <div id="bg-veil" class="bg-veil" aria-hidden="true"></div>
+  <div id="mascot-watermark-layer" class="mascot-watermark-layer hidden" aria-hidden="true">
+    <img id="mascot-watermark-img" src="assets/mascot-witch.png" alt="" />
+  </div>
 
-  <div class="top-controls">
-    <button id="btn-cycle-mascot" class="pill-btn" type="button" title="Ganti Gambar Mascot Kafuu Chino">
+  <!-- Top Controls -->
+  <header class="top-controls">
+    <button id="btn-palette" class="pill-btn" type="button" title="Command Palette (Ctrl + K)">
+      <span>⌘</span>
+      <span>Palette</span>
+      <kbd>Ctrl+K</kbd>
+    </button>
+
+    <div class="pomo-pill" title="Timer Fokus Rabbit House (Klik untuk Mulai/Jeda, Klik kanan Reset)">
+      <button id="btn-pomo-toggle" class="pill-btn" type="button">
+        <span id="pomo-dot" class="dot"></span>
+        <span id="pomo-time">25:00</span>
+        <span id="pomo-state">▶</span>
+      </button>
+    </div>
+
+    <button id="btn-cycle-mascot" class="pill-btn" type="button" title="Ganti Kostum Kafuu Chino (atau pilih lengkap di Studio)">
       <span>✨</span>
       <span id="mascot-name">Witch 2026</span>
     </button>
-    <button id="btn-mascot" class="pill-btn" type="button" title="Tampilkan / Sembunyikan Kafuu Chino">
-      <span class="dot"></span>
-      <span>Chino Mascot</span>
+
+    <button id="btn-zen" class="pill-btn" type="button" title="Mode Zen (Tekan Z)">
+      <span>🌿</span>
+      <span id="zen-label">Zen</span>
     </button>
-    <button id="btn-theme" class="pill-btn" type="button" title="Ganti Tema Mocha / Latte / Auto">
+
+    <button id="btn-theme" class="pill-btn" type="button" title="Ganti Tema Mocha / Latte / Sync">
       <span id="theme-icon">🌙</span>
       <span id="theme-label">Mocha (Sync)</span>
     </button>
-  </div>
+
+    <button id="btn-studio" class="pill-btn accent-btn" type="button" title="Studio Tampilan & Wallpaper Kafuu Chino (Tekan C)">
+      <span>🎨</span>
+      <span>Kustom</span>
+    </button>
+  </header>
 
   <main class="shell">
+    <!-- Hero Card -->
     <section class="hero-card">
       <div class="hero-left">
         <div class="badge-row">
           <span class="rabbit-badge">☕ RABBIT HOUSE WORKSTATION</span>
           <span class="sys-badge">Arch · KDE Wayland</span>
+          <span id="bang-badge" class="bang-badge hidden"></span>
         </div>
-        <h1 id="clock" class="clock">00:00</h1>
+
+        <div class="clock-row">
+          <h1 id="clock" class="clock">00:00</h1>
+          <span id="greeting-pill" class="greeting-pill">Siap ngoding</span>
+        </div>
         <p id="date-line" class="date-line">Memuat tanggal...</p>
         <p id="greeting" class="greeting">Selamat datang kembali, GorudenTaiga.</p>
 
@@ -47,7 +78,7 @@
           <input
             id="search-input"
             type="text"
-            placeholder="Cari sesuatu atau ketik URL (tekan / untuk fokus)..."
+            placeholder="Cari, ketik URL, atau pakai !gh !aw !mdn !npm !ai  ( / fokus · Ctrl+K palette )"
             autofocus
           />
           <button class="search-go" type="submit" aria-label="Cari">
@@ -59,11 +90,13 @@
 
         <div id="engines" class="engines" role="tablist" aria-label="Search Engine">
           <button type="button" class="engine-pill active" data-engine="google">Google</button>
-          <button type="button" class="engine-pill" data-engine="github">GitHub</button>
-          <button type="button" class="engine-pill" data-engine="archwiki">Arch Wiki</button>
-          <button type="button" class="engine-pill" data-engine="npm">npm</button>
-          <button type="button" class="engine-pill" data-engine="pypi">PyPI</button>
-          <button type="button" class="engine-pill" data-engine="openwebui">Open WebUI</button>
+          <button type="button" class="engine-pill" data-engine="github">GitHub <small>!gh</small></button>
+          <button type="button" class="engine-pill" data-engine="archwiki">Arch Wiki <small>!aw</small></button>
+          <button type="button" class="engine-pill" data-engine="mdn">MDN <small>!mdn</small></button>
+          <button type="button" class="engine-pill" data-engine="npm">npm <small>!npm</small></button>
+          <button type="button" class="engine-pill" data-engine="pypi">PyPI <small>!pypi</small></button>
+          <button type="button" class="engine-pill" data-engine="youtube">YouTube <small>!yt</small></button>
+          <button type="button" class="engine-pill" data-engine="openwebui">Open WebUI <small>!ai</small></button>
         </div>
       </div>
 
@@ -72,7 +105,9 @@
       </div>
     </section>
 
-    <section class="panels-grid">
+    <!-- Main Workspace Bento -->
+    <section id="panels-grid" class="panels-grid">
+      <!-- Left: Quick Launch -->
       <div class="glass-panel">
         <div class="panel-head">
           <h2>
@@ -82,13 +117,22 @@
               <rect x="3" y="14" width="7" height="7" rx="2"></rect>
               <rect x="14" y="14" width="7" height="7" rx="2"></rect>
             </svg>
-            Quick Launch &amp; Daily
+            Quick Launch
           </h2>
-          <button id="btn-add-link" class="mini-btn" type="button">+ Tambah</button>
+          <div class="head-actions">
+            <div id="cat-tabs" class="mini-tabs">
+              <button type="button" class="mini-tab active" data-cat="all">Semua</button>
+              <button type="button" class="mini-tab" data-cat="daily">Daily</button>
+              <button type="button" class="mini-tab" data-cat="dev">Dev</button>
+              <button type="button" class="mini-tab" data-cat="ai">AI</button>
+            </div>
+            <button id="btn-add-link" class="mini-btn" type="button">+ Tambah</button>
+          </div>
         </div>
         <div id="links-grid" class="links-grid"></div>
       </div>
 
+      <!-- Right: Live Local Dev & Workspace Pad -->
       <div class="glass-panel dev-panel">
         <div class="panel-head">
           <h2>
@@ -98,24 +142,162 @@
             </svg>
             Local Dev &amp; AI Stack
           </h2>
-          <span class="sub-tag">127.0.0.1</span>
+          <div class="head-actions">
+            <button id="btn-caddy-mode" class="mini-btn" type="button" title="Toggle 127.0.0.1 ↔ https://*.localhost (Caddy)">127.0.0.1</button>
+            <button id="btn-add-dev" class="mini-btn" type="button" title="Tambah port proyek lokal">+ Port</button>
+            <button id="btn-ping-dev" class="mini-btn" type="button" title="Periksa status layanan lokal">↻</button>
+          </div>
         </div>
         <div id="dev-grid" class="links-grid compact"></div>
 
+        <!-- 3-Tab Workspace Pad -->
         <div class="scratch-box">
           <div class="scratch-head">
-            <span>Catatan Cepat Tab</span>
+            <div class="mini-tabs">
+              <button type="button" class="mini-tab active" data-pad="note">Catatan</button>
+              <button type="button" class="mini-tab" data-pad="todo">Todo <span id="todo-count"></span></button>
+              <button type="button" class="mini-tab" data-pad="snip">Snippets</button>
+            </div>
             <span id="scratch-status" class="scratch-status">Tersimpan</span>
           </div>
-          <textarea id="scratch-note" rows="3" placeholder="Catat URL endpoint, query SQL, atau todo singkat di sini..."></textarea>
+
+          <div id="pad-note" class="pad-pane active">
+            <textarea id="scratch-note" rows="3" placeholder="Catat URL endpoint, query SQL, atau todo singkat di sini..."></textarea>
+          </div>
+
+          <div id="pad-todo" class="pad-pane">
+            <form id="todo-form" class="inline-form">
+              <input id="todo-input" type="text" placeholder="Tambah tugas cepat (Enter)..." />
+              <button type="submit" class="mini-btn">+</button>
+            </form>
+            <ul id="todo-list" class="todo-list"></ul>
+          </div>
+
+          <div id="pad-snip" class="pad-pane">
+            <form id="snip-form" class="inline-form">
+              <input id="snip-label" type="text" placeholder="Label" class="w-sm" />
+              <input id="snip-val" type="text" placeholder="Perintah / URL / snippet..." />
+              <button type="submit" class="mini-btn">+</button>
+            </form>
+            <ul id="snip-list" class="snip-list"></ul>
+          </div>
         </div>
       </div>
     </section>
   </main>
 
+  <!-- Floating Corner Mascot (when position === 'corner') -->
+  <div id="mascot-corner" class="mascot-corner hidden">
+    <img id="mascot-corner-img" src="assets/mascot-witch.png" alt="Kafuu Chino" title="Klik untuk ganti kostum Kafuu Chino" />
+  </div>
+
+  <!-- Studio Customization Slide-Over Drawer -->
+  <aside id="studio-drawer" class="studio-drawer" aria-hidden="true">
+    <div class="studio-head">
+      <div>
+        <h3>🎨 Studio Tampilan Kafuu Chino</h3>
+        <p>Semua perubahan tersimpan otomatis</p>
+      </div>
+      <button id="btn-close-studio" class="mini-btn" type="button">✕ Tutup</button>
+    </div>
+
+    <div class="studio-body">
+      <div class="studio-section">
+        <div class="studio-title-row">
+          <h4>Wallpaper Latar</h4>
+          <div class="head-actions">
+            <label class="mini-btn file-btn">
+              + Upload
+              <input id="inp-upload-wp" type="file" accept="image/*" hidden />
+            </label>
+            <button id="btn-sync-bg" class="mini-btn" type="button" title="Samakan dengan pengaturan chino-bg">Sync CLI</button>
+          </div>
+        </div>
+        <div id="wp-gallery" class="thumb-grid"></div>
+        <div class="slider-grid">
+          <label>Blur <span id="val-blur">8px</span>
+            <input id="rng-blur" type="range" min="0" max="24" step="1" value="8" />
+          </label>
+          <label>Redup <span id="val-dim">68%</span>
+            <input id="rng-dim" type="range" min="15" max="92" step="1" value="68" />
+          </label>
+          <label>Saturasi <span id="val-sat">108%</span>
+            <input id="rng-sat" type="range" min="50" max="160" step="2" value="108" />
+          </label>
+        </div>
+      </div>
+
+      <div class="studio-section">
+        <div class="studio-title-row">
+          <h4>Karakter &amp; Mascot Kafuu Chino</h4>
+          <label class="mini-btn file-btn">
+            + Upload
+            <input id="inp-upload-spr" type="file" accept="image/*" hidden />
+          </label>
+        </div>
+        <div class="chip-row" id="mascot-pos-row">
+          <button type="button" class="chip-btn active" data-pos="hero">Hero Kanan</button>
+          <button type="button" class="chip-btn" data-pos="corner">Pojok Layar</button>
+          <button type="button" class="chip-btn" data-pos="watermark">Watermark</button>
+          <button type="button" class="chip-btn" data-pos="hidden">Sembunyi</button>
+        </div>
+        <div id="spr-gallery" class="thumb-grid sprites"></div>
+        <div class="slider-grid">
+          <label>Ukuran <span id="val-msize">210px</span>
+            <input id="rng-msize" type="range" min="130" max="360" step="5" value="210" />
+          </label>
+          <label>Opasitas <span id="val-mop">100%</span>
+            <input id="rng-mop" type="range" min="10" max="100" step="5" value="100" />
+          </label>
+          <label class="check-row">
+            <input id="chk-mfloat" type="checkbox" checked />
+            Animasi mengambang lembut
+          </label>
+        </div>
+      </div>
+
+      <div class="studio-section">
+        <h4>Aksen, Kaca &amp; Tata Letak</h4>
+        <div class="accent-row" id="accent-row">
+          <button type="button" class="swatch" data-accent="sapphire" style="--sw:#74c7ec" title="Sapphire"></button>
+          <button type="button" class="swatch" data-accent="lavender" style="--sw:#b4befe" title="Lavender"></button>
+          <button type="button" class="swatch" data-accent="pink" style="--sw:#f5c2e7" title="Pink"></button>
+          <button type="button" class="swatch" data-accent="mauve" style="--sw:#cba6f7" title="Mauve"></button>
+          <button type="button" class="swatch" data-accent="teal" style="--sw:#94e2d5" title="Teal"></button>
+          <button type="button" class="swatch" data-accent="peach" style="--sw:#fab387" title="Peach"></button>
+        </div>
+        <div class="chip-row" id="layout-row">
+          <button type="button" class="chip-btn active" data-layout="bento">Bento Studio</button>
+          <button type="button" class="chip-btn" data-layout="compact">Compact Cafe</button>
+          <button type="button" class="chip-btn" data-layout="zen">Zen Minimal</button>
+        </div>
+        <div class="slider-grid">
+          <label>Transparansi Kartu <span id="val-glass">72%</span>
+            <input id="rng-glass" type="range" min="35" max="95" step="1" value="72" />
+          </label>
+          <label class="check-row">
+            <input id="chk-seconds" type="checkbox" checked />
+            Tampilkan detik pada jam
+          </label>
+        </div>
+      </div>
+
+      <div class="studio-section studio-footer">
+        <button id="btn-export-cfg" class="pill-btn" type="button">⬇ Export JSON</button>
+        <label class="pill-btn file-btn">
+          ⬆ Import JSON
+          <input id="inp-import-cfg" type="file" accept="application/json" hidden />
+        </label>
+        <button id="btn-reset-cfg" class="pill-btn danger" type="button">↺ Reset Default</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Add / Edit Link Dialog -->
   <dialog id="add-dialog" class="modal">
     <form id="add-form" method="dialog" class="modal-card">
-      <h3>Tambah Shortcut Baru</h3>
+      <h3 id="add-dialog-title">Tambah Shortcut Baru</h3>
+      <input id="inp-edit-idx" type="hidden" value="-1" />
       <label>
         Nama
         <input id="inp-title" type="text" required placeholder="Misal: Laravel Docs" />
@@ -124,22 +306,69 @@
         URL
         <input id="inp-url" type="url" required placeholder="https://laravel.com/docs" />
       </label>
-      <label>
-        Kategori Icon
-        <select id="inp-icon">
-          <option value="globe">Web / Globe</option>
-          <option value="code">Code / Dev</option>
-          <option value="db">Database</option>
-          <option value="ai">AI / Bot</option>
-          <option value="doc">Docs / Notes</option>
-          <option value="media">Media / Video</option>
-        </select>
-      </label>
+      <div class="modal-row">
+        <label>
+          Kategori
+          <select id="inp-cat">
+            <option value="daily">Daily</option>
+            <option value="dev">Dev</option>
+            <option value="ai">AI</option>
+          </select>
+        </label>
+        <label>
+          Icon
+          <select id="inp-icon">
+            <option value="globe">Web / Globe</option>
+            <option value="code">Code / Dev</option>
+            <option value="db">Database</option>
+            <option value="ai">AI / Bot</option>
+            <option value="doc">Docs / Notes</option>
+            <option value="sheet">Sheet / Task</option>
+            <option value="mail">Mail</option>
+            <option value="media">Media</option>
+          </select>
+        </label>
+      </div>
       <div class="modal-actions">
         <button id="btn-cancel-add" type="button" class="pill-btn">Batal</button>
         <button type="submit" class="pill-btn primary">Simpan</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- Add Custom Dev Port Dialog -->
+  <dialog id="dev-dialog" class="modal">
+    <form id="dev-form" method="dialog" class="modal-card">
+      <h3>Tambah Service / Port Lokal</h3>
+      <label>
+        Nama Proyek / Service
+        <input id="inp-dev-title" type="text" required placeholder="Misal: Next.js App" />
+      </label>
+      <label>
+        Port atau URL Lokal
+        <input id="inp-dev-url" type="text" required placeholder="3001 atau https://toko.localhost" />
+      </label>
+      <label>
+        Keterangan Singkat
+        <input id="inp-dev-sub" type="text" placeholder="Frontend / API" />
+      </label>
+      <div class="modal-actions">
+        <button id="btn-cancel-dev" type="button" class="pill-btn">Batal</button>
+        <button type="submit" class="pill-btn primary">Simpan</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Command Palette (Ctrl + K) -->
+  <dialog id="palette-dialog" class="modal palette-modal">
+    <div class="palette-card">
+      <div class="palette-search">
+        <span>⌘</span>
+        <input id="palette-input" type="text" placeholder="Ketik nama situs, service, bang (!gh / !aw / !ai), atau aksi Chino..." />
+        <kbd>ESC</kbd>
+      </div>
+      <ul id="palette-results" class="palette-results"></ul>
+    </div>
   </dialog>
 
   <script src="newtab.js"></script>

@@ -1,7 +1,10 @@
 [Common]
+ShadowColor=17,17,27
 ShadowSize=ShadowLarge
 ShadowStrength=180
-ShadowColor=17,17,27
+
+[Global]
+MigratedPre674=true
 
 [Windeco]
 AnimationsEnabled=true
@@ -22,9 +25,9 @@ OverrideTitleBarOpacityInactive=true
 RoundAllCornersWhenNoBorders=true
 TitleAlignment=AlignCenterFullWidth
 TitleBarBottomMargin=4
-TitleBarTopMargin=4
 TitleBarOpacityActive=82
 TitleBarOpacityInactive=68
+TitleBarTopMargin=4
 WindowCornerRadius=12
 WindowOutlineAccentColorOpacityActive=70
 WindowOutlineContrastOpacityInactive=25

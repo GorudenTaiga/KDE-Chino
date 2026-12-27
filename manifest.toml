@@ -59,6 +59,10 @@ path = ".local/share/chino-chromium-newtab/theme-state.json"
 mode = "once"
 
 [[rule]]
+path = ".local/share/chino-chromium-newtab/bg-state.json"
+mode = "once"
+
+[[rule]]
 path = ".config/Code - OSS/User/settings.json"
 keep = [["workbench.colorTheme"], ["background.enabled"], ["background.editor"], ["background.fullscreen"]]
 

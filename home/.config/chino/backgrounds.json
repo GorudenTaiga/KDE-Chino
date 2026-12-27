@@ -33,6 +33,13 @@
       "position": "right 18px bottom 14px",
       "glass_opacity": 0.90
     },
+    "chromium": {
+      "enabled": true,
+      "wallpaper": "chino-kafuu-mocha-16x10.png",
+      "mascot": "chino_2026_chara.webp",
+      "blur": 8,
+      "dim": 68
+    },
     "glass_windows": {
       "enabled": true,
       "active_opacity": 94,

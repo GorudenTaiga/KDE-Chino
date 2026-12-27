@@ -31,6 +31,7 @@ class BgTest(unittest.TestCase):
         (self.home / ".config/Code - OSS/User/settings.json").write_text('{"workbench.colorTheme": "Catppuccin Mocha",}\n')
         (self.home / ".config/vesktop/settings").mkdir(parents=True)
         (self.home / ".config/vesktop/settings/quickCss.css").write_text("/* user css */\n")
+        (self.home / ".local/share/chino-chromium-newtab/assets").mkdir(parents=True)
         self.env = {"HOME": str(self.home), "PATH": f"{self.fake}:/usr/bin", "LANG": "C.UTF-8"}
 
     def run_bg(self, *args):
@@ -59,16 +60,35 @@ class BgTest(unittest.TestCase):
         self.assertIn("CHINO-BG:START", qcss)
         self.assertIn("/* user css */", qcss)
 
+        self.run_bg("set", "chromium", "wp_mocha.png", "--blur", "12", "--dim", "55")
+        self.run_bg("set", "chromium-mascot", "chino_a.png")
+        chrome_state = json.loads((self.home / ".local/share/chino-chromium-newtab/bg-state.json").read_text())
+        self.assertEqual(chrome_state["mode"], "chino")
+        self.assertEqual(chrome_state["wallpaper"], "wp_mocha.png")
+        self.assertEqual(chrome_state["wallpaperSrc"], "assets/wallpapers/wp_mocha.png")
+        self.assertEqual(chrome_state["mascot"], "chino_a.png")
+        self.assertEqual(chrome_state["mascotSrc"], "assets/sprites/chino_a.png")
+        self.assertEqual(chrome_state["blur"], 12)
+        self.assertEqual(chrome_state["dim"], 55)
+
         # Mode solid mematikan gambar & transparansi dengan bersih
         self.run_bg("mode", "solid")
         self.assertIn("background_opacity 1.00", (self.home / ".config/kitty/background.conf").read_text())
         self.assertIn("background_image none", (self.home / ".config/kitty/background.conf").read_text())
         self.assertFalse(json.loads((self.home / ".config/Code - OSS/User/settings.json").read_text())["background.enabled"])
         self.assertNotIn("CHINO-BG:START", (self.home / ".config/vesktop/settings/quickCss.css").read_text())
+        solid_chrome = json.loads((self.home / ".local/share/chino-chromium-newtab/bg-state.json").read_text())
+        self.assertEqual(solid_chrome["mode"], "solid")
+        self.assertEqual(solid_chrome["wallpaperSrc"], "")
+        self.assertEqual(solid_chrome["mascotSrc"], "")
 
         # Mode random kembali ke chino dan mengisi semua target
         self.run_bg("random")
         self.assertEqual(json.loads((self.home / ".config/chino/backgrounds.json").read_text())["mode"], "chino")
+        random_chrome = json.loads((self.home / ".local/share/chino-chromium-newtab/bg-state.json").read_text())
+        self.assertEqual(random_chrome["mode"], "chino")
+        self.assertTrue(random_chrome["wallpaperSrc"])
+        self.assertTrue(random_chrome["mascotSrc"])
 
 
 if __name__ == "__main__":

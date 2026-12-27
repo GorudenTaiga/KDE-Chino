@@ -69,12 +69,12 @@
               "barWidth": "16",
               "blocksJson": "[{\"id\": \"cpu\", \"type\": \"cpu\", \"enabled\": true, \"params\": {\"per_socket\": false, \"model_line\": false, \"frequency\": false, \"top_processes\": 0, \"fans\": [], \"warn\": 90, \"warn_temp\": 85, \"history\": 0}}, {\"id\": \"mem\", \"type\": \"memory\", \"enabled\": true, \"params\": {\"totals\": true, \"top_processes\": 0, \"warn\": 90, \"history\": 0}}, {\"id\": \"gpu\", \"type\": \"gpu\", \"enabled\": true, \"params\": {\"details\": true, \"warn\": 95, \"warn_temp\": 90, \"history\": 0}}, {\"id\": \"sep1\", \"type\": \"separator\", \"enabled\": true, \"params\": {}}, {\"id\": \"disks\", \"type\": \"disks\", \"enabled\": true, \"params\": {\"mounts\": [\"/\"], \"nvme_temp\": true, \"nvmeSensor\": \"\", \"warn\": 90}}, {\"id\": \"net\", \"type\": \"network\", \"enabled\": true, \"params\": {\"interface\": \"\", \"address\": false, \"totals\": false, \"signal\": false, \"history\": 0}}, {\"id\": \"battery\", \"type\": \"battery\", \"enabled\": true, \"params\": {\"warn_low\": 15}}]",
               "clickThrough": "true",
-              "colorAccent": "#7287fd",
-              "colorDim": "#5c5f77",
-              "colorFg": "#313244",
+              "colorAccent": "#b4befe",
+              "colorDim": "#a6adc8",
+              "colorFg": "#cdd6f4",
               "colorMode": "static",
               "colorPaper": "#FBFBF8",
-              "colorValue": "#1e66f5",
+              "colorValue": "#74c7ec",
               "fontFamily": "JetBrainsMono Nerd Font Mono",
               "fontSize": "10",
               "padLeft": "4",
@@ -171,7 +171,7 @@
             1440,
             480,
             432,
-            592
+            480
           ],
           "config": {}
         },
@@ -207,9 +207,9 @@
           "plugin": "local.chino.mascot",
           "geometry": [
             912,
-            752,
+            640,
             240,
-            320
+            304
           ],
           "config": {
             "General": {
@@ -336,7 +336,7 @@
           "plugin": "local.chino.mascot",
           "geometry": [
             1632,
-            768,
+            752,
             240,
             320
           ],
@@ -453,6 +453,9 @@
               "globalShortcut": "Meta+A"
             },
             "General": {
+              "customModel": "models/gemini-4-hydrogen",
+              "mode": "kendali",
+              "provider": "openrouter",
               "scrumEnabled": "true"
             }
           }
