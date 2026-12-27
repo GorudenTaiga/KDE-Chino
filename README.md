@@ -106,10 +106,14 @@ Aturan tampilannya: Nunito untuk kata dan JetBrains Mono untuk angka, teks minim
 | `Meta + Shift + T` | Toggle tema Catppuccin Mocha ↔ Latte (`chino-theme toggle`) |
 | `Meta + Shift + M` | Mode kerja berikutnya; boleh ditekan beberapa kali, yang dijalankan hanya yang terakhir ([`chino-mode`](home/.local/bin/chino-mode)) |
 | `Meta + Shift + C` | Pilih area layar, teksnya masuk clipboard ([`chino-salin-teks`](home/.local/bin/chino-salin-teks), diproses di laptop) |
+| `Meta + Shift + S` | Pilih area layar lalu langsung edit anotasi di Satty ([`chino-tangkap`](home/.local/bin/chino-tangkap)) |
+| `Meta + Shift + V` | Dikte suara 100% lokal via Whisper CUDA/CPU → salin ke clipboard ([`chino-suara`](home/.local/bin/chino-suara)) |
 | `Meta + Shift + R` | Mulai atau hentikan rekaman layar ke `~/Videos/Rekaman` ([`chino-rekam`](home/.local/bin/chino-rekam)); island menampilkan durasinya, klik untuk berhenti |
 | `Meta + Shift + X` | **Hentikan AI**: putuskan AI dari browser saat itu juga ([`chino-kontrol`](home/.local/bin/chino-kontrol)); klik kotak oranye di island melakukan hal yang sama |
 | `Ctrl + Alt + T` | Terminal yang turun dari atas layar |
-| `Alt + Space` / `Meta + P` | KRunner (`ai: <tanya>`, `balas: <arahan>`, `ringkas`, `mocha`, `latte`, `devenv`, `vesktop`, nama mode kerja, `proyek <nama>`, `rekam`, `hentikan ai`, `lanjutkan ai`, `koleksi <kata>`) |
+| `Alt + Space` | **Vicinae** Command Palette (Clipboard gambar+teks, Window Switcher, Snippets, Raycast extensions, skrip `chino-bg`) |
+| `Meta + Space` | **Kando** Pie Menu radial *Rabbit House* |
+| `Meta + P` | KRunner (`ai: <tanya>`, `balas: <arahan>`, `ringkas`, `tangkap`, `bg chino\|glass\|solid\|acak`, `formaknot`, `mocha`, `latte`, `devenv`, `vesktop`, `tailscale`, `tunnel stop`, nama mode kerja, `proyek <nama>`, `rekam`, `hentikan ai`, `koleksi <kata>`) |
 
 `proyek <nama>` membuka proyek di `~/Projects` atau `Umum/Projects` ([`chino-proyek`](home/.local/bin/chino-proyek)): editor, terminal, server pengembangannya (`npm run dev` atau `composer run dev`), lalu alamatnya di browser. Partisi `Umum` tetap tertutup sampai proyek di sana dipilih; selama tertutup, namanya dari ingatan terakhir. Kalau paketnya belum dipasang, perintahnya hanya ditulis di terminal dan menunggu Enter. Container, editor, dan server bisa diatur di `~/.config/chino/projects.json`: `{"toko": {"services": ["postgres"], "editor": "code", "dev": false}}`.
 
@@ -252,6 +256,10 @@ Jika Plasma belum pernah dibuka, login sekali, lalu jalankan `chino layout apply
 | `chino apply --dry-run --detail` | Lihat perbedaannya saja |
 | `chino layout apply` | Pasang susunan panel dan widget. Widget tambahan Anda dibiarkan, kecuali dengan `--reset` |
 | `chino-update` | Update aman: berita Arch, titik kembali, update, lalu periksa sesudah restart. `lihat` hanya melihat, `kembali` memasang versi lama |
+| `chino-bg` | Kustomisasi latar kaca blur & sprite/wallpaper Kafuu Chino di Code-OSS, Kitty, Vesktop, Obsidian, & KWin (`status`, `list`, `mode chino\|glass\|solid`, `set <app\|all> <gambar>`, `random`, `edit`) |
+| `chino-proxy` | Kelola rute HTTPS lokal `https://*.localhost` lewat Caddy (`status`, `list`, `add <nama> <port>`, `rm <nama>`) |
+| `chino-share` | Bagikan server lokal sementara via Cloudflared (`chino-share <port>`, `stop`) dengan indikator di Dynamic Island, atau kelola `tailscale` |
+| `formaknot` | Luncurkan **FormaKnot** (File Studio + Brankas Vault IWNOTS) dengan guard Wayland NVIDIA |
 | `chino-ruang [hari]` | Folder yang membesar dalam 7 hari terakhir, dan yang aman dibersihkan |
 | `chino-versi <file>` | Versi sebelumnya dari file di `~/Projects` atau `~/Documents` |
 | `chino doctor` | Periksa swap, disk, backup, service, dan perubahan yang belum disimpan |
