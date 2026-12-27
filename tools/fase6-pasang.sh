@@ -3,6 +3,13 @@
 # Hanya langkah yang butuh sudo atau persetujuan OAuth browser Google.
 set -euo pipefail
 
+if [ "$(id -u)" -eq 0 ]; then
+    echo "Jangan jalankan dengan sudo! Jalankan sebagai user biasa:" >&2
+    echo "  $0" >&2
+    echo "(Skrip akan otomatis meminta sudo hanya di langkah pacman & chino system.)" >&2
+    exit 1
+fi
+
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 
 echo "=== 1/6 Bersihkan paket *-debug dan tiling tak terpakai ==="
@@ -26,7 +33,7 @@ echo "=== 2/6 Pasang konfigurasi sistem (makepkg !debug, Docker log, Ollama VRAM
 "$REPO/chino" system --yes
 
 echo "=== 3/6 Pasang paket Fase 6 (official extra + AUR) ==="
-sudo pacman -S --needed --noconfirm \
+sudo pacman -Syu --needed --noconfirm \
     television atac mise rclone rainfrog ouch age sops scrcpy \
     easyeffects lsp-plugins-lv2 noise-suppression-for-voice ananicy-cpp gamemode
 if command -v yay >/dev/null 2>&1; then
