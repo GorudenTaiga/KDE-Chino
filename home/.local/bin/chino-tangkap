@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+"""Tangkap area layar lalu buka langsung di Satty untuk anotasi cepat (Catppuccin)."""
+import fcntl
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+
+def main() -> int:
+    runtime = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir())
+    (runtime / "chino").mkdir(parents=True, exist_ok=True)
+    lock = open(runtime / "chino/tangkap.lock", "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return 0
+    (Path.home() / "Pictures/Screenshots").mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="chino-tangkap-", dir=runtime) as tmp:
+        shot = Path(tmp) / "tangkapan.png"
+        subprocess.run(["spectacle", "-i", "-b", "-n", "-r", "-o", str(shot)], capture_output=True)
+        if not shot.is_file():
+            return 0
+        subprocess.run(["satty", "-f", str(shot)], check=False)
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (OSError, subprocess.SubprocessError) as e:
+        subprocess.run(["notify-send", "--app-name=Chino", "--icon=dialog-warning", "Tangkap layar gagal", str(e)[:180]])
+        sys.exit(1)

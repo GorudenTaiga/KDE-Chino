@@ -35,6 +35,7 @@ QUICK_ACTIONS = {
     "vesktop-blur": ("cmd:vesktop_blur", "Toggle Vesktop Better Blur DX Mode", "preferences-desktop-effects", "Aktif/nonaktifkan mode kaca KDE di Vesktop"),
     "rpc": ("cmd:rpc_toggle", "Toggle Vesktop Rich Presence Daemon", "media-playback-start", "Aktif/nonaktifkan chino-discord-rpc.service"),
     "ringkas": ("cmd:clip_summarize", "Ringkas Teks Clipboard via Chino AI", "edit-copy", "Ringkas chat/artikel yang disalin & salin balik ke clipboard"),
+    "tangkap": ("cmd:tangkap", "Tangkap & Anotasi Layar (Satty)", "applets-screenshooter", "Pilih area layar lalu edit anotasi dengan Satty"),
 }
 
 WORK_MODES = {
@@ -369,6 +370,9 @@ class ChinoFallbackRunner(dbus.service.Object):
                 "else systemctl --user start chino-discord-rpc.service; "
                 "notify-send -a 'Chino RPC' 'Vesktop Rich Presence' 'Aktif (ON)'; fi",
             ])
+            return
+        if match_id == "cmd:tangkap":
+            subprocess.Popen([str(Path.home() / ".local/bin/chino-tangkap")])
             return
         if match_id == "cmd:theme_latte":
             subprocess.Popen(["chino-theme", "latte"])

@@ -221,6 +221,7 @@ user = [
     "chino-ram-guard.service",
     "chino-versi.service",
     "chino-ruang.timer",
+    "chino-update-check.service",
     "chino-watch.service",
     "chino-backup.timer",
 ]

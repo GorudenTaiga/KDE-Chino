@@ -43,6 +43,7 @@
   {"file": "kglobalshortcutsrc", "group": ["services", "chino-theme-toggle.desktop"], "key": "_launch", "value": "Meta+Shift+T"},
   {"file": "kglobalshortcutsrc", "group": ["services", "chino-mode-berikut.desktop"], "key": "_launch", "value": "Meta+Shift+M"},
   {"file": "kglobalshortcutsrc", "group": ["services", "chino-salin-teks.desktop"], "key": "_launch", "value": "Meta+Shift+C"},
+  {"file": "kglobalshortcutsrc", "group": ["services", "chino-tangkap.desktop"], "key": "_launch", "value": "Meta+Shift+S"},
   {"file": "kglobalshortcutsrc", "group": ["services", "org.kde.spectacle.desktop"], "key": "RecordRegion", "value": "Meta+R"},
   {"file": "kglobalshortcutsrc", "group": ["services", "chino-rekam.desktop"], "key": "_launch", "value": "Meta+Shift+R"},
   {"file": "kglobalshortcutsrc", "group": ["services", "chino-kontrol.desktop"], "key": "_launch", "value": "Meta+Shift+X"},
