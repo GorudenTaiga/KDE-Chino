@@ -1,0 +1,19 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Custom Chino Rice"
+            }
+        ],
+        "Category": "Utilities",
+        "Description": "Panduan pemakaian KDE-Chino, perintah chino-*, serta command esensial Linux dan contoh penggunaannya di panel atas",
+        "EnabledByDefault": true,
+        "Icon": "help-contents",
+        "Id": "local.chino.panduan",
+        "License": "MIT",
+        "Name": "Panduan KDE-Chino",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

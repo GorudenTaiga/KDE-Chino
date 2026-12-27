@@ -20,6 +20,12 @@ const BANGS = {
   ai: "openwebui",
 };
 
+const VISUAL_SEARCH = {
+  lens:     { name: "Google Lens",   action: "https://lens.google.com/v3/upload?hl=id", field: "encoded_image", queryField: "q" },
+  yandex:   { name: "Yandex Images", action: "https://yandex.com/images/search?rpt=imageview", field: "upfile", queryField: "text" },
+  saucenao: { name: "SauceNAO",      action: "https://saucenao.com/search.php", field: "file", queryField: "" },
+};
+
 const DEFAULT_DAILY = [
   { title: "Google Sheets", sub: "Spreadsheet", url: "https://docs.google.com/spreadsheets", icon: "sheet", cat: "daily", color: "var(--sapphire)" },
   { title: "GitHub", sub: "Repos & PR", url: "https://github.com", icon: "code", cat: "dev", color: "var(--lavender)" },
@@ -440,10 +446,75 @@ function parseBang(raw) {
   return { engine: engKey, query: m[2].trim() };
 }
 
+let attachedImage = null; // { file, url, width, height }
+let visualTarget = localStorage.getItem("chino_visual_target") || "lens";
+
+function fileToPngBlob(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth || 1;
+      canvas.height = img.naturalHeight || 1;
+      canvas.getContext("2d").drawImage(img, 0, 0);
+      URL.revokeObjectURL(url);
+      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("toBlob failed"))), "image/png");
+    };
+    img.onerror = (e) => { URL.revokeObjectURL(url); reject(e); };
+    img.src = url;
+  });
+}
+
+function submitVisualPostForm(targetKey, file, query) {
+  const spec = VISUAL_SEARCH[targetKey] || VISUAL_SEARCH.lens;
+  const form = document.createElement("form");
+  form.method = "POST";
+  form.action = spec.action;
+  form.enctype = "multipart/form-data";
+  form.className = "hidden";
+
+  const fileInput = document.createElement("input");
+  fileInput.type = "file";
+  fileInput.name = spec.field;
+  const dt = new DataTransfer();
+  dt.items.add(file);
+  fileInput.files = dt.files;
+  form.appendChild(fileInput);
+
+  if (spec.queryField && query) {
+    const qInput = document.createElement("input");
+    qInput.type = "hidden";
+    qInput.name = spec.queryField;
+    qInput.value = query;
+    form.appendChild(qInput);
+  }
+  document.body.appendChild(form);
+  form.submit();
+}
+
+function showSearchToast(msg) {
+  const el = document.getElementById("search-toast");
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.remove("hidden");
+  clearTimeout(showSearchToast._tid);
+  showSearchToast._tid = setTimeout(() => el.classList.add("hidden"), 3500);
+}
+
 function initSearch() {
+  const form = document.getElementById("search-form");
   const pills = document.querySelectorAll(".engine-pill");
+  const vPills = document.querySelectorAll(".vtarget-pill");
   const inp = document.getElementById("search-input");
   const badge = document.getElementById("bang-badge");
+  const fileInp = document.getElementById("search-img-input");
+  const attachBtn = document.getElementById("btn-img-attach");
+  const previewBox = document.getElementById("search-img-preview");
+  const thumb = document.getElementById("search-img-thumb");
+  const nameEl = document.getElementById("search-img-name");
+  const metaEl = document.getElementById("search-img-meta");
+  const defaultPlaceholder = inp.placeholder;
 
   const setActiveEngine = (eng) => {
     activeEngine = eng;
@@ -452,6 +523,48 @@ function initSearch() {
   };
   setActiveEngine(activeEngine);
 
+  const setVisualTarget = (key) => {
+    visualTarget = key;
+    localStorage.setItem("chino_visual_target", key);
+    vPills.forEach((b) => b.classList.toggle("active", b.dataset.vtarget === key));
+  };
+  setVisualTarget(visualTarget);
+
+  const clearAttachedImage = () => {
+    if (attachedImage?.url) URL.revokeObjectURL(attachedImage.url);
+    attachedImage = null;
+    previewBox.classList.add("hidden");
+    attachBtn.classList.remove("active");
+    inp.placeholder = defaultPlaceholder;
+  };
+
+  const attachImageFile = (file) => {
+    if (!file || (!file.type.startsWith("image/") && !/\.(png|jpe?g|webp|gif|bmp)$/i.test(file.name))) {
+      return;
+    }
+    if (attachedImage?.url) URL.revokeObjectURL(attachedImage.url);
+    const objUrl = URL.createObjectURL(file);
+    const safeFile = file.name ? file : new File([file], "clipboard-image.png", { type: file.type || "image/png" });
+    attachedImage = { file: safeFile, url: objUrl, width: 0, height: 0 };
+    thumb.src = objUrl;
+    nameEl.textContent = safeFile.name;
+    const kb = Math.max(1, Math.round(safeFile.size / 1024));
+    metaEl.textContent = `${kb} KB · memuat...`;
+    const probe = new Image();
+    probe.onload = () => {
+      if (!attachedImage || attachedImage.url !== objUrl) return;
+      attachedImage.width = probe.naturalWidth;
+      attachedImage.height = probe.naturalHeight;
+      metaEl.textContent = `${probe.naturalWidth}×${probe.naturalHeight} · ${kb} KB`;
+    };
+    probe.src = objUrl;
+    if (activeEngine === "openwebui") setVisualTarget("openwebui");
+    previewBox.classList.remove("hidden");
+    attachBtn.classList.add("active");
+    inp.placeholder = "Tambah keterangan (opsional), lalu Enter untuk mencari dengan gambar...";
+    inp.focus();
+  };
+
   pills.forEach((btn) => {
     btn.addEventListener("click", () => {
       setActiveEngine(btn.dataset.engine);
@@ -459,10 +572,62 @@ function initSearch() {
     });
   });
 
+  vPills.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      setVisualTarget(btn.dataset.vtarget);
+      inp.focus();
+    });
+  });
+
+  attachBtn.addEventListener("click", () => fileInp.click());
+  fileInp.addEventListener("change", () => {
+    const f = fileInp.files?.[0];
+    fileInp.value = "";
+    if (f) attachImageFile(f);
+  });
+  document.getElementById("btn-img-clear").addEventListener("click", clearAttachedImage);
+
+  // Drag & drop gambar langsung ke kotak search
+  form.addEventListener("dragover", (ev) => {
+    if ([...(ev.dataTransfer?.types || [])].includes("Files")) {
+      ev.preventDefault();
+      form.classList.add("drag-over");
+    }
+  });
+  form.addEventListener("dragleave", () => form.classList.remove("drag-over"));
+  form.addEventListener("drop", (ev) => {
+    form.classList.remove("drag-over");
+    const file = [...(ev.dataTransfer?.files || [])].find((f) => f.type.startsWith("image/"));
+    if (file) {
+      ev.preventDefault();
+      attachImageFile(file);
+    }
+  });
+
+  // Paste gambar dari clipboard (Ctrl+V di searchbar atau halaman)
+  document.addEventListener("paste", (ev) => {
+    const tag = document.activeElement?.tagName || "";
+    if (tag === "TEXTAREA" || document.activeElement?.closest("dialog")) return;
+    const item = [...(ev.clipboardData?.items || [])].find((it) => it.type.startsWith("image/"));
+    const file = item?.getAsFile();
+    if (file) {
+      ev.preventDefault();
+      attachImageFile(file);
+      showSearchToast("Gambar ditempel ke kolom pencarian — tekan Enter untuk mencari.");
+    }
+  });
+
   inp.addEventListener("input", () => {
     const m = inp.value.match(/^!([a-z]+)\b/i);
-    const engKey = m && BANGS[m[1].toLowerCase()];
-    if (engKey && ENGINES[engKey]) {
+    const key = m && m[1].toLowerCase();
+    const engKey = key && BANGS[key];
+    if (key && VISUAL_SEARCH[key]) {
+      badge.textContent = `Visual: ${VISUAL_SEARCH[key].name}`;
+      badge.classList.remove("hidden");
+    } else if (key === "sauce") {
+      badge.textContent = "Visual: SauceNAO";
+      badge.classList.remove("hidden");
+    } else if (engKey && ENGINES[engKey]) {
       badge.textContent = `Bang: ${ENGINES[engKey].name}`;
       badge.classList.remove("hidden");
     } else {
@@ -470,13 +635,50 @@ function initSearch() {
     }
   });
 
-  document.getElementById("search-form").addEventListener("submit", (ev) => {
+  form.addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const raw = inp.value.trim();
+
+    if (attachedImage) {
+      let target = visualTarget;
+      let query = raw;
+      const bm = raw.match(/^!(lens|yandex|sauce|saucenao|ai)\b\s*([\s\S]*)$/i);
+      if (bm) {
+        const k = bm[1].toLowerCase();
+        target = k === "ai" ? "openwebui" : (k === "sauce" ? "saucenao" : k);
+        query = bm[2].trim();
+      }
+      if (target === "openwebui") {
+        try {
+          const pngBlob = await fileToPngBlob(attachedImage.file);
+          await navigator.clipboard.write([new ClipboardItem({ "image/png": pngBlob })]);
+          showSearchToast("Gambar disalin ke clipboard — tinggal Ctrl+V di Open WebUI!");
+        } catch {
+          showSearchToast("Membuka Open WebUI (silakan lampirkan gambar)...");
+        }
+        const baseAi = prefs.caddyMode ? "https://ai.localhost" : "http://127.0.0.1:3000";
+        const dest = query ? `${baseAi}/?q=${encodeURIComponent(query)}` : baseAi;
+        setTimeout(() => { window.location.href = dest; }, 300);
+        return;
+      }
+      submitVisualPostForm(target, attachedImage.file, query);
+      return;
+    }
+
     if (!raw) return;
+    if (!attachedImage && /^!(lens|yandex|sauce|saucenao)$/i.test(raw)) {
+      const m = raw.match(/^!([a-z]+)$/i)[1].toLowerCase();
+      setVisualTarget(m === "sauce" ? "saucenao" : m);
+      showSearchToast(`Pilih atau Paste Ctrl+V gambar untuk ${VISUAL_SEARCH[visualTarget]?.name || visualTarget}`);
+      fileInp.click();
+      return;
+    }
     const bang = parseBang(raw);
     if (bang) {
-      window.location.href = ENGINES[bang.engine].url + encodeURIComponent(bang.query);
+      const url = (bang.engine === "openwebui" && prefs.caddyMode)
+        ? `https://ai.localhost/?q=${encodeURIComponent(bang.query)}`
+        : ENGINES[bang.engine].url + encodeURIComponent(bang.query);
+      window.location.href = url;
       return;
     }
     const directUrl = looksLikeUrl(raw);
@@ -484,7 +686,9 @@ function initSearch() {
       window.location.href = directUrl;
       return;
     }
-    const base = (ENGINES[activeEngine] || ENGINES.google).url;
+    const base = (activeEngine === "openwebui" && prefs.caddyMode)
+      ? "https://ai.localhost/?q="
+      : (ENGINES[activeEngine] || ENGINES.google).url;
     window.location.href = base + encodeURIComponent(raw);
   });
 }
@@ -893,6 +1097,7 @@ function initPalette(toggleStudio) {
       items.push({ title: `Dev · ${d.title}`, sub: u, run: () => { window.location.href = u; } });
     });
     items.push(
+      { title: "Cari dengan Gambar (Upload Foto)", sub: "Google Lens / Yandex / SauceNAO / Open WebUI", run: () => document.getElementById("search-img-input").click() },
       { title: "Acak Mascot Kafuu Chino", sub: "Ganti sprite Chino", run: () => cycleMascot() },
       { title: "Acak Wallpaper Kafuu Chino", sub: "Pilih wallpaper acak", run: () => {
         const wps = gallery.wallpapers;

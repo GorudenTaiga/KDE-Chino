@@ -383,6 +383,10 @@
           "config": {}
         },
         {
+          "plugin": "local.chino.panduan",
+          "config": {}
+        },
+        {
           "plugin": "org.kde.plasma.panelspacer",
           "config": {}
         },
@@ -540,6 +544,10 @@
         },
         {
           "plugin": "local.chino.catatan",
+          "config": {}
+        },
+        {
+          "plugin": "local.chino.panduan",
           "config": {}
         },
         {

@@ -278,7 +278,8 @@ Jika Plasma belum pernah dibuka, login sekali, lalu jalankan `chino layout apply
    - Tema browser: `~/.local/share/chino-chromium-themes/chino-mocha` *(atau `chino-latte`)*
    - Tampilan Home & Searchbar: `~/.local/share/chino-chromium-newtab`
 3. Restart Chromium agar `--ozone-platform-hint=auto`, akselerasi GPU/NVDEC, dan managed policy aktif penuh.
-4. Di tab baru (**Rabbit House Home**), tekan `C` untuk membuka Studio Kustomisasi (galeri semua wallpaper/Koleksi/sprite Chino + upload gambar kustom + posisi/opacity/blur/aksen), `Ctrl+K` untuk Command Palette (pindah engine/bang/timer fokus Pomodoro), dan `Z` untuk Mode Zen.
+4. Di tab baru (**Rabbit House Home**), tekan `C` untuk Studio Kustomisasi (galeri semua wallpaper/sprite Chino + upload gambar kustom + aksen), `Ctrl+K` Command Palette, `Z` Mode Zen, atau klik ikon kamera / Paste `Ctrl+V` / Drag & Drop gambar ke searchbar untuk pencarian visual (`Google Lens`, `Yandex`, `SauceNAO`, `Open WebUI`).
+5. Klik **Panduan** di panel navigasi atas untuk cheat-sheet interaktif shortcut KDE-Chino, command `chino-*`, perintah esensial Linux, beserta contoh penggunaan yang dapat disalin langsung.
 
 ### 4. DevEnv dan Backup
 ```bash
