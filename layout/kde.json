@@ -45,6 +45,7 @@
   {"file": "kglobalshortcutsrc", "group": ["services", "chino-salin-teks.desktop"], "key": "_launch", "value": "Meta+Shift+C"},
   {"file": "kglobalshortcutsrc", "group": ["services", "org.kde.spectacle.desktop"], "key": "RecordRegion", "value": "Meta+R"},
   {"file": "kglobalshortcutsrc", "group": ["services", "chino-rekam.desktop"], "key": "_launch", "value": "Meta+Shift+R"},
+  {"file": "kglobalshortcutsrc", "group": ["services", "chino-kontrol.desktop"], "key": "_launch", "value": "Meta+Shift+X"},
   {"file": "kglobalshortcutsrc", "group": ["services", "org.kde.krunner.desktop"], "key": "_launch", "value": "Alt+Space\tMeta+P"},
   {"file": "kglobalshortcutsrc", "group": ["services", "chino-kitty-scratchpad.desktop"], "key": "_launch", "value": "Ctrl+Alt+T"}
 ]

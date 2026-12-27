@@ -29,6 +29,10 @@ Item {
         execSource.exec('"$HOME/.local/bin/chino-rekam" berhenti')
     }
 
+    function answerControl() {
+        execSource.exec('"$HOME/.local/bin/chino-kontrol" ' + (islandRoot.controlState === "dijeda" ? "pilih" : "berhenti"))
+    }
+
     function activateInstallTerminal() {
         if (!islandRoot)
             return

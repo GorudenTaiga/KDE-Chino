@@ -26,6 +26,10 @@ path = ".local/share/applications/*.desktop"
 template = true
 
 [[rule]]
+path = ".local/share/kio/servicemenus/*.desktop"
+template = true
+
+[[rule]]
 path = ".local/share/dbus-1/services/*.service"
 template = true
 
@@ -214,6 +218,9 @@ user = [
     "chino-discord-rpc.service",
     "dynamic-island-collector.service",
     "chino-heat-guard.service",
+    "chino-ram-guard.service",
+    "chino-versi.service",
+    "chino-ruang.timer",
     "chino-watch.service",
     "chino-backup.timer",
 ]

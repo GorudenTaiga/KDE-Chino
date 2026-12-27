@@ -107,10 +107,11 @@ Aturan tampilannya: Nunito untuk kata dan JetBrains Mono untuk angka, teks minim
 | `Meta + Shift + M` | Mode kerja berikutnya; boleh ditekan beberapa kali, yang dijalankan hanya yang terakhir ([`chino-mode`](home/.local/bin/chino-mode)) |
 | `Meta + Shift + C` | Pilih area layar, teksnya masuk clipboard ([`chino-salin-teks`](home/.local/bin/chino-salin-teks), diproses di laptop) |
 | `Meta + Shift + R` | Mulai atau hentikan rekaman layar ke `~/Videos/Rekaman` ([`chino-rekam`](home/.local/bin/chino-rekam)); island menampilkan durasinya, klik untuk berhenti |
+| `Meta + Shift + X` | **Hentikan AI**: putuskan AI dari browser saat itu juga ([`chino-kontrol`](home/.local/bin/chino-kontrol)); klik kotak oranye di island melakukan hal yang sama |
 | `Ctrl + Alt + T` | Terminal yang turun dari atas layar |
-| `Alt + Space` / `Meta + P` | KRunner (`ai: <tanya>`, `balas: <arahan>`, `ringkas`, `mocha`, `latte`, `devenv`, `vesktop`, nama mode kerja, `proyek <nama>`, `rekam`, `koleksi <kata>`) |
+| `Alt + Space` / `Meta + P` | KRunner (`ai: <tanya>`, `balas: <arahan>`, `ringkas`, `mocha`, `latte`, `devenv`, `vesktop`, nama mode kerja, `proyek <nama>`, `rekam`, `hentikan ai`, `lanjutkan ai`, `koleksi <kata>`) |
 
-`proyek <nama>` membuka folder di `~/Projects` di editor dan terminal ([`chino-proyek`](home/.local/bin/chino-proyek)). Container dan editornya bisa diatur di `~/.config/chino/projects.json`: `{"toko": {"services": ["postgres"], "editor": "code"}}`.
+`proyek <nama>` membuka proyek di `~/Projects` atau `Umum/Projects` ([`chino-proyek`](home/.local/bin/chino-proyek)): editor, terminal, server pengembangannya (`npm run dev` atau `composer run dev`), lalu alamatnya di browser. Partisi `Umum` tetap tertutup sampai proyek di sana dipilih; selama tertutup, namanya dari ingatan terakhir. Kalau paketnya belum dipasang, perintahnya hanya ditulis di terminal dan menunggu Enter. Container, editor, dan server bisa diatur di `~/.config/chino/projects.json`: `{"toko": {"services": ["postgres"], "editor": "code", "dev": false}}`.
 
 ---
 
@@ -120,6 +121,85 @@ Aturan tampilannya: Nunito untuk kata dan JetBrains Mono untuk angka, teks minim
 - **Splash** bergerak dan berganti setiap login. Gambarnya diambil dari `~/.local/share/chino/splash`; folder itu tidak ada di repo. Jika kosong, yang tampil Tippy.
 - **Layar kunci** memakai latar [`local.chino.lockscreen`](home/.local/share/plasma/wallpapers/local.chino.lockscreen); jam dan kolom password tetap milik KDE.
 - **Notifikasi, popup, tooltip, dan dock** transparan dengan blur, dibuat oleh [`tools/gambar_tema.py`](tools/gambar_tema.py).
+
+---
+
+## 🤖 Chino Control: AI yang Mengendalikan Browser dan Desktop
+
+Aplikasi AI apa pun yang mendukung MCP (Claude, Gemini, dan lainnya) serta widget Chino AI bisa memakai Chromium lewat satu pintu, [`chino-kontrol`](home/.local/bin/chino-kontrol). Yang menyentuh browser adalah [`chrome-devtools-mcp`](https://github.com/ChromeDevTools/chrome-devtools-mcp) dari Google; versinya dikunci, sidik jarinya diperiksa, dan pengiriman statistiknya dimatikan.
+
+```bash
+chino-kontrol siapkan          # sekali saja: unduh MCP Google (butuh Node.js)
+chino-kontrol browser ai       # bawaan: jendela Chromium terpisah dengan profil sendiri
+chino-kontrol browser saya     # Chromium yang sedang dipakai; nyalakan dulu di chrome://inspect/#remote-debugging
+chino-kontrol catatan          # 30 tindakan AI yang terakhir
+```
+
+Di aplikasi AI, daftarkan server MCP dengan perintah `~/.local/bin/chino-kontrol` dan argumen `mcp`.
+
+Claude Code: `claude mcp add --scope user chino-control -- ~/.local/bin/chino-kontrol mcp`. Antigravity: `agy mcp add chino-control ~/.local/bin/chino-kontrol mcp`.
+
+Untuk widget Chino AI, klik tombol gerigi di popupnya, lalu pilih penyedia (Ollama, OpenRouter, Gemini, OpenAI, atau alamat lain), kunci API, dan model. Kuncinya disimpan di `~/.config/ai-agents/providers.env`, yang tidak ikut masuk repo. Di halaman yang sama ada **Browser untuk AI**: jendela terpisah, atau Chromium yang sedang dipakai. Pilihan kedua butuh izin sekali di `chrome://inspect/#remote-debugging`, lalu Chromium bertanya setiap AI mulai menyambung; semua tab dan akun yang sedang masuk terlihat oleh AI. Sesudah setiap jawaban, widget menampilkan jumlah request dan token yang terpakai (untuk penyedia luar).
+
+| Tindakan | Aturan |
+| :--- | :--- |
+| Membaca, membuka halaman, mengetik di kolom biasa, mencari | Langsung |
+| Mengirim formulir, menghapus, menyetujui, mengunduh, tombol tanpa nama | Muncul notifikasi Izinkan / Tolak / Hentikan AI; tanpa jawaban 2 menit berarti ditolak |
+| Kata sandi, kartu, OTP, tombol bayar, CAPTCHA, memilih file | Selalu ditolak; isi sendiri di jendela browsernya |
+| JavaScript bebas, lalu lintas jaringan, `file://`, `chrome://` | Tidak tersedia untuk AI |
+
+Hentikan berarti penghubung ke browser dimatikan paksa, jadi berhasil walau AI-nya macet. Browsernya tetap terbuka. Tindakan yang sudah telanjur sampai ke situs tidak bisa ditarik kembali. Izin dinilai dari nama dan jenis tombol, jadi situs yang sengaja memberi nama palsu tetap bisa mengecoh; untuk akun penting, pakai browser terpisah.
+
+### Kursor dan keyboard di seluruh desktop
+
+Di atas obrolan Chino AI ada tiga pilihan, dan pilihannya diingat:
+
+| Pilihan | Yang boleh dilakukan AI |
+| :--- | :--- |
+| Obrolan | Hanya menjawab |
+| Tools | Bekerja di belakang layar: file, sistem, git, dan browser. Kursor tidak pernah disentuh |
+| Kendali | Memakai kursor dan keyboard di layar, serta browser untuk situs |
+
+Pilihan ini hanya untuk Chino AI. Claude dan Antigravity memakai pengaturan izin alatnya sendiri.
+
+AI juga bisa menggerakkan kursor dan mengetik di aplikasi biasa seperti Dolphin, Okular, Gwenview, atau System Settings. Contoh di Chino AI, dengan Kendali terpilih: "buka dolphin, klik folder Pictures". AI membaca daftar tombol dan tulisan di jendela (lewat AT-SPI), lalu kursor benar-benar bergerak ke tombolnya. Tidak ada tangkapan layar yang dikirim, tetapi tulisan di jendela yang dibaca ikut terkirim ke penyedia AI yang dipilih.
+
+- Sekali per sesi, KDE menampilkan kotak **Allow Chino Control to gain remote control privileges?** Tanpa Allow, AI hanya bisa membaca.
+- **Menggerakkan mouse sendiri langsung menghentikan AI.** `Meta+Shift+X` dan klik di Dynamic Island juga tetap berlaku.
+- Terminal, pengelola kata sandi, dan kolom kata sandi selalu ditolak. Menghapus, mengirim, memasang, dan tombol tanpa nama bertanya dulu.
+- Aplikasi yang tidak menyediakan daftar tombol, misalnya game, tidak bisa dikendalikan. Untuk situs, AI tetap memakai jalur browser karena lebih cepat dan lebih tepat.
+- Mouse dipakai bersama: selama AI bekerja, kamu tidak bisa memakai laptop untuk hal lain.
+
+### Chino Hafal: mengulang tanpa AI
+
+Setelah Chino AI selesai mengerjakan sesuatu dengan browser atau kursor, muncul kartu **Hafalkan pekerjaan ini?** di bawah obrolan. Beri nama, lalu lain kali cukup ketik di KRunner:
+
+| Ketik | Hasil |
+| :--- | :--- |
+| `siapkan kerja` | Langkahnya diulang dengan kursor yang sama, tanpa AI dan tanpa kuota |
+| `cari lagu: hujan` | Tulisan yang ditandai saat menghafalkan diganti isinya. Lebih dari satu dipisah dengan `\|` |
+| `hafalan` | Semua yang sudah dihafal |
+| `lupakan cari lagu` | Hapus hafalan itu |
+
+- Yang dihafal adalah nama tombolnya, jadi jendela boleh berpindah atau berubah ukuran. Aplikasi atau tab yang tertutup dibuka lagi.
+- Kalau sebuah tombol hilang selama 8 detik, AI ditanya satu kali untuk tombol itu saja, lalu penggantinya ikut dihafal. Kalau AI tidak yakin atau kuotanya habis, pengulangannya berhenti dan memberi tahu langkah mana yang gagal.
+- Izin, tombol hentikan, dan berhenti saat mouse digerakkan tetap berlaku. Pekerjaan yang butuh penilaian, misalnya merangkum, tetap harus lewat AI.
+- Hafalan disimpan di `~/.local/share/chino/hafal.json`, hanya bisa dibaca akunmu, dan tidak ikut masuk repo. Teks yang diketik ikut tersimpan; kata sandi tidak pernah, karena AI memang tidak boleh mengisinya.
+
+## 🧰 Merawat Laptop
+
+Empat penjaga tanpa AI. Semuanya bisa dibuka dari KRunner.
+
+| Ketik | Yang dijaga |
+| :--- | :--- |
+| `ram` | **Penjaga RAM.** Saat RAM tinggal 12%, aplikasi besar yang jendelanya tidak terlihat selama 10 menit dijeda dan memorinya dipadatkan. Ia lanjut sendiri saat jendelanya dibuka. |
+| `ruang` · `ruang bersih` | **Pencatat ruang disk.** Ukuran folder dicatat tiap hari, jadi terlihat folder mana yang membesar minggu ini. Ada peringatan sebelum penuh. |
+| `versi` · `versi laporan` | **Mesin waktu file.** Tiap perubahan file di `~/Projects` dan `~/Documents` disimpan. Bisa juga lewat klik kanan di Dolphin → **Versi sebelumnya**. |
+| `update` | **Update aman.** Berita Arch ditampilkan, versi semua paket dicatat, lalu update dijalankan. Sesudah restart, Wi-Fi, suara, GPU, panel, dan service dibandingkan dengan keadaan sebelumnya. |
+
+- **RAM:** yang sedang bersuara, memakai mikrofon, mengunduh, sibuk, atau punya ikon tray tidak pernah dijeda, begitu juga terminal, editor, dan aplikasi AI. Tombol **Jangan jeda lagi** di notifikasinya menyimpan pengecualian ke `~/.config/chino/ram-kecuali.json`.
+- **Versi file:** semua versi disimpan sehari, satu per jam selama seminggu, lalu satu per hari selama sebulan, paling banyak 2 GB di `~/.local/share/chino-versi`. `.git`, `node_modules`, `vendor`, hasil build, dan file di atas 20 MB dilewati. Ini bukan pengganti backup, karena simpanannya di disk yang sama. Isi file `.env` ikut tersimpan, di folder yang hanya bisa dibuka akunmu.
+- **Update:** versi lama dipasang dari cache pacman, yang menyimpan tiga versi terakhir tiap paket (`paccache.timer`), jadi jangan mengosongkannya dengan `pacman -Scc`. Hanya update lewat `chino-update` yang punya titik kembali. Kalau desktop tidak mau terbuka, masuk lewat `Ctrl + Alt + F3` lalu jalankan `chino-update kembali`.
 
 ---
 
@@ -171,6 +251,9 @@ Jika Plasma belum pernah dibuka, login sekali, lalu jalankan `chino layout apply
 | `chino apply` | Pasang isi repo ke laptop. Perbedaan ditampilkan dan ditanyakan dulu; versi lama masuk `~/.local/state/chino/backup/` |
 | `chino apply --dry-run --detail` | Lihat perbedaannya saja |
 | `chino layout apply` | Pasang susunan panel dan widget. Widget tambahan Anda dibiarkan, kecuali dengan `--reset` |
+| `chino-update` | Update aman: berita Arch, titik kembali, update, lalu periksa sesudah restart. `lihat` hanya melihat, `kembali` memasang versi lama |
+| `chino-ruang [hari]` | Folder yang membesar dalam 7 hari terakhir, dan yang aman dibersihkan |
+| `chino-versi <file>` | Versi sebelumnya dari file di `~/Projects` atau `~/Documents` |
 | `chino doctor` | Periksa swap, disk, backup, service, dan perubahan yang belum disimpan |
 | `tools/ukur_widget.py desktop` | Ukur CPU `plasmashell` dan KWin selama 20 detik (setelah fase 3: 1,4% dan 2,9% saat jendela maximize) |
 
@@ -197,4 +280,7 @@ chino-backup restore-test
 
 ## 💡 Catatan Terminal & Fastfetch
 - Jalankan `ff` di Kitty untuk **Text-Mosaic PNG** default, atau coba `ff-pure`, `ff-cutout`, `ff-text`, dan ubah default permanen lewat `ff-style [mosaic|pure|cutout]`.
+- Saat prompt masih kosong, perintah yang sering dipakai di folder itu dan satu saran tampil di bawahnya, lalu hilang begitu Anda mengetik ([`petunjuk.zsh`](home/.config/zsh/petunjuk.zsh)). Matikan dengan `CHINO_PETUNJUK=0` di awal `.zshrc`.
+- Parameter perintah tampil di bawah daftar file tanpa harus mengetik `-` dulu; untuk `python3`, `node`, dan `php` yang sering dipakai tampil paling atas.
+- `flatpak install <kata>` mencari aplikasi dari nama, ID, atau keterangannya; daftarnya disimpan sehari.
 - Ketik `clue <nama_perintah>` (contoh: `clue devenv`, `clue rg`, `clue xh`) untuk melihat penjelasan cepat suatu perintah, dan `clues-refresh` setelah menginstall paket baru.

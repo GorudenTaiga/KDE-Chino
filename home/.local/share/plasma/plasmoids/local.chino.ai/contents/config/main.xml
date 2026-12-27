@@ -12,10 +12,14 @@
       <default>gemma4:e4b</default>
     </entry>
     <entry name="openrouterModel" type="String">
-      <default>anthropic/claude-sonnet-4</default>
+      <default>anthropic/claude-sonnet-5.6</default>
     </entry>
     <entry name="customModel" type="String">
       <default>gpt-4o-mini</default>
+    </entry>
+    <entry name="mode" type="String">
+      <label>obrolan, tools (bekerja di belakang layar), atau kendali (AI memakai mouse)</label>
+      <default>tools</default>
     </entry>
     <entry name="bgColor" type="String">
       <default>#ee1e1e2e</default>

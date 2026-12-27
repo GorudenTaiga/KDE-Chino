@@ -1,0 +1,12 @@
+[Unit]
+Description=Periksa Wi-Fi, suara, GPU, dan panel sesudah update
+After=graphical-session.target
+PartOf=graphical-session.target
+ConditionPathExists=%h/.local/state/chino/update/menunggu
+
+[Service]
+Type=exec
+ExecStart=%h/.local/bin/chino-update periksa --tunggu
+
+[Install]
+WantedBy=graphical-session.target

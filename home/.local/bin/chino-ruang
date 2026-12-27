@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Pencatat ruang disk.
+
+chino-ruang [HARI]           yang bertambah dalam 7 (atau HARI) hari terakhir
+chino-ruang catat            catat hari ini; peringatkan kalau hampir penuh (dijalankan timer)
+chino-ruang bersih NAMA      kosongkan satu cache, setelah ditanya
+"""
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import chino_ruang as ruang  # noqa: E402
+
+WARNED = ruang.NOTES / "diperingatkan"
+
+
+def notify(title: str, text: str, *actions: str) -> str:
+    r = subprocess.run(["notify-send", "--app-name=Ruang Disk", "--icon=drive-harddisk", *(f"--action={a}" for a in actions), "--", title, text],
+                       capture_output=True, text=True)
+    return r.stdout.strip()
+
+
+def record() -> int:
+    text = ruang.warning(ruang.record())
+    if text and not (WARNED.exists() and time.time() - WARNED.stat().st_mtime < 3 * ruang.DAY):
+        WARNED.touch()
+        notify("Disk hampir penuh", text)
+    return 0
+
+
+def clean(name: str) -> int:
+    found = next((c for c in ruang.cleanable() if c["id"] == name), None)
+    if not found:
+        notify("Tidak ada yang dibersihkan", "Isinya sudah kosong.")
+        return 0
+    question = "Isinya hilang selamanya." if name == "sampah" else "Dibuat ulang sendiri saat dibutuhkan, jadi pemakaian pertama sesudahnya lebih lambat."
+    if notify(f"Hapus {found['nama']} ({ruang.size(found['ukuran'])})?", question, "hapus=Hapus", "batal=Batal") == "hapus":
+        notify("Selesai", f"{ruang.size(ruang.clean(name))} dilepas dari {found['nama']}.")
+    return 0
+
+
+def main(args: list) -> int:
+    if args == ["catat"]:
+        return record()
+    if len(args) == 2 and args[0] == "bersih" and args[1] in ruang.CACHES:
+        return clean(args[1])
+    if not args or (len(args) == 1 and args[0].isdigit() and int(args[0])):
+        print(ruang.report(int(args[0]) if args else 7))
+        return 0
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

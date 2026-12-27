@@ -1,0 +1,13 @@
+[Unit]
+Description=Mesin waktu file: simpan versi saat file di Projects dan Documents berubah
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/chino-versi pantau
+Restart=on-failure
+RestartSec=10s
+Nice=10
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=default.target

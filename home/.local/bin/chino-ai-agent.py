@@ -39,6 +39,10 @@ HISTORY_FILE = DATA_DIR / "history.json"
 MEMORY_FILE = DATA_DIR / "memory.json"
 SHOT_FILE = Path("/tmp/chino-ai-screenshot.png")
 MAX_TOOL_ROUNDS = 6
+BROWSER_ROUNDS = 40  # satu tugas di browser butuh banyak langkah kecil
+PAGE_MARK = "## Latest page snapshot"
+PART_MARK = "## Lanjutan halaman, bagian"
+CLOUD_HISTORY = 12  # pesan lama yang ikut dikirim ke penyedia luar
 MAX_HISTORY_ITEMS = 60
 BRIDGE_TOKEN = ""  # diisi main(); selama kosong semua permintaan ditolak
 
@@ -276,7 +280,7 @@ TOOLS = [
         "type": "function",
         "function": {
             "name": "open_app_or_url",
-            "description": "Launch a GUI app (kitty, chromium, code, vesktop, dolphin, bruno, dbeaver, opencode), open a URL, or open a folder path.",
+            "description": "Launch a GUI app (kitty, chromium, code, vesktop, dolphin, bruno, dbeaver, opencode), open a folder path, or show a URL to the user in their own browser. You cannot see that page: to read, summarize or operate a website, use browser_open instead.",
             "parameters": {
                 "type": "object",
                 "properties": {"target": {"type": "string"}},
@@ -505,6 +509,111 @@ def load_env() -> dict[str, str]:
     return env
 
 
+KEY_NAMES = {"openrouter": "OPENROUTER_API_KEY", "custom": "CUSTOM_OPENAI_API_KEY"}
+OPENROUTER_URL = "https://openrouter.ai/api/v1"
+# providers.env juga dibaca shell, jadi hanya huruf yang aman di dalam tanda kutip yang diterima.
+KEY_RE = re.compile(r"[A-Za-z0-9._~+/=:-]{8,512}")
+URL_RE = re.compile(r"(?:https://[A-Za-z0-9.-]+|http://(?:127\.0\.0\.1|localhost))(?::\d{1,5})?(?:/[A-Za-z0-9._~/-]*)?")
+
+
+def custom_url(env: dict[str, str]) -> str:
+    """Alamat penyedia kustom, atau kosong jika masih contoh bawaan."""
+    return "" if "example.com" in env["CUSTOM_OPENAI_BASE_URL"] else env["CUSTOM_OPENAI_BASE_URL"]
+
+
+def provider_status() -> dict:
+    """Keadaan kunci tanpa isinya."""
+    env = load_env()
+    return {
+        "openrouter": {"filled": bool(env["OPENROUTER_API_KEY"])},
+        "custom": {"filled": bool(env["CUSTOM_OPENAI_API_KEY"]), "base_url": custom_url(env)},
+    }
+
+
+def write_env(values: dict[str, str]) -> None:
+    """Ganti nilai di providers.env; baris lain tidak disentuh."""
+    lines = ENV_FILE.read_text(encoding="utf-8").splitlines() if ENV_FILE.is_file() else []
+    for name, value in values.items():
+        found = False
+        for i, line in enumerate(lines):
+            m = re.match(rf"\s*(?:export\s+)?{name}=", line)
+            if m:
+                lines[i], found = f'{m.group()}"{value}"', True
+        if not found:
+            lines.append(f'export {name}="{value}"')
+    ENV_FILE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = ENV_FILE.with_name(f"{ENV_FILE.name}.{secrets.token_hex(4)}")
+    try:
+        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+        os.replace(tmp, ENV_FILE)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def save_provider(body: dict) -> tuple[int, dict]:
+    def refuse(text: str) -> tuple[int, dict]:
+        return 400, {"ok": False, "error": text}
+
+    name = KEY_NAMES.get(str(body.get("provider")))
+    if not name:
+        return refuse("Penyedia ini tidak memakai kunci")
+    values, env = {}, load_env()
+    if "key" in body:
+        if not isinstance(body["key"], str) or not KEY_RE.fullmatch(body["key"]):
+            return refuse("Kunci tidak dikenali. Salin ulang seluruhnya, tanpa spasi")
+        values[name] = body["key"]
+    if body["provider"] == "custom" and "base_url" in body:
+        url = body["base_url"]
+        if not isinstance(url, str) or not URL_RE.fullmatch(url):
+            return refuse("Alamat harus diawali https:// (http:// hanya untuk laptop ini)")
+        url = url.rstrip("/")
+        moved = urllib.parse.urlsplit(url)[:2] != urllib.parse.urlsplit(env["CUSTOM_OPENAI_BASE_URL"])[:2]
+        if moved and env[name] and "key" not in body:
+            return refuse("Alamatnya berganti, jadi isi juga kunci untuk alamat baru itu")
+        values["CUSTOM_OPENAI_BASE_URL"] = url
+    if not values:
+        return refuse("Tidak ada yang diisi")
+    write_env(values)
+    return 200, {"ok": True, **provider_status()}
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """urllib ikut mengirim kunci ke alamat pengalihan, jadi pengalihan ditolak."""
+
+    def redirect_request(self, *args):
+        return None
+
+
+def http_get_json(url: str, headers: dict[str, str]) -> dict:
+    req = urllib.request.Request(url, headers=headers)
+    with urllib.request.build_opener(NoRedirect).open(req, timeout=15) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def list_models(body: dict) -> tuple[int, dict]:
+    provider, env = str(body.get("provider")), load_env()
+    key = env.get(KEY_NAMES.get(provider, ""), "")
+    url = OPENROUTER_URL if provider == "openrouter" else custom_url(env)
+    if not key or not url:
+        return 400, {"ok": False, "error": "Simpan kuncinya dulu"}
+    auth = {"Authorization": f"Bearer {key}"}
+    try:
+        if provider == "openrouter":  # daftar modelnya terbuka untuk umum, jadi kuncinya diperiksa di sini
+            http_get_json(f"{url}/key", auth)
+        data = http_get_json(f"{url}/models", auth).get("data") or []
+    except urllib.error.HTTPError as e:
+        if e.code in (400, 401, 403):
+            return 502, {"ok": False, "error": "Kunci ditolak oleh penyedia"}
+        return 502, {"ok": False, "error": f"Daftar model tidak tersedia (HTTP {e.code}). Ketik nama modelnya sendiri"}
+    except (OSError, ValueError, AttributeError):
+        return 502, {"ok": False, "error": "Penyedia tidak bisa dihubungi"}
+    # Tanpa keterangan kemampuan, modelnya tetap ditampilkan.
+    names = [m["id"] for m in data if isinstance(m, dict) and isinstance(m.get("id"), str)
+             and "tools" in (m.get("supported_parameters", ["tools"]) or [])]
+    return 200, {"ok": True, "models": sorted(names, key=lambda n: (not n.endswith(":free"), n))}
+
+
 def run_short(cmd: list[str], timeout: int = 8, cwd: str | None = None) -> str:
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, cwd=cwd)
@@ -516,6 +625,7 @@ def run_short(cmd: list[str], timeout: int = 8, cwd: str | None = None) -> str:
 
 PLUGIN_TOOL_HANDLERS: list = []
 PLUGIN_POST_ROUTES: dict = {}
+PLUGIN_TURNS: list[tuple[Callable[[dict], None], Callable[[], dict]]] = []  # dipanggil di awal dan akhir tiap permintaan pengguna
 PLUGIN_KEYWORD_GROUPS: list[tuple[tuple[str, ...], list[str], bool]] = []
 PLUGIN_PROMPT_BLOCKS: list[str] = []
 
@@ -806,6 +916,8 @@ def exec_tool(name: str, args: dict, confirm: Callable[[str], bool] | None = Non
         if target.startswith(("http://", "https://")) or target.startswith(("~", "/")):
             real = os.path.expanduser(target) if target.startswith("~") else target
             subprocess.Popen(["xdg-open", real], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if real.startswith("http"):
+                return f"{real} dibuka di browser pengguna. Kamu tidak bisa melihat isinya; untuk membaca atau mengoperasikannya, pakai browser_open."
             return f"Membuka {real}..."
         allowed_apps = {
             "kitty": ["kitty"], "code": ["code"], "code-oss": ["code"], "vscode": ["code"],
@@ -1005,23 +1117,98 @@ def http_post_json(url: str, payload: dict, headers: dict[str, str], timeout: in
         return json.loads(resp.read().decode("utf-8"))
 
 
+RETRY_WAITS = (2, 5, 10)  # detik; server yang penuh biasanya longgar lagi sebentar kemudian
+SILENCE = 90
+PATIENCE = 45  # setelah selama ini, kegagalan berikutnya langsung dilaporkan
+
+
+def explain_error(code: int, body: str, url: str, model: str) -> str:
+    """Kesalahan penyedia dalam kalimat biasa."""
+    change = "Ganti model lewat tombol gerigi, atau coba lagi nanti."
+    if "googleapis.com" in url and "lite" not in model:
+        change = "Pilih model yang lebih ringan lewat tombol gerigi, misalnya models/gemini-flash-lite-latest."
+    if code == 0:
+        return f"{model} tidak menjawab selama {SILENCE} detik. {change}"
+    if code == 429:
+        return f"Batas pemakaian {model} tercapai. {change}"
+    if code >= 500:
+        return f"Server {model} sedang penuh atau bermasalah (HTTP {code}). Kuncimu tidak salah. {change}"
+    if code in (401, 403):
+        return "Kunci API ditolak oleh penyedia. Periksa lewat tombol gerigi."
+    if code == 402:
+        return f"Saldo di penyedia ini tidak cukup untuk {model}."
+    if code == 404:
+        return f"Model {model} tidak ditemukan. Pilih yang lain lewat tombol gerigi."
+    try:
+        data = json.loads(body)
+        reason = (data[0] if isinstance(data, list) else data)["error"]["message"]
+    except (ValueError, LookupError, TypeError):
+        reason = body
+    return f"Penyedia menolak permintaan (HTTP {code}): {str(reason)[:240]}"
+
+
+def ask_provider(url: str, payload: dict, headers: dict[str, str], say: Callable[[str], None]) -> dict:
+    """Tanya penyedia luar; saat servernya penuh, tunggu lalu coba lagi."""
+    model, start = str(payload.get("model")), time.monotonic()
+    for attempt, wait in enumerate((*RETRY_WAITS, None), 1):
+        try:
+            return http_post_json(url, payload, headers, timeout=SILENCE)
+        except urllib.error.HTTPError as e:
+            if wait is None or e.code not in (429, 500, 502, 503, 504) or time.monotonic() - start > PATIENCE:
+                raise RuntimeError(explain_error(e.code, e.read().decode("utf-8", errors="ignore"), url, model)) from None
+        except OSError as e:
+            if isinstance(e, TimeoutError) or isinstance(getattr(e, "reason", None), TimeoutError):
+                raise RuntimeError(explain_error(0, "", url, model)) from None
+            raise RuntimeError("Penyedia tidak bisa dihubungi. Periksa internet atau alamatnya.") from None
+        say(f"Server AI penuh, mencoba lagi ({attempt + 1}/{len(RETRY_WAITS) + 1})...")
+        time.sleep(wait)
+    raise AssertionError("tidak tercapai")
+
+
 TOOL_BY_NAME = {t["function"]["name"]: t for t in TOOLS}
+MORE_TOOLS = {"type": "function", "function": {
+    "name": "more_tools",
+    "description": "Aktifkan tool lain yang kamu perlukan tetapi belum ada di daftarmu. Namanya ada di instruksi sistem.",
+    "parameters": {"type": "object", "properties": {"names": {"type": "array", "items": {"type": "string"}}}, "required": ["names"]}}}
+
+
+MODE_NOTES = {
+    "tools": "\n\nMode Tools: `desktop_*` tidak tersedia. Kalau pengguna meminta kursor, keyboard, atau tombol di aplikasi dioperasikan, "
+             "minta dia memilih Kendali di atas obrolan ini.",
+    "kendali": "\n\nMode Kendali: pengguna ingin melihat pekerjaannya dilakukan di layar. Pakai `desktop_*`, dan `browser_*` untuk situs. "
+               "Tool lain tidak tersedia; untuk itu minta pengguna memilih Tools di atas obrolan ini."}
+
+
+def allowed(name: str, mode: str) -> bool:
+    """Kursor dan keyboard hanya bergerak di mode Kendali, yang dipilih pengguna sendiri."""
+    if mode == "kendali":
+        return name.startswith(("desktop_", "browser_"))
+    return mode == "tools" and not name.startswith("desktop_")
+
+
+def control_tools(user_text: str, provider: str) -> list[dict]:
+    """Alat mode Kendali. Browser ikut kalau situs disebut; model lokal hanya kuat memegang delapan alat."""
+    low = user_text.lower()
+    browser = [n for words, names, _ in PLUGIN_KEYWORD_GROUPS if any(w in low for w in words) for n in names if n.startswith("browser_")]
+    desktop = [n for n in TOOL_BY_NAME if n.startswith("desktop_")]
+    names = desktop + browser
+    if provider == "ollama":
+        names = [*browser[:7], "desktop_open"] if browser else [*desktop[:7], "browser_open"]
+    return ([] if provider == "ollama" else [MORE_TOOLS]) + [TOOL_BY_NAME[n] for n in names if n in TOOL_BY_NAME]
 
 
 def select_active_tools(user_text: str, provider: str) -> list[dict]:
-    """Keep Ollama tool payloads compact so 7B fits comfortably inside 4096 ctx with zero truncation."""
-    if provider != "ollama":
-        return TOOLS
-
+    """Hanya alat yang berkaitan: alat ikut terkirim di setiap permintaan. Penyedia luar bisa meminta sisanya lewat more_tools."""
+    local = provider == "ollama"
     low = (user_text or "").lower()
 
     # Meta/help questions about tools: answer directly from system prompt catalog (fast streaming!)
-    if re.search(r"\b(tools?|alat|fitur|kemampuan)\b", low) and re.search(
+    if local and re.search(r"\b(tools?|alat|fitur|kemampuan)\b", low) and re.search(
         r"\b(list|daftar|apa saja|yang dapat|yang bisa|jelaskan|kegunaan|fungsi|cara|bagaimana|pakai|menggunakan|integrasi|beritau|beritahu|sebutkan)\b",
         low,
     ):
         return []
-    if any(p in low for p in ("bisa ngapain", "bisa apa saja", "kemampuanmu", "fiturmu")):
+    if local and any(p in low for p in ("bisa ngapain", "bisa apa saja", "kemampuanmu", "fiturmu")):
         return []
 
     chosen: list[str] = []
@@ -1064,7 +1251,7 @@ def select_active_tools(user_text: str, provider: str) -> list[dict]:
                 add(tnames[0])
         add("list_directory", "get_system_info", "find_package_or_binary", "save_memory", "open_app_or_url", "run_command")
 
-    return [TOOL_BY_NAME[n] for n in chosen[:8]]
+    return [TOOL_BY_NAME[n] for n in chosen[:8]] if local else [MORE_TOOLS, *(TOOL_BY_NAME[n] for n in chosen)]
 
 
 def get_ollama_models(ollama_url: str) -> list[str]:
@@ -1219,10 +1406,12 @@ def read_clipboard_image() -> dict:
     return {"ok": False, "has_image": False}
 
 
-def build_sys_prompt(has_image: bool = False) -> str:
+def build_sys_prompt(has_image: bool = False, mode: str = "tools") -> str:
     plugin_block = ("\n" + "\n".join(PLUGIN_PROMPT_BLOCKS)) if PLUGIN_PROMPT_BLOCKS else ""
-    base = (
-        "Kamu adalah Chino AI, asisten desktop pribadi yang ramah, ringkas, dan akurat di Arch Linux (KDE Plasma 6). "
+    who = "Kamu adalah Chino AI, asisten desktop pribadi yang ramah, ringkas, dan akurat di Arch Linux (KDE Plasma 6). "
+    # Alat yang tidak ada di mode Kendali tidak boleh disebut: model lokal tetap memanggilnya, lalu menyerah saat ditolak.
+    base = f"{who}Kamu mengoperasikan layar pengguna dengan alat berikut:{plugin_block}\nJawab ringkas dalam bahasa pengguna." if mode == "kendali" else (
+        f"{who}"
         f"Kamu memiliki {len(TOOLS)} tools nyata:{plugin_block}\n"
         "- Memori: `save_memory`, `list_memories`, `delete_memory`.\n"
         "- File & Kode: `list_directory`, `read_file`, `write_file`, `search_files`, `search_text_in_files`.\n"
@@ -1244,10 +1433,10 @@ def resolve_endpoint(provider: str, env: dict[str, str]):
         return f"{env['OLLAMA_BASE_URL']}/api/chat", {}, None
     if provider == "openrouter":
         if not env["OPENROUTER_API_KEY"]:
-            return None, None, "OPENROUTER_API_KEY masih kosong. Isi di ~/.config/ai-agents/providers.env"
-        return "https://openrouter.ai/api/v1/chat/completions", {"Authorization": f"Bearer {env['OPENROUTER_API_KEY']}"}, None
+            return None, None, "Kunci OpenRouter belum diisi. Klik tombol gerigi di widget Chino AI."
+        return f"{OPENROUTER_URL}/chat/completions", {"Authorization": f"Bearer {env['OPENROUTER_API_KEY']}"}, None
     if not env["CUSTOM_OPENAI_BASE_URL"] or not env["CUSTOM_OPENAI_API_KEY"] or "example.com" in env["CUSTOM_OPENAI_BASE_URL"]:
-        return None, None, "Atur CUSTOM_OPENAI_BASE_URL & CUSTOM_OPENAI_API_KEY di ~/.config/ai-agents/providers.env"
+        return None, None, "Alamat atau kunci penyedia belum diisi. Klik tombol gerigi di widget Chino AI."
     return f"{env['CUSTOM_OPENAI_BASE_URL']}/chat/completions", {"Authorization": f"Bearer {env['CUSTOM_OPENAI_API_KEY']}"}, None
 
 
@@ -1267,11 +1456,36 @@ def inject_image_into_last_user(messages: list[dict], provider: str, image_b64: 
     return out
 
 
+def tool_rounds(made: list[str]):
+    """Giliran memakai alat. Hanya pekerjaan di browser dan desktop yang boleh lebih dari MAX_TOOL_ROUNDS."""
+    for n in range(BROWSER_ROUNDS):
+        if n >= MAX_TOOL_ROUNDS and not any(m.startswith(("browser_", "desktop_")) for m in made[-MAX_TOOL_ROUNDS:]):
+            return
+        yield n
+
+
+def forget_old_pages(messages: list[dict]) -> None:
+    """Hanya halaman terbaru beserta lanjutannya yang disimpan, supaya percakapan tidak membengkak."""
+    pages = [m for m in messages if m.get("role") != "system" and any(mark in str(m.get("content") or "") for mark in (PAGE_MARK, PART_MARK))]
+    latest = max((i for i, m in enumerate(pages) if PAGE_MARK in m["content"]), default=0)
+    for old in pages[:latest]:
+        old["content"] = re.split(f"{PAGE_MARK}|{PART_MARK}", old["content"])[0] + "(isi halaman lama dihapus; baca lagi bila perlu)"
+
+
+def recent(messages: list[dict]) -> list[dict]:
+    """Percakapan lama ikut dikirim di setiap permintaan, jadi hanya yang terbaru, dan yang agak lama dipendekkan."""
+    kept = messages[-CLOUD_HISTORY:]
+    while len(kept) > 1 and kept[0].get("role") != "user":
+        kept = kept[1:]
+    return [{**m, "content": m["content"][:1000] + "…"} if i < len(kept) - 3 and isinstance(m.get("content"), str) and len(m["content"]) > 1000 else m
+            for i, m in enumerate(kept)]
+
+
 def stream_ndjson(write_event, req_body: dict, confirm: Callable[[str], bool] | None = None) -> None:
     env = load_env()
     provider = str(req_body.get("provider") or "ollama")
     model = str(req_body.get("model") or "gemma4:e4b")
-    use_tools = bool(req_body.get("use_tools", True))
+    mode = str(req_body.get("mode") or ("tools" if req_body.get("use_tools", True) else "obrolan"))
     image_b64 = str(req_body.get("image_b64") or "").strip()
     image_mime = str(req_body.get("image_mime") or "image/png").strip() or "image/png"
     user_messages = list(req_body.get("messages") or [])
@@ -1291,24 +1505,36 @@ def stream_ndjson(write_event, req_body: dict, confirm: Callable[[str], bool] | 
         elif not vision_candidates and not any(v in model.lower() for v in ("gemma4", "gemma3", "llava", "vl", "vision", "minicpm")):
             write_event({"type": "error", "error": "Belum ada model vision lokal di Ollama. Jalankan: `ollama pull gemma3:4b` (atau switch provider ke OpenRouter)."})
             return
-        use_tools = False  # Vision turn: answer directly from screenshot
+        mode = "obrolan"  # Vision turn: answer directly from screenshot
 
     # Keep recent chat history compact on Ollama to prevent 4096 ctx truncation
     if provider == "ollama" and len(user_messages) > 6:
         user_messages = user_messages[-6:]
+    elif provider != "ollama":
+        user_messages = recent(user_messages)
 
-    last_user_text = str(user_messages[-1].get("content") or "") if user_messages else ""
-    active_tools = select_active_tools(last_user_text, provider) if use_tools else []
-    effective_use_tools = bool(use_tools and active_tools)
+    # "lanjutkan" tidak menyebut alat apa pun, jadi pertanyaan sebelumnya ikut dilihat.
+    asked = [str(m.get("content") or "") for m in user_messages if m.get("role") == "user"]
+    wanted_for = "\n".join(asked[-1:] if provider == "ollama" else asked[-3:])
+    active_tools = {"kendali": control_tools, "tools": select_active_tools}.get(mode, lambda *_: [])(wanted_for, provider)
+    effective_use_tools = bool(active_tools)
 
-    messages = [{"role": "system", "content": build_sys_prompt(has_image=bool(image_b64))}] + user_messages
+    messages = [{"role": "system", "content": build_sys_prompt(has_image=bool(image_b64), mode=mode) + MODE_NOTES.get(mode, "")}] + user_messages
     if image_b64:
         messages = inject_image_into_last_user(messages, provider, image_b64, image_mime)
 
+    for begin, _ in PLUGIN_TURNS:
+        begin({"provider": provider, "model": model})
     tool_calls_made: list[str] = []
     final_reply = ""
+    usage = {"requests": 0, "input": 0, "output": 0}
 
-    for _round in range(MAX_TOOL_ROUNDS):
+    def retrying(text: str) -> None:
+        usage["requests"] += 1
+        write_event({"type": "status", "text": text})
+
+    for _round in tool_rounds(tool_calls_made):
+        forget_old_pages(messages)
         if provider == "ollama" and not effective_use_tools:
             payload = {"model": model, "messages": messages, "stream": True}
             data = json.dumps(payload).encode("utf-8")
@@ -1331,7 +1557,16 @@ def stream_ndjson(write_event, req_body: dict, confirm: Callable[[str], bool] | 
         payload = {"model": model, "messages": messages, "stream": False}
         if effective_use_tools:
             payload["tools"] = active_tools
-        res = http_post_json(url, payload, headers)
+            if provider == "ollama" and any(t["function"]["name"].startswith(("browser_", "desktop_")) for t in active_tools):
+                payload["options"] = {"num_ctx": 16384}  # bawaannya 4096, tidak cukup untuk satu halaman web atau jendela
+        if provider == "ollama":
+            res = http_post_json(url, payload, headers)
+        else:
+            res = ask_provider(url, payload, headers, retrying)
+            spent = res.get("usage") or {}
+            usage["requests"] += 1
+            usage["input"] += int(spent.get("prompt_tokens") or 0)
+            usage["output"] += int(spent.get("completion_tokens") or 0)
 
         msg = (res.get("message") or {}) if provider == "ollama" else ((res.get("choices") or [{}])[0].get("message", {}))
         raw_calls = msg.get("tool_calls") or []
@@ -1370,7 +1605,18 @@ def stream_ndjson(write_event, req_body: dict, confirm: Callable[[str], bool] | 
             tool_calls_made.append(badge)
             write_event({"type": "tool", "name": badge})
 
-            result = exec_tool(tname, targs, confirm)
+            if tname == "more_tools":
+                wanted = [str(n) for n in targs.get("names") or []]
+                usable = [n for n in TOOL_BY_NAME if allowed(n, mode)]
+                active_tools += [TOOL_BY_NAME[n] for n in wanted if n in usable and TOOL_BY_NAME[n] not in active_tools]
+                unknown = [n for n in wanted if n not in usable]
+                result = "Sudah aktif." + (f" Tidak ada di mode ini: {', '.join(unknown)}. Yang ada: {', '.join(usable)}." if unknown else "")
+            elif mode == "kendali" and tname == "open_app_or_url":
+                result = "Di mode ini aplikasi dibuka dengan desktop_open, dan situs dengan browser_open. Panggil salah satunya sekarang."
+            elif not allowed(tname, mode):
+                result = f"{tname} tidak tersedia di mode ini. Minta pengguna memilih {'Tools' if mode == 'kendali' else 'Kendali'} di atas obrolan."
+            else:
+                result = exec_tool(tname, targs, confirm)
             if provider == "ollama" and parsed_from_text:
                 messages.append({
                     "role": "user",
@@ -1395,12 +1641,17 @@ def stream_ndjson(write_event, req_body: dict, confirm: Callable[[str], bool] | 
     hist.append({"role": "assistant", "content": final_reply, "toolsUsed": "  ·  ".join(tool_calls_made)})
     save_history(hist)
 
+    extra = {}
+    for _, end in PLUGIN_TURNS:
+        extra.update(end())
     write_event({
+        **extra,
         "type": "done",
         "reply": final_reply,
         "tool_calls_made": tool_calls_made,
         "model": model,
         "provider": provider,
+        "usage": usage,
     })
 
 
@@ -1439,6 +1690,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(200, {"messages": load_history()})
         if self.path == "/memories":
             return self.send_json(200, {"memories": load_memories()})
+        if self.path == "/provider":
+            return self.send_json(200, provider_status())
         return self.send_json(404, {"error": "not found"})
 
     def do_DELETE(self):
@@ -1461,6 +1714,12 @@ class Handler(BaseHTTPRequestHandler):
 
         if self.path == "/ollama/start":
             return self.send_json(200, ensure_ollama(load_env()["OLLAMA_BASE_URL"]))
+
+        if self.path == "/provider":
+            return self.send_json(*save_provider(req_body))
+
+        if self.path == "/models":
+            return self.send_json(*list_models(req_body))
 
         if self.path == "/screenshot":
             mode = str(req_body.get("mode") or "fullscreen")
@@ -1560,6 +1819,8 @@ def load_plugins() -> None:
 
     ctx = {
         "load_env": load_env,
+        "ask_provider": ask_provider,
+        "add_turn_hook": lambda begin, end: PLUGIN_TURNS.append((begin, end)),
         "resolve_endpoint": resolve_endpoint,
         "http_post_json": http_post_json,
         "add_tools": add_tools,

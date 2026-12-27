@@ -132,7 +132,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "app_name_pomodoro": "Rabbit House Timer",
         "app_name_mpris": "Rabbit House Audio",
         "app_name_dev": "Chino Workstation",
-        "idle_details": "Chino Workstation",
+        "idle_details": "Ngopi di Rabbit House",
         "idle_state": "Arch Linux · KDE Plasma",
         "asset_mode": "auto",  # auto | external | github_raw | discord_portal
         "github_raw_base": "https://raw.githubusercontent.com/GorudenTaiga/KDE-Chino/main/assets/rpc-icons",

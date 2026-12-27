@@ -1,0 +1,8 @@
+[Unit]
+Description=Catat ukuran folder hari ini
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/chino-ruang catat
+Nice=19
+IOSchedulingClass=idle

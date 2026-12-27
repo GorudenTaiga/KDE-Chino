@@ -73,7 +73,8 @@ Item {
 
             onClicked: {
                 if (!islandRoot) return
-                if (islandRoot.recording) islandRoot.stopRecording()
+                if (islandRoot.controlled) islandRoot.answerControl()
+                else if (islandRoot.recording) islandRoot.stopRecording()
                 else if (islandRoot.priorityMode === "ambient") islandRoot.activateAmbient()
                 else if (islandRoot.priorityMode === "install")
                     islandRoot.activateInstallTerminal()
@@ -86,7 +87,7 @@ Item {
     }
 
     FlowingRim {
-        visible: islandRoot && islandRoot.priorityMode !== "idle" && !islandRoot.recording  // cincin hanya saat ada kabar
+        visible: islandRoot && islandRoot.priorityMode !== "idle" && !islandRoot.recording && !islandRoot.controlled  // cincin hanya saat ada kabar
         anchors.centerIn: parent
         anchors.alignWhenCentered: false
         maxPillWidth: islandRoot ? islandRoot.maxWidth : 650
@@ -192,12 +193,22 @@ Item {
     }
 
     Rectangle {  // titik rekaman; diam, supaya tidak ikut membebani rekaman
-        visible: islandRoot && islandRoot.recording
+        visible: islandRoot && islandRoot.recording && !islandRoot.controlled
         opacity: islandRoot ? islandRoot.labelOpacity : 1
         width: 8; height: 8; radius: 4
         color: "#f38ba8"
         anchors.verticalCenter: parent.verticalCenter
         x: textDisplay.x - 13
+        z: 999
+    }
+
+    Rectangle {  // kotak "hentikan" selama AI mengendalikan browser
+        visible: islandRoot && islandRoot.controlled
+        opacity: islandRoot ? islandRoot.labelOpacity : 1
+        width: 10; height: 10; radius: 2
+        color: "#fab387"
+        anchors.verticalCenter: parent.verticalCenter
+        x: textDisplay.x - 16
         z: 999
     }
 

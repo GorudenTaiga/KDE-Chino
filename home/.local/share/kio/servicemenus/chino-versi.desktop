@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Service
+MimeType=application/octet-stream;inode/directory;
+X-KDE-Protocols=file
+X-KDE-RequiredNumberOfUrls=1
+X-KDE-Priority=TopLevel
+Actions=versi
+
+[Desktop Action versi]
+Name=Versi sebelumnya
+Icon=view-history
+Exec=@HOME@/.local/bin/chino-versi %f

@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Update aman.
+
+chino-update            berita Arch, titik kembali, lalu update
+chino-update lihat      hanya lihat update dan berita, tanpa mengubah apa pun
+chino-update kembali    pasang lagi versi sebelum update terakhir (bisa dari tty)
+chino-update periksa    periksa hasil update sesudah restart (dijalankan service)
+"""
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import chino_update as update  # noqa: E402
+
+
+def check() -> int:
+    if "--tunggu" in sys.argv:
+        time.sleep(45)  # service lain masih menyala sesudah masuk
+    broken = update.after()
+    if broken is None:
+        return 0
+    send = ["notify-send", "--app-name=Update aman"]
+    if not broken:
+        subprocess.run([*send, "--icon=emblem-ok", "--", "Update baik-baik saja", "Wi-Fi, suara, GPU, panel, dan service sama seperti sebelum update."])
+        return 0
+    r = subprocess.run([*send, "--icon=dialog-warning", "--urgency=critical", "--action=kembali=Kembali ke versi lama", "--action=biar=Biarkan", "--",
+                        "Ada yang rusak sesudah update", "\n".join(broken).replace("&", "&amp;").replace("<", "&lt;")], capture_output=True, text=True)
+    if r.stdout.strip() == "kembali":
+        subprocess.run(["systemd-run", "--user", "--quiet", "--collect", "kitty", "--hold", str(Path(__file__).resolve()), "kembali"])
+    return 0
+
+
+def main(args: list) -> int:
+    what = {(): update.start, ("lihat",): update.look, ("kembali",): update.back, ("periksa",): check}.get(tuple(a for a in args if a != "--tunggu"))
+    if not what:
+        print(__doc__, file=sys.stderr)
+        return 2
+    try:
+        return what()
+    except KeyboardInterrupt:
+        print("\nDibatalkan.")
+        return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

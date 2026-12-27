@@ -8,3 +8,4 @@ $HOME/.local/share/**/*Cache
 $HOME/.local/share/Trash
 node_modules
 __pycache__
+$HOME/.local/share/chino-versi

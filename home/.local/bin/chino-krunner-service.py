@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import subprocess
 import threading
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -14,6 +15,9 @@ import dbus.mainloop.glib
 import dbus.service
 from gi.repository import GLib
 
+import chino_hafal
+import chino_rawat
+import chino_umum
 from chino_bridge_auth import TOKEN_HEADER, load_or_create_token
 
 BUS_NAME = "local.chino.krunner"
@@ -48,11 +52,37 @@ RECORDING = {
 }
 
 
+AI_CONTROL = {
+    "berhenti": ("hentikan ai", "Hentikan AI", "Putuskan AI dari browser sekarang juga", "process-stop"),
+    "pilih": ("lanjutkan ai", "Lanjutkan atau akhiri AI", "Setelah AI dihentikan", "media-playback-start"),
+}
+
+
 def projects() -> list[str]:
     try:
         return sorted((p.name for p in PROJECTS.iterdir() if p.is_dir() and not p.name.startswith(".")), key=str.casefold)
     except OSError:
         return []
+
+
+def umum_projects(part: str) -> list:
+    """Proyek di partisi Umum. Selama tertutup, namanya dari ingatan terakhir."""
+    known, root = chino_umum.names(), chino_umum.mounted()
+    names = [n for n in known if part in n.lower()]
+    # Menghitung perubahan puluhan repo sekaligus terlalu berat; cukup saat pencariannya sudah sempit.
+    counts = chino_umum.changes([root / "Projects" / n for n in names]) if root and len(names) <= 8 else {}
+    found = []
+    for name in names:
+        group = str(Path("Umum", name).parent)
+        count = counts.get(str(root / "Projects" / name)) if root else None
+        state = "Umum akan dibuka dulu" if not root else "" if count is None else f"{count} perubahan belum di-commit" if count else "bersih"
+        found.append((f"proyek:Umum/{name}", f"Buka proyek {Path(name).name}", "folder-development", 100,
+                      0.96 if Path(name).name.lower().startswith(part) else 0.9,
+                      {"subtext": " · ".join(filter(None, (group, state))), "category": "Proyek"}))
+    if not found and not root and chino_umum.DEVICE.exists():
+        found.append(("umum:buka", "Buka Umum untuk mencari proyek di sana", "drive-harddisk", 100, 0.95,
+                      {"subtext": "Daftar proyeknya diingat setelah itu", "category": "Proyek"}))
+    return found
 
 
 def ask_chino_async(question: str, use_tools: bool = True) -> None:
@@ -82,6 +112,38 @@ def ask_chino_async(question: str, use_tools: bool = True) -> None:
             subprocess.Popen(["notify-send", "-a", "Chino AI", "Chino AI Error", str(e)[:180]])
 
     threading.Thread(target=worker, daemon=True).start()
+
+
+def play_memo(name: str, values: list[str]) -> None:
+    """Hafalannya dijalankan bridge, supaya hanya ada satu yang memegang kursor."""
+    def worker() -> None:
+        try:
+            req = urllib.request.Request(AGENT_CHAT_URL.replace("/chat", "/hafal/jalan"), data=json.dumps({"nama": name, "isi": values}).encode(),
+                                         headers={"Content-Type": "application/json", TOKEN_HEADER: load_or_create_token()}, method="POST")
+            urllib.request.urlopen(req, timeout=10).close()
+            return
+        except urllib.error.HTTPError as problem:
+            why = json.loads(problem.read() or b"{}").get("error") or str(problem)
+        except (OSError, ValueError):
+            why = "Layanan Chino AI tidak menjawab."
+        subprocess.Popen(["notify-send", "-a", "Chino Hafal", "-i", "dialog-warning", "--", f"{name} tidak dijalankan", why])
+
+    threading.Thread(target=worker, daemon=True).start()
+
+
+def memos(query: str) -> list:
+    """Hafalan yang cocok, atau yang akan dilupakan."""
+    if query.lower().startswith("lupakan "):
+        part = chino_hafal.key(query[8:])
+        return [(f"lupakan:{m['nama']}", f"Lupakan {m['nama']}", "edit-delete", 100, 0.98, {"subtext": "Hapus hafalan ini", "category": "Chino Hafal"})
+                for m in chino_hafal.load() if len(part) >= 3 and chino_hafal.key(m["nama"]).startswith(part)]
+    found = []
+    for memo, values in chino_hafal.match(query):
+        labels = " | ".join(s["label"] for s in memo["ubah"])
+        about = f"{len(memo['langkah'])} langkah, tanpa AI" + (f" · ganti isinya: {memo['nama']}: {labels}" if labels and not values else "")
+        found.append((f"hafal:{json.dumps([memo['nama'], values], ensure_ascii=False)}", f"Jalankan {memo['nama']}" + (f": {', '.join(values)}" if values else ""),
+                      "media-playback-start", 100, 0.98, {"subtext": about, "category": "Chino Hafal"}))
+    return found
 
 
 class ChinoFallbackRunner(dbus.service.Object):
@@ -119,6 +181,14 @@ class ChinoFallbackRunner(dbus.service.Object):
             if low == "rekam" or low == words:
                 results.append((f"rekam:{command}", label, "media-record", 100, 0.96, {"subtext": sub, "category": "Rekam Layar"}))
 
+        for command, (words, label, sub, icon) in AI_CONTROL.items():
+            if low in (words, words.split()[0]):
+                results.append((f"kontrol:{command}", label, icon, 100, 0.99, {"subtext": sub, "category": "Chino Control"}))
+
+        results += memos(q)
+        if care := chino_rawat.matches(q):
+            return results + care
+
         if low.split()[0] == "koleksi":
             words = q[len("koleksi"):].strip()
             return results + [(f"koleksi:{words}", f"Cari \"{words}\" di koleksi" if words else "Buka koleksi gambar", "folder-pictures", 100, 0.96,
@@ -128,6 +198,7 @@ class ChinoFallbackRunner(dbus.service.Object):
             part = low[len("proyek"):].strip()
             found = [(f"proyek:{name}", f"Buka proyek {name}", "folder-development", 100, 0.96,
                       {"subtext": "Editor, terminal, dan container-nya", "category": "Proyek"}) for name in projects() if part in name.lower()]
+            found += umum_projects(part)
             if found:
                 return results + found
 
@@ -248,12 +319,28 @@ class ChinoFallbackRunner(dbus.service.Object):
             subprocess.Popen(["notify-send", "-a", "Chino AI", "Meringkas Clipboard…", f"{len(clip)} karakter"])
             ask_chino_async(prompt, use_tools=False)  # isi clipboard bukan perintah pengguna
             return
+        if match_id.startswith("hafal:"):
+            play_memo(*json.loads(match_id[6:]))
+            return
+        if match_id.startswith("rawat:"):
+            chino_rawat.run(match_id)
+            return
+        if match_id.startswith("lupakan:"):
+            chino_hafal.forget(match_id[8:])
+            return
         if match_id.startswith("proyek:"):
             subprocess.Popen([str(Path.home() / ".local/bin/chino-proyek"), "open", match_id[7:]])
+            return
+        if match_id == "umum:buka":
+            subprocess.Popen([str(Path.home() / ".local/bin/chino-proyek"), "umum"])
             return
         if match_id.startswith("koleksi:"):
             subprocess.Popen(["systemd-run", "--user", "--quiet", "--collect", "--slice=app.slice", str(Path.home() / ".local/bin/chino-koleksi"),
                               "buka", *([match_id[8:]] if match_id[8:] else [])])
+            return
+        if match_id.startswith("kontrol:"):
+            if match_id[8:] in AI_CONTROL:
+                subprocess.Popen([str(Path.home() / ".local/bin/chino-kontrol"), match_id[8:]])
             return
         if match_id.startswith("rekam:"):
             if match_id[6:] in RECORDING:

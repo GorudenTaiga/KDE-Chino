@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Chino Control
+Comment=Nama yang tampil di kotak izin KDE saat AI minta mengendalikan kursor dan keyboard
+Exec=@HOME@/.local/bin/chino-kontrol pilih
+Icon=input-mouse
+Terminal=false
+NoDisplay=true
+Type=Application

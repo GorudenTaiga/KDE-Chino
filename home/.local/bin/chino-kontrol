@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Kontrol browser dan desktop oleh AI, dengan izin dan tombol hentikan.
+
+  chino-kontrol mcp                  dijalankan oleh aplikasi AI (Claude, Gemini, dan lainnya)
+  chino-kontrol berhenti             putuskan AI dari browser, kursor, dan keyboard sekarang juga
+  chino-kontrol pilih                tanya: lanjutkan atau akhiri
+  chino-kontrol lanjut | akhiri      jawab langsung
+  chino-kontrol browser ai | saya    browser terpisah untuk AI (bawaan), atau Chromium yang sedang dipakai
+  chino-kontrol catatan              tindakan AI yang terakhir
+  chino-kontrol siapkan              pasang MCP Google
+"""
+import json
+import queue
+import subprocess
+import sys
+import threading
+from pathlib import Path
+
+import chino_kontrol as kontrol
+
+
+def serve() -> int:
+    """Server MCP lewat stdin dan stdout."""
+    gate, work, dropped, leaving = kontrol.Gate(), queue.Queue(), set(), threading.Event()
+    speaking = threading.Lock()
+
+    def say(number, **answer) -> None:
+        with speaking:
+            try:
+                print(json.dumps({"jsonrpc": "2.0", "id": number, **answer}, ensure_ascii=False), flush=True)
+            except BrokenPipeError:
+                leaving.set()
+
+    def worker() -> None:
+        while (item := work.get()) is not None:
+            number, params = item
+            args = params.get("arguments") or {}
+            result = gate.call(str(params.get("name")), args if isinstance(args, dict) else {"?": 0}, lambda: number in dropped or leaving.is_set())
+            if number not in dropped and not leaving.is_set():
+                say(number, result=result)
+
+    hand = threading.Thread(target=worker, daemon=True)
+    hand.start()
+    try:
+        for line in sys.stdin:
+            try:
+                message = json.loads(line)
+                method, number, params = message.get("method"), message.get("id"), message.get("params") or {}
+            except (ValueError, AttributeError):
+                continue
+            if method == "notifications/cancelled":
+                dropped.add(params.get("requestId"))
+            elif number is None or method is None:
+                continue
+            elif method == "initialize":
+                name = "".join(c for c in str((params.get("clientInfo") or {}).get("name") or "AI") if c.isprintable())
+                gate.ai = name[:40].strip() or "AI"
+                say(number, result={"protocolVersion": params.get("protocolVersion") or "2025-06-18", "capabilities": {"tools": {}},
+                                    "serverInfo": {"name": "chino-kontrol", "version": "1"}, "instructions": kontrol.NOTE})
+            elif method == "ping":
+                say(number, result={})
+            elif method == "tools/list":
+                say(number, result={"tools": kontrol.schemas()})
+            elif method == "tools/call":
+                work.put((number, params))
+            else:
+                say(number, error={"code": -32601, "message": f"{method} tidak ada"})
+    except KeyboardInterrupt:
+        pass
+    finally:
+        leaving.set()
+        work.put(None)
+        hand.join(5)
+        gate.close()
+    return 0
+
+
+def choose() -> int:
+    if not kontrol.read(kontrol.STOPPED).get("jeda"):
+        return 0
+    answer = subprocess.run(["notify-send", "--app-name=Chino Control", "--icon=media-playback-pause", "--urgency=critical", "--action=lanjut=Lanjutkan",
+                             "--action=akhiri=Akhiri sesi AI", "--", "AI dihentikan", "Browser tetap terbuka dan bisa kamu pakai. AI tidak bisa menyentuhnya sampai kamu memilih."],
+                            stdout=subprocess.PIPE, text=True).stdout.strip()
+    if answer in ("lanjut", "akhiri") and kontrol.read(kontrol.STOPPED).get("jeda"):
+        kontrol.resume(finish=answer == "akhiri")
+    return 0
+
+
+def main() -> int:
+    match sys.argv[1:]:
+        case ["mcp"]:
+            return serve()
+        case ["berhenti"]:
+            kontrol.stop()
+            subprocess.Popen([str(Path(__file__).resolve()), "pilih"], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        case ["pilih"]:
+            return choose()
+        case ["lanjut" | "akhiri" as answer]:
+            kontrol.resume(finish=answer == "akhiri")
+        case ["browser", "ai" | "saya" as which]:
+            kontrol.choose(which)
+        case ["catatan"]:
+            for line in (kontrol.HISTORY.read_text().splitlines() if kontrol.HISTORY.exists() else [])[-30:]:
+                row = json.loads(line)
+                print(f"{row['waktu']}  {row['ai']:<14.14}  {row['putusan']:<18}  {row['aksi']}" + (f"  ({row['situs']})" if row["situs"] else ""))
+        case ["siapkan"]:
+            print("MCP Google terpasang." if kontrol.prepare() else "Sudah siap.")
+        case _:
+            print(__doc__, file=sys.stderr)
+            return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

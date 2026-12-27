@@ -19,6 +19,13 @@ function formatMediaText(text) {
     return cleanText.toUpperCase()
 }
 
+// AI yang sedang mengendalikan browser (chino-kontrol)
+function controlText(control) {
+    if (control.keadaan === "dijeda") return "AI dihentikan"
+    if (control.keadaan === "menunggu") return control.ai + " menunggu izinmu"
+    return control.ai + (control.aksi ? " · " + control.aksi : " memakai browser")
+}
+
 function recordText(seconds) {
     function two(n) { return (n < 10 ? "0" : "") + n }
     var hours = Math.floor(seconds / 3600)

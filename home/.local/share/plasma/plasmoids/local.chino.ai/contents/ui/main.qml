@@ -20,9 +20,8 @@ PlasmoidItem {
     ]
     readonly property int safeAvatarIdx: ((Number(Plasmoid.configuration.avatarIndex || 0) % avatarChoices.length) + avatarChoices.length) % avatarChoices.length
     readonly property string avatarPath: avatarChoices[safeAvatarIdx].path
-    property string bridgeUrl: "http://127.0.0.1:18789"
 
-    property string activeProvider: Plasmoid.configuration.provider || "ollama"
+    readonly property string activeProvider: Plasmoid.configuration.provider || "ollama"
     readonly property color bgColor: Plasmoid.configuration.bgColor || "#ee1e1e2e"
     readonly property color surfaceColor: Plasmoid.configuration.surfaceColor || "#313244"
     readonly property color inputBgColor: Plasmoid.configuration.inputBgColor || "#313244"
@@ -32,8 +31,18 @@ PlasmoidItem {
     readonly property color subtextColor: Plasmoid.configuration.subtextColor || "#a6adc8"
     readonly property color userBubbleTextColor: Plasmoid.configuration.userBubbleTextColor || "#11111b"
     property var ollamaModels: ["gemma4:e4b"]
-    property string selectedModel: Plasmoid.configuration.ollamaModel || "gemma4:e4b"
-    property bool useTools: true
+    readonly property string selectedModel: {
+        if (activeProvider === "openrouter") return Plasmoid.configuration.openrouterModel
+        if (activeProvider === "custom") return Plasmoid.configuration.customModel
+        const wanted = Plasmoid.configuration.ollamaModel
+        return ollamaModels.indexOf(wanted) < 0 ? ollamaModels[0] : wanted
+    }
+    readonly property string mode: Plasmoid.configuration.mode || "tools"
+    readonly property var modes: [
+        { id: "obrolan", label: "Obrolan", hint: "Hanya menjawab, tanpa alat" },
+        { id: "tools", label: "Tools", hint: "Bekerja di belakang layar" },
+        { id: "kendali", label: "Kendali", hint: "Memakai kursor & keyboard" }
+    ]
     property int toolCount: 23
     property int memCount: 0
     property bool bridgeOnline: false
@@ -43,54 +52,18 @@ PlasmoidItem {
     property string pendingImageMime: "image/png"
     property string pendingImageLabel: "Gambar terlampir"
     property string statusText: "Siap membantu ☕"
+    property string lastUsage: ""  // pemakaian token jawaban terakhir
     property var chatListRef: null
     property bool historyLoaded: false
+    property var hafalOffer: null  // pekerjaan terakhir yang bisa dihafalkan
     property string pendingConfirmId: ""
     property string pendingConfirmCommand: ""
 
-    // Token dibaca ulang setelah 401, jadi widget tetap jalan walaupun token diganti.
-    property string bridgeToken: ""
-    property var tokenCallbacks: []
-
-    function refreshBridgeToken(callback) {
-        tokenCallbacks.push(callback)
-        tokenSource.connectSource("cat \"$HOME/.config/chino/bridge-token\"")
-    }
-
     function bridgeRequest(method, path, body, onDone, onProgress) {
-        function attempt(isRetry) {
-            var xhr = new XMLHttpRequest()
-            xhr.open(method, root.bridgeUrl + path, true)
-            xhr.setRequestHeader("X-Chino-Token", root.bridgeToken)
-            if (body !== null) xhr.setRequestHeader("Content-Type", "application/json")
-            xhr.onreadystatechange = function() {
-                if (xhr.readyState === 3 && xhr.status === 200 && onProgress) onProgress(xhr)
-                if (xhr.readyState !== 4) return
-                if (xhr.status === 401 && !isRetry) {
-                    root.refreshBridgeToken(function() { attempt(true) })
-                } else {
-                    onDone(xhr)
-                }
-            }
-            if (body !== null) xhr.send(JSON.stringify(body))
-            else xhr.send()
-        }
-        if (root.bridgeToken) attempt(false)
-        else refreshBridgeToken(function() { attempt(true) })
+        bridge.request(method, path, body, onDone, onProgress)
     }
 
-    P5Support.DataSource {
-        id: tokenSource
-        engine: "executable"
-        connectedSources: []
-        onNewData: function(sourceName, data) {
-            disconnectSource(sourceName)
-            root.bridgeToken = (data["stdout"] || "").trim()
-            var waiting = root.tokenCallbacks
-            root.tokenCallbacks = []
-            for (var i = 0; i < waiting.length; i++) waiting[i]()
-        }
-    }
+    Bridge { id: bridge }
 
     ListModel {
         id: chatModel
@@ -110,14 +83,11 @@ PlasmoidItem {
                     root.memCount = Number(data.memories_count || 0)
                     if (data.ollama_models && data.ollama_models.length > 0) {
                         root.ollamaModels = data.ollama_models
-                        if (root.activeProvider === "ollama" && data.ollama_models.indexOf(root.selectedModel) === -1) {
-                            root.selectedModel = data.ollama_models[0]
-                        }
                     }
                     if (!root.busy && ollamaStarter.status) {
                         root.statusText = ollamaStarter.status
                     } else if (!root.busy) {
-                        root.statusText = root.toolCount + " tools · " + root.memCount + " memori ☕"
+                        root.statusText = root.lastUsage || root.toolCount + " tools · " + root.memCount + " memori ☕"
                     }
                     if (!root.historyLoaded) loadHistory()
                 } catch (e) {}
@@ -169,6 +139,8 @@ PlasmoidItem {
             chatModel.clear()
             root.pendingImageB64 = ""
             root.pendingImagePath = ""
+            root.lastUsage = ""
+            root.hafalOffer = null
             root.statusText = "Riwayat dibersihkan"
         })
     }
@@ -245,17 +217,8 @@ PlasmoidItem {
     }
 
     function cycleProvider() {
-        if (root.activeProvider === "ollama") {
-            root.activeProvider = "openrouter"
-            root.selectedModel = Plasmoid.configuration.openrouterModel || "anthropic/claude-sonnet-4"
-        } else if (root.activeProvider === "openrouter") {
-            root.activeProvider = "custom"
-            root.selectedModel = Plasmoid.configuration.customModel || "gpt-4o-mini"
-        } else {
-            root.activeProvider = "ollama"
-            root.selectedModel = root.ollamaModels.length > 0 ? root.ollamaModels[0] : "gemma4:e4b"
-        }
-        Plasmoid.configuration.provider = root.activeProvider
+        const order = ["ollama", "openrouter", "custom"]
+        Plasmoid.configuration.provider = order[(order.indexOf(root.activeProvider) + 1) % order.length]
         ollamaStarter.start()
         root.statusText = ollamaStarter.status || ("Provider: " + root.activeProvider)
     }
@@ -266,6 +229,7 @@ PlasmoidItem {
         var prompt = (text || "").trim()
         if (!prompt && imgB64) prompt = "Jelaskan gambar ini secara ringkas."
         if (!prompt || root.busy) return
+        root.hafalOffer = null
         root.pendingImageB64 = ""
         root.pendingImagePath = ""
         root.pendingImageMime = "image/png"
@@ -275,7 +239,7 @@ PlasmoidItem {
         chatModel.append({ role: "assistant", content: "…", toolsUsed: "" })
         root.scrollToBottom()
         root.busy = true
-        root.statusText = imgB64 ? "Menganalisis screenshot..." : (root.useTools ? "Berpikir / memanggil tool..." : "Menulis balasan...")
+        root.statusText = imgB64 ? "Menganalisis screenshot..." : (root.mode === "obrolan" ? "Menulis balasan..." : "Berpikir / memanggil tool...")
 
         // Send last 12 turns (excluding the placeholder we just appended)
         var msgs = []
@@ -324,9 +288,11 @@ PlasmoidItem {
                         if (ev.reply && !accText) {
                             chatModel.setProperty(assistantIdx, "content", ev.reply)
                         }
-                        root.statusText = toolsArr.length > 0
-                            ? ("Selesai (" + toolsArr.length + " tool) ☕")
-                            : "Siap membantu ☕"
+                        root.hafalOffer = ev.hafal || null
+                        root.lastUsage = ev.usage && ev.usage.requests > 0
+                            ? ev.usage.requests + " request · " + ((ev.usage.input + ev.usage.output) / 1000).toLocaleString(Qt.locale("id_ID"), "f", 1) + " rb token"
+                            : ""
+                        root.statusText = root.lastUsage || (toolsArr.length > 0 ? ("Selesai (" + toolsArr.length + " tool) ☕") : "Siap membantu ☕")
                         checkBridgeHealth()
                     }
                 } catch (e) {}
@@ -337,7 +303,7 @@ PlasmoidItem {
             provider: root.activeProvider,
             model: root.selectedModel,
             messages: msgs,
-            use_tools: root.useTools,
+            mode: root.mode,
             image_b64: imgB64,
             image_mime: imgMime
         }
@@ -553,9 +519,22 @@ PlasmoidItem {
                     }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.clearHistory() }
                 }
+
+                Rectangle {
+                    radius: 8; color: root.surfaceColor
+                    implicitWidth: 24; implicitHeight: 24
+                    Text {
+                        anchors.centerIn: parent; text: "\u{f0493}"
+                        color: root.textColor; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 14
+                    }
+                    MouseArea {
+                        anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                        onClicked: Plasmoid.internalAction("configure").trigger()
+                    }
+                }
             }
 
-            // Active model + Tools toggle
+            // Model yang dipakai, dan apa yang boleh dilakukan AI
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 6
@@ -565,6 +544,7 @@ PlasmoidItem {
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.left: parent.left; anchors.leftMargin: 8
+                        anchors.right: parent.right; anchors.rightMargin: 8
                         text: "Model: " + root.selectedModel
                         color: root.accentColor; font.family: "JetBrainsMono Nerd Font"; font.pixelSize: 12
                         elide: Text.ElideRight
@@ -572,20 +552,37 @@ PlasmoidItem {
                 }
 
                 Rectangle {
-                    height: 24; radius: 6; implicitWidth: toolsLbl.implicitWidth + 14
-                    color: root.useTools ? "#3074c7ec" : root.surfaceColor
-                    border.width: 1; border.color: root.useTools ? root.accentColor : "#45475a"
-                    Text {
-                        id: toolsLbl; anchors.centerIn: parent
-                        text: root.useTools ? "Tools: ON" : "Tools: OFF"
-                        color: root.useTools ? "#a6e3a1" : root.subtextColor
-                        font.family: "Nunito"; font.pixelSize: 12; font.bold: true
-                    }
-                    MouseArea {
-                        anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            root.useTools = !root.useTools
-                            root.statusText = root.useTools ? (root.toolCount + " tools · " + root.memCount + " memori ☕") : "Chat mode ☕"
+                    implicitHeight: 24; radius: 6; implicitWidth: modeRow.implicitWidth
+                    color: root.surfaceColor
+                    Row {
+                        id: modeRow
+                        Repeater {
+                            model: root.modes
+                            Rectangle {
+                                id: modeButton
+                                required property var modelData
+                                readonly property bool chosen: root.mode === modelData.id
+                                // Oranye menandai mode yang menggerakkan mouse.
+                                readonly property color tone: modelData.id === "kendali" ? "#fab387" : root.accentColor
+                                height: 24; radius: 6; implicitWidth: modeLabel.implicitWidth + 16
+                                color: chosen ? tone : "transparent"
+                                Text {
+                                    id: modeLabel; anchors.centerIn: parent
+                                    text: modeButton.modelData.label
+                                    color: modeButton.chosen ? "#11111b" : (modeArea.containsMouse ? root.textColor : root.subtextColor)
+                                    font.family: "Nunito"; font.pixelSize: 12; font.bold: true
+                                }
+                                MouseArea {
+                                    id: modeArea
+                                    anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                    Accessible.role: Accessible.RadioButton
+                                    Accessible.name: modeButton.modelData.label
+                                    onClicked: {
+                                        Plasmoid.configuration.mode = modeButton.modelData.id
+                                        if (!root.busy) root.statusText = modeButton.modelData.hint
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -721,6 +718,21 @@ PlasmoidItem {
                             }
                         }
                     }
+                }
+            }
+
+            HafalCard {
+                id: hafalCard
+                Layout.fillWidth: true
+                Layout.preferredHeight: implicitHeight
+                request: root.bridgeRequest
+                textColor: root.textColor; subtextColor: root.subtextColor; accentColor: root.accentColor
+                color: root.surfaceColor
+                onSaved: name => root.statusText = "Dihafal. Ketik \"" + name + "\" di KRunner"
+                onOfferChanged: if (offer !== root.hafalOffer) root.hafalOffer = offer
+                Connections {
+                    target: root
+                    function onHafalOfferChanged() { hafalCard.offer = root.hafalOffer }
                 }
             }
 

@@ -1,16 +1,23 @@
 #!/usr/bin/env python3
-"""Buka proyek di ~/Projects: chino-proyek list | chino-proyek open NAMA
+"""Buka proyek di ~/Projects atau di partisi Umum: chino-proyek list | open NAMA | umum
 
-Membuka editor dan terminal di foldernya. Setelan per proyek (boleh tidak ada) di ~/.config/chino/projects.json:
-  {"nama folder": {"services": ["postgres"], "editor": "code"}}
+Membuka editor dan terminal di foldernya, menjalankan server pengembangannya, lalu membuka alamatnya di browser.
+"umum" membuka partisi Umum dan memperbarui daftar proyeknya.
+Setelan per proyek (boleh tidak ada) di ~/.config/chino/projects.json:
+  {"nama folder": {"services": ["postgres"], "editor": "code", "dev": "npm run dev"}}
+"dev": false berarti server tidak dijalankan.
 """
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
+
+import chino_umum
 
 PROJECTS = Path.home() / "Projects"
 SETTINGS = Path.home() / ".config/chino/projects.json"
@@ -24,18 +31,65 @@ def projects() -> list[str]:
         return []
 
 
-def settings(name: str) -> tuple[list, list, str]:
-    """(perintah editor, container, masalah)"""
+def settings(name: str) -> tuple[list, list, str | bool, str]:
+    """(perintah editor, container, server, masalah). Server True berarti dicari sendiri."""
     try:
         own = json.loads(SETTINGS.read_text(encoding="utf-8")).get(name, {})
-        services, editor = own.get("services", []), shlex.split(own.get("editor", "code"))
-        if not editor or not isinstance(services, list) or not all(isinstance(s, str) for s in services):
+        services, editor, dev = own.get("services", []), shlex.split(own.get("editor", "code")), own.get("dev", True)
+        if not editor or not isinstance(services, list) or not all(isinstance(s, str) for s in services) or not isinstance(dev, (str, bool)):
             raise ValueError
-        return editor, services, ""
+        return editor, services, dev, ""
     except FileNotFoundError:
-        return ["code"], [], ""
+        return ["code"], [], True, ""
     except (OSError, ValueError, AttributeError, TypeError):
-        return ["code"], [], f"{SETTINGS.name} tidak bisa dibaca, jadi setelannya dilewati"
+        return ["code"], [], True, f"{SETTINGS.name} tidak bisa dibaca, jadi setelannya dilewati"
+
+
+def dev_command(path: Path) -> tuple[str, bool]:
+    """(perintah, siap dijalankan). Belum siap jika paketnya belum dipasang."""
+    for file, packages in (("composer.json", "vendor"), ("package.json", "node_modules")):
+        try:
+            if not json.loads((path / file).read_text(encoding="utf-8"))["scripts"]["dev"]:
+                continue
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        tool = "composer" if file == "composer.json" else next(
+            (t for t, lock in (("pnpm", "pnpm-lock.yaml"), ("yarn", "yarn.lock"), ("bun", "bun.lock"), ("bun", "bun.lockb")) if (path / lock).exists()), "npm")
+        ready = (path / packages).is_dir()
+        return f"{tool} run dev" if ready else f"{tool} install && {tool} run dev", ready
+    return "", False
+
+
+def ports(pid: int) -> list[int]:
+    """Port yang didengarkan proses ini dan semua anaknya."""
+    family, parents = {pid}, {}
+    for f in Path("/proc").glob("[0-9]*/stat"):
+        try:
+            parents[int(f.parent.name)] = int(f.read_text().rpartition(")")[2].split()[1])
+        except (OSError, ValueError, IndexError):
+            continue
+    while more := {child for child, parent in parents.items() if parent in family} - family:
+        family |= more
+    lines = subprocess.run(["ss", "-Hltnp"], capture_output=True, text=True, timeout=10).stdout.splitlines()
+    return sorted({int(line.split()[3].rpartition(":")[2]) for line in lines if family & {int(p) for p in re.findall(r"pid=(\d+)", line)}})
+
+
+def open_browser(path: Path, seconds: int = 90) -> None:
+    """Buka alamat server begitu ia siap. Port tinggi dilewati: itu port acak untuk urusan dalam server."""
+    limit, begin = int(os.environ.get("CHINO_PROYEK_PORT_MAKS", 32768)), time.monotonic()
+    php, seen = (path / "artisan").exists(), False
+    while (passed := time.monotonic() - begin) < seconds:
+        time.sleep(0.5)
+        pid = terminal(path)
+        if not pid:
+            if seen or passed > 5:
+                return  # terminalnya sudah ditutup, atau tidak pernah terbuka
+            continue
+        seen = True
+        # Laravel: Vite (5173) sering siap lebih dulu, tetapi halamannya ada di port artisan
+        if found := [p for p in ports(pid) if p < limit and not (php and 5170 <= p < 5190)]:
+            start("xdg-open", f"http://localhost:{found[0]}")
+            return
 
 
 def start(*command: str) -> str:
@@ -71,28 +125,71 @@ def start_service(name: str) -> str:
         return f"{name}: gagal dinyalakan"
 
 
+def tell(title: str, text: str, icon: str = "dialog-warning") -> None:
+    subprocess.run(["notify-send", "--app-name=Chino", f"--icon={icon}", title, text], timeout=10)
+
+
+def find(name: str) -> tuple[Path | None, str]:
+    """(folder, masalah). Partisi Umum dibuka hanya untuk proyek yang memang ada di sana."""
+    if name in projects():
+        return PROJECTS / name, ""
+    inside = name.removeprefix("Umum/")
+    if inside == name or inside not in chino_umum.names():
+        return None, ""
+    root, problem = chino_umum.mount()
+    if not root:
+        return None, problem
+    if inside not in chino_umum.names():
+        return None, "Foldernya sudah tidak ada di Umum."
+    return root / "Projects" / inside, ""
+
+
 def open_project(name: str) -> int:
-    if name not in projects():
-        print(f"proyek tidak ada di {PROJECTS}: {name!r}", file=sys.stderr)
+    path, problem = find(name)
+    if not path:
+        if problem:
+            tell(f"Proyek {Path(name).name}", problem)
+        print(problem or f"proyek tidak ditemukan: {name!r}", file=sys.stderr)
         return 1
-    path = PROJECTS / name
-    editor, services, problem = settings(name)
+    editor, services, dev, problem = settings(path.name)
     problems = [problem, start(*editor, str(path))]  # VS Code memfokuskan sendiri folder yang sudah terbuka
+    browser = False
     if pid := terminal(path):
         subprocess.run(["kdotool", "search", "--all", "--pid", str(pid), "--class", "kitty", "windowactivate"], capture_output=True, timeout=10)
     else:
-        problems.append(start("kitty", "--directory", str(path)))
+        command, ready = (dev, True) if isinstance(dev, str) else dev_command(path) if dev else ("", False)
+        if not os.access(path, os.W_OK):
+            command = ""
+            problems.append("Folder ini hanya bisa dibaca, jadi servernya tidak dijalankan.")
+        browser = bool(command and ready)
+        # Dijalankan zsh sendiri (petunjuk.zsh), jadi versi Node dari fnm ikut dan perintahnya masuk riwayat
+        # Lewat run-shell, bukan lingkungan kitty: kalau tidak, tab baru ikut menjalankannya lagi.
+        shell = ["kitten", "run-shell", f"--env={'CHINO_JALANKAN' if ready else 'CHINO_SIAPKAN'}={command}"] if command else []
+        problems.append(start("kitty", "--directory", str(path), *shell))
     problems += [start_service(s) for s in services]
     if text := "\n".join(p for p in problems if p):
-        subprocess.run(["notify-send", "--app-name=Chino", "--icon=dialog-warning", f"Proyek {name}", text], timeout=10)
+        tell(f"Proyek {path.name}", text)
         return 1
+    if browser:
+        open_browser(path)
+    return 0
+
+
+def open_umum() -> int:
+    root, problem = chino_umum.mount()
+    if not root:
+        tell("Umum", problem)
+        return 1
+    tell("Umum terbuka", f"{len(chino_umum.names())} proyek ditemukan. Cari dengan: proyek <nama>", "folder-development")
     return 0
 
 
 def main() -> int:
     if sys.argv[1:] == ["list"]:
-        print("".join(f"{p}\n" for p in projects()), end="")
+        print("".join(f"{p}\n" for p in projects() + [f"Umum/{n}" for n in chino_umum.names()]), end="")
         return 0
+    if sys.argv[1:] == ["umum"]:
+        return open_umum()
     if len(sys.argv) == 3 and sys.argv[1] == "open":
         return open_project(sys.argv[2])
     print(__doc__, file=sys.stderr)

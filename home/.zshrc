@@ -46,6 +46,8 @@ bindkey '^[[3~' delete-char
 if [ -r "$HOME/.local/share/zsh/plugins/zsh-autocomplete/zsh-autocomplete.plugin.zsh" ]; then
     zstyle ':autocomplete:*' min-input 1
     zstyle ':autocomplete:*' delay 0.08
+    # Bawaannya 1 detik; daftar yang lebih lambat dari itu hilang tanpa pesan. Harus bilangan bulat.
+    zstyle ':autocomplete:*' timeout 3
     zstyle ':autocomplete:*' add-semicolon no
     zstyle ':autocomplete:*' list-lines 14
     zstyle ':autocomplete:*' recent-dirs zoxide
@@ -58,6 +60,9 @@ if [ -r "$HOME/.local/share/zsh/plugins/zsh-autocomplete/zsh-autocomplete.plugin
     bindkey -M menuselect '\r' .accept-line
     bindkey -M menuselect '^[[B' down-line-or-history
     bindkey -M menuselect '^[[A' up-line-or-history
+    # Panah kiri/kanan menggeser kursor di perintah, bukan pindah ke pilihan sebelah
+    bindkey -M menuselect '^[[D' .backward-char '^[OD' .backward-char
+    bindkey -M menuselect '^[[C' .forward-char '^[OC' .forward-char
 else
     autoload -Uz compinit
     compinit -d "$HOME/.zcompdump"
@@ -110,6 +115,9 @@ if (( $+widgets[down-line-or-select] )); then
     bindkey -M menuselect '^[OA' up-line-or-history
     bindkey -M menuselect '\r' .accept-line
 fi
+
+# Daftar aplikasi untuk `flatpak install` dan papan saran saat prompt kosong
+[ -r "$HOME/.config/zsh/petunjuk.zsh" ] && source "$HOME/.config/zsh/petunjuk.zsh"
 
 # Aliases
 if command -v eza >/dev/null 2>&1; then

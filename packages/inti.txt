@@ -3,6 +3,7 @@
 # Path di kolom kedua: paket dilewati jika path itu sudah ada.
 7zip
 alsa-utils
+at-spi2-core
 atuin
 base
 base-devel
@@ -57,6 +58,8 @@ plasma-firewall
 plasma-meta
 playerctl
 power-profiles-daemon
+python-dbus
+python-gobject
 python-websockets
 restic
 rtkit

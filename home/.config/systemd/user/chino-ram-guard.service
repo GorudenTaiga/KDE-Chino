@@ -1,0 +1,15 @@
+[Unit]
+Description=Penjaga RAM: menjeda aplikasi menganggur sebelum RAM habis
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 %h/.local/bin/chino-ram-guard.py
+# Kalau penjaganya mati mendadak, tidak boleh ada aplikasi yang tertinggal beku.
+ExecStopPost=-/usr/bin/python3 %h/.local/bin/chino-ram-guard.py lepas
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=graphical-session.target

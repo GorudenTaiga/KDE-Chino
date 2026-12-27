@@ -36,6 +36,21 @@ Item {
         xhr.send()
     }
 
+    function pollControl() {
+        var xhr = new XMLHttpRequest()
+        xhr.open("GET", "file://" + recordFile.replace("rekam.json", "kontrol.json"), true)
+        xhr.onreadystatechange = function () {
+            if (xhr.readyState !== 4)
+                return
+            var o = null
+            try { o = JSON.parse(xhr.responseText) } catch (e) { }
+            var alive = o && (o.keadaan === "dijeda" || Date.now() / 1000 - o.denyut < 10)
+            islandRoot.controlState = alive ? String(o.keadaan) : ""
+            islandRoot.controlLabel = alive ? Format.controlText(o) : ""
+        }
+        xhr.send()
+    }
+
     function readJsonFile(path, assignFn) {
         var xhr = new XMLHttpRequest()
         xhr.open("GET", "file://" + path, true)
@@ -180,6 +195,7 @@ Item {
         })
         pollLlm()
         pollRecording()
+        pollControl()
         if (islandRoot.userSticky === "media" && !islandRoot.mediaModeActive)
             islandRoot.userSticky = ""
     }
