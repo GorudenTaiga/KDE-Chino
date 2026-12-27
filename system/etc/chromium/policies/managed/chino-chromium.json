@@ -17,6 +17,58 @@
     "*.localhost"
   ],
   "ShowFullUrlsInAddressBar": true,
+  "SpellcheckEnabled": true,
+  "SpellcheckLanguage": [
+    "id",
+    "en-US"
+  ],
+  "SiteSearchSettings": [
+    {
+      "name": "GitHub Search",
+      "shortcut": "gh",
+      "url": "https://github.com/search?q={searchTerms}",
+      "featured": true,
+      "allow_user_override": true
+    },
+    {
+      "name": "Arch Wiki",
+      "shortcut": "aw",
+      "url": "https://wiki.archlinux.org/index.php?search={searchTerms}",
+      "featured": true,
+      "allow_user_override": true
+    },
+    {
+      "name": "MDN Web Docs",
+      "shortcut": "mdn",
+      "url": "https://developer.mozilla.org/en-US/search?q={searchTerms}",
+      "featured": true,
+      "allow_user_override": true
+    },
+    {
+      "name": "npm Registry",
+      "shortcut": "npm",
+      "url": "https://www.npmjs.com/search?q={searchTerms}",
+      "allow_user_override": true
+    },
+    {
+      "name": "PyPI Packages",
+      "shortcut": "pypi",
+      "url": "https://pypi.org/search/?q={searchTerms}",
+      "allow_user_override": true
+    },
+    {
+      "name": "Open WebUI (Local AI)",
+      "shortcut": "ai",
+      "url": "https://ai.localhost/?q={searchTerms}",
+      "allow_user_override": true
+    },
+    {
+      "name": "Google Lens (URL Gambar)",
+      "shortcut": "lens",
+      "url": "https://lens.google.com/uploadbyurl?url={searchTerms}",
+      "allow_user_override": true
+    }
+  ],
   "DeveloperToolsAvailability": 1,
   "BuiltInDnsClientEnabled": true,
   "DnsOverHttpsMode": "automatic",

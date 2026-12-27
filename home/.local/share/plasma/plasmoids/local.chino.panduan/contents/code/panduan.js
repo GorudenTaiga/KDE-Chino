@@ -69,6 +69,14 @@ var ENTRIES = [
     {
         cat: "kde",
         catLabel: "KDE-Chino",
+        title: "Chino Browser Studio (Lintas Semua Situs)",
+        syntax: "Alt+Shift+P (Side Panel) · Alt+Shift+D (Dark) · Alt+Shift+L (Clean URL) · ch (Omnibox)",
+        desc: "Side Panel di semua tab: Dark Mode per-domain, Reader Mode, CSS Grid Outliner (Alt+Shift+G), Color Eyedropper, PiP Video, Group Tab/Workspaces, Web Klip, & tab F12 'Chino Dev'. Ketik 'ch ' di address bar untuk kontrol instan.",
+        example: "webapp adminer  # di KRunner Meta+P atau terminal: chino-webapp dozzle"
+    },
+    {
+        cat: "kde",
+        catLabel: "KDE-Chino",
         title: "Kustomisasi Latar & Sprite Kafuu Chino Semua Aplikasi",
         syntax: "chino-bg mode|set|random",
         desc: "Ganti mode tampilan antara Chino (glass + karakter), Glass (blur bersih), atau Solid (rapat saat share screen) di Code-OSS, Kitty, Vesktop, Obsidian, Chromium, & jendela KWin.",

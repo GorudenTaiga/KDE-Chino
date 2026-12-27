@@ -214,6 +214,26 @@ class ChinoFallbackRunner(dbus.service.Object):
             if found:
                 return results + found
 
+        if low.split()[0] == "webapp":
+            part = q[len("webapp"):].strip()
+            presets = {"ai": "https://ai.localhost", "openwebui": "http://127.0.0.1:3000", "adminer": "https://adminer.localhost",
+                       "mailpit": "https://mailpit.localhost", "s3": "https://s3.localhost", "dozzle": "https://dozzle.localhost",
+                       "qdrant": "https://qdrant.localhost/dashboard"}
+            routes_file = Path.home() / ".config/chino/proxy-routes.json"
+            if routes_file.is_file():
+                try:
+                    for k in json.loads(routes_file.read_text(encoding="utf-8")):
+                        presets[str(k)] = f"https://{k}.localhost"
+                except Exception:
+                    pass
+            found = [(f"webapp:{k}", f"Buka WebApp: {k}", "chromium", 100, 0.97,
+                      {"subtext": v, "category": "Chromium WebApp"}) for k, v in presets.items() if not part or part.lower() in k.lower()]
+            if part and not any(part.lower() == k.lower() for k in presets):
+                found.append((f"webapp:{part}", f"Buka URL/Port sebagai WebApp: {part}", "chromium", 95, 0.92,
+                              {"subtext": "Mode jendela aplikasi Chromium (--app=)", "category": "Chromium WebApp"}))
+            if found:
+                return results + found
+
         # Direct Chino AI query prefix (`ai: ...` / `chino: ...` / `ask: ...` / `balas: ...`)
         for pfx in ("balas:", "reply:"):
             if low.startswith(pfx):
@@ -406,6 +426,9 @@ class ChinoFallbackRunner(dbus.service.Object):
         if match_id.startswith("cmd:webapp_"):
             app_name = match_id.split("_", 1)[1]
             subprocess.Popen([str(Path.home() / ".local/bin/chino-webapp"), app_name])
+            return
+        if match_id.startswith("webapp:"):
+            subprocess.Popen([str(Path.home() / ".local/bin/chino-webapp"), match_id[7:]])
             return
         if match_id == "cmd:share_stop":
             subprocess.Popen([str(Path.home() / ".local/bin/chino-share"), "stop"])

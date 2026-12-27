@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="mocha">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chino Browser Studio</title>
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <header class="sp-head">
+    <div class="sp-brand">
+      <img src="icon128.png" alt="Chino" />
+      <div>
+        <h1>Chino Studio</h1>
+        <small id="sp-host">Menunggu tab aktif...</small>
+      </div>
+    </div>
+    <button id="btn-sp-theme" class="icon-btn" type="button" title="Ganti tema panel Mocha / Latte">🌙</button>
+  </header>
+
+  <nav class="sp-tabs" role="tablist">
+    <button class="sp-tab active" data-tab="page" type="button">Page Studio</button>
+    <button class="sp-tab" data-tab="tabs" type="button">Tabs & Ruang</button>
+    <button class="sp-tab" data-tab="notes" type="button">Catatan & Klip</button>
+    <button class="sp-tab" data-tab="dev" type="button">Dev Inspect</button>
+  </nav>
+
+  <main class="sp-body">
+    <!-- Tab 1: Page Studio -->
+    <section id="pane-page" class="sp-pane active">
+      <div class="card">
+        <h3>Tampilan & Mode Baca</h3>
+        <div class="btn-grid">
+          <button id="btn-dark-site" class="act-btn" type="button">
+            <span>🌓</span><strong>Dark Per-Situs</strong>
+            <small id="lbl-dark-state">OFF</small>
+          </button>
+          <button id="btn-reader" class="act-btn" type="button">
+            <span>📖</span><strong>Reader Mode</strong>
+            <small>Artikel bersih</small>
+          </button>
+          <button id="btn-font-site" class="act-btn" type="button">
+            <span>Aa</span><strong>Font Nunito</strong>
+            <small>Tipografi rapi</small>
+          </button>
+          <button id="btn-grid-site" class="act-btn" type="button">
+            <span>⌗</span><strong>CSS Grid</strong>
+            <small id="lbl-grid-state">Outliner</small>
+          </button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>URL, Pipet Warna & Media</h3>
+        <div class="action-list">
+          <button id="btn-clean-copy" class="row-btn" type="button">
+            <span>✂️ Salin URL Bersih (Hapus tracking)</span>
+            <kbd>Alt+Shift+L</kbd>
+          </button>
+          <button id="btn-md-copy" class="row-btn" type="button">
+            <span>🔗 Salin sebagai Markdown [Judul](URL)</span>
+          </button>
+          <button id="btn-eyedropper" class="row-btn" type="button">
+            <span>🎨 Pipet Warna Layar (Eyedropper HEX)</span>
+            <span id="color-swatch" class="swatch hidden"></span>
+          </button>
+          <button id="btn-pip" class="row-btn" type="button">
+            <span>📺 Picture-in-Picture (Video mengambang)</span>
+          </button>
+          <button id="btn-mute-tab" class="row-btn" type="button">
+            <span id="lbl-mute">🔇 Bisukan / Bunyikan Tab Ini</span>
+          </button>
+        </div>
+        <div class="speed-row">
+          <span>Kecepatan Video:</span>
+          <button type="button" class="chip speed-btn" data-speed="1">1×</button>
+          <button type="button" class="chip speed-btn" data-speed="1.25">1.25×</button>
+          <button type="button" class="chip speed-btn" data-speed="1.5">1.5×</button>
+          <button type="button" class="chip speed-btn" data-speed="2">2×</button>
+        </div>
+      </div>
+
+      <div class="card hint-card">
+        <p><strong>Pintasan Omnibox:</strong> ketik <code>ch </code> + Spasi di address bar untuk cari tab, DevStack, <code>!gh</code>, <code>!aw</code>, <code>clean</code>, atau <code>group</code>.</p>
+      </div>
+    </section>
+
+    <!-- Tab 2: Tabs & Workspaces -->
+    <section id="pane-tabs" class="sp-pane">
+      <div class="toolbar-row">
+        <input id="tab-filter" class="text-inp" type="search" placeholder="Filter tab terbuka..." />
+      </div>
+      <div class="btn-grid compact">
+        <button id="btn-group-tabs" class="chip accent" type="button">⌗ Group Domain</button>
+        <button id="btn-dedup-tabs" class="chip" type="button">🧹 Hapus Duplikat</button>
+        <button id="btn-discard-tabs" class="chip" type="button">💤 Hemat RAM</button>
+      </div>
+
+      <ul id="open-tabs-list" class="item-list"></ul>
+
+      <div class="card">
+        <h3>Workspaces Tersimpan</h3>
+        <form id="ws-form" class="inline-form">
+          <input id="ws-name" class="text-inp" type="text" placeholder="Nama workspace (mis. Laravel App)" />
+          <button class="chip accent" type="submit">Simpan</button>
+        </form>
+        <ul id="ws-list" class="item-list"></ul>
+      </div>
+    </section>
+
+    <!-- Tab 3: Notes & Web Clippings -->
+    <section id="pane-notes" class="sp-pane">
+      <div class="card">
+        <h3>Catatan Cepat</h3>
+        <textarea id="sp-note" class="note-area" placeholder="Tulis catatan sementara di browser..."></textarea>
+        <small id="sp-note-status" class="muted">Tersimpan lokal di Chromium</small>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h3>Klip Kutipan Web</h3>
+          <button id="btn-clear-clips" class="mini-danger" type="button">Bersihkan</button>
+        </div>
+        <p class="muted">Blok teks di situs mana saja → Klik kanan → <strong>Simpan Kutipan ke Studio Notes</strong>.</p>
+        <ul id="clip-list" class="item-list"></ul>
+      </div>
+    </section>
+
+    <!-- Tab 4: Dev Inspect -->
+    <section id="pane-dev" class="sp-pane">
+      <div class="card">
+        <div class="card-head">
+          <h3>Ringkasan Halaman & Storage</h3>
+          <button id="btn-refresh-inspect" class="chip" type="button">↻ Scan</button>
+        </div>
+        <div id="inspect-box" class="inspect-box">Klik Scan untuk membaca meta tag, storage, dan jumlah aset DOM.</div>
+        <div class="btn-grid compact" style="margin-top:8px;">
+          <button id="btn-clear-ls" class="chip" type="button">Hapus localStorage</button>
+          <button id="btn-clear-ss" class="chip" type="button">Hapus sessionStorage</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Local Dev & Caddy Routes</h3>
+        <div id="dev-ports-list" class="stack-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="sp-toast" class="sp-toast hidden"></div>
+  <script src="sidepanel.js"></script>
+</body>
+</html>

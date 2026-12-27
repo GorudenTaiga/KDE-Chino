@@ -1,0 +1,64 @@
+{
+  "manifest_version": 3,
+  "name": "Chino Browser Studio",
+  "version": "1.0.0",
+  "description": "Side Panel Studio, Mode Gelap Catppuccin/Baca per situs, Pengelola Tab & Workspace, Klip Catatan, Omnibox (ch), Context Menu, dan Panel DevTools untuk KDE-Chino.",
+  "icons": {
+    "128": "icon128.png"
+  },
+  "action": {
+    "default_title": "Chino Browser Studio (Alt+Shift+P)",
+    "default_icon": {
+      "128": "icon128.png"
+    }
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "omnibox": {
+    "keyword": "ch"
+  },
+  "devtools_page": "devtools.html",
+  "permissions": [
+    "sidePanel",
+    "tabs",
+    "tabGroups",
+    "storage",
+    "activeTab",
+    "scripting",
+    "contextMenus",
+    "bookmarks"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+P"
+      },
+      "description": "Buka / Tutup Chino Browser Studio Side Panel"
+    },
+    "copy-clean-url": {
+      "suggested_key": {
+        "default": "Alt+Shift+L"
+      },
+      "description": "Salin URL bersih tab aktif (hapus parameter tracking)"
+    },
+    "toggle-dark-site": {
+      "suggested_key": {
+        "default": "Alt+Shift+D"
+      },
+      "description": "Aktif/matikan filter Catppuccin Dark di situs aktif"
+    },
+    "toggle-dev-grid": {
+      "suggested_key": {
+        "default": "Alt+Shift+G"
+      },
+      "description": "Aktif/matikan CSS Layout Outliner pada halaman aktif"
+    }
+  }
+}

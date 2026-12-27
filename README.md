@@ -272,14 +272,19 @@ Jika Plasma belum pernah dibuka, login sekali, lalu jalankan `chino layout apply
 
 `chino sync` menolak file yang memuat kunci rahasia, dan tidak pernah menghapus file dari repo.
 
-### 3. Mengaktifkan Tema & Home di Chromium
+### 3. Mengaktifkan Tema, Studio Side Panel & Home di Chromium
 1. Buka `chrome://extensions` di Chromium dan aktifkan **Developer mode**.
 2. Klik **Load unpacked** lalu muat:
    - Tema browser: `~/.local/share/chino-chromium-themes/chino-mocha` *(atau `chino-latte`)*
    - Tampilan Home & Searchbar: `~/.local/share/chino-chromium-newtab`
-3. Restart Chromium agar `--ozone-platform-hint=auto`, akselerasi GPU/NVDEC, dan managed policy aktif penuh.
+   - Tools & Side Panel lintas situs (**Chino Browser Studio**): `~/.local/share/chino-chromium-companion`
+3. Restart Chromium agar `--ozone-platform-hint=auto`, akselerasi GPU/NVDEC, `ParallelDownloading`, dan managed policy (`SiteSearchSettings`, spellcheck `id`+`en-US`) aktif penuh.
 4. Di tab baru (**Rabbit House Home**), tekan `C` untuk Studio Kustomisasi (galeri semua wallpaper/sprite Chino + upload gambar kustom + aksen), `Ctrl+K` Command Palette, `Z` Mode Zen, atau klik ikon kamera / Paste `Ctrl+V` / Drag & Drop gambar ke searchbar untuk pencarian visual (`Google Lens`, `Yandex`, `SauceNAO`, `Open WebUI`).
-5. Klik **Panduan** di panel navigasi atas untuk cheat-sheet interaktif shortcut KDE-Chino, command `chino-*`, perintah esensial Linux, beserta contoh penggunaan yang dapat disalin langsung.
+5. Di situs mana pun (via **Chino Browser Studio**):
+   - Tekan `Alt+Shift+P` untuk **Side Panel Studio** (Dark Mode per-domain, Reader Mode, Font Override, CSS Grid Outliner `Alt+Shift+G`, Eyedropper warna, Video PiP & kecepatan, Salin URL Bersih `Alt+Shift+L`, Kelola Tab/Group/Deduplikasi/Workspaces, Notes & Klip, serta Inspector Storage/Localhost).
+   - Ketik `ch ` + Spasi di address bar untuk **Omnibox Chino** (lompat tab, DevStack, `!gh`, `!aw`, `clean`, `group`), atau `gh`/`aw`/`mdn`/`npm`/`pypi`/`ai`/`lens` + Spasi dari SiteSearch native Chromium.
+   - Klik kanan teks, tautan, atau gambar untuk menu konteks (Salin URL bersih, Markdown, Simpan Klip, Tanya Open WebUI, Lens/SauceNAO/Yandex), atau buka `F12` → tab **Chino Dev** untuk audit DOM, performa, & `localStorage`.
+6. Klik **Panduan** di panel navigasi atas untuk cheat-sheet interaktif shortcut KDE-Chino, command `chino-*`, perintah esensial Linux, beserta contoh penggunaan yang dapat disalin langsung.
 
 ### 4. DevEnv dan Backup
 ```bash

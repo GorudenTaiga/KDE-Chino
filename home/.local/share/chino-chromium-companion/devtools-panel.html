@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <title>Chino Dev Inspector</title>
+  <style>
+    :root { --bg: #1e1e2e; --surf: #313244; --inp: #11111b; --txt: #cdd6f4; --sub: #a6adc8; --acc: #74c7ec; --ok: #a6e3a1; --warn: #fab387; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--txt); font-family: "Nunito", system-ui, sans-serif; padding: 14px; font-size: 13px; }
+    .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+    h1 { font-size: 15px; color: var(--acc); margin-right: auto; }
+    button { padding: 6px 11px; border-radius: 8px; border: 1px solid rgba(116,199,236,0.45); background: var(--surf); color: var(--txt); font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+    button:hover { border-color: var(--acc); color: var(--acc); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; }
+    .card { background: var(--surf); border-radius: 10px; padding: 12px; border: 1px solid rgba(116,199,236,0.22); }
+    .card h2 { font-size: 13px; color: var(--acc); margin-bottom: 8px; }
+    pre { font-family: "JetBrainsMono Nerd Font", monospace; font-size: 12px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; background: var(--inp); padding: 10px; border-radius: 8px; max-height: 280px; overflow-y: auto; }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <h1>☕ Chino Dev Inspector</h1>
+    <button id="btn-audit" type="button">↻ Audit Halaman</button>
+    <button id="btn-grid" type="button">⌗ Toggle Grid Outliner</button>
+    <button id="btn-copy-storage" type="button">📋 Salin localStorage JSON</button>
+  </div>
+  <div class="grid">
+    <div class="card">
+      <h2>Performa & Audit DOM / Aksesibilitas</h2>
+      <pre id="audit-out">Klik "Audit Halaman" untuk memeriksa TTFB, DOM node, gambar tanpa alt, dan heading.</pre>
+    </div>
+    <div class="card">
+      <h2>localStorage & Meta Halaman</h2>
+      <pre id="storage-out">Memuat...</pre>
+    </div>
+  </div>
+  <script src="devtools-panel.js"></script>
+</body>
+</html>
