@@ -2,7 +2,10 @@
 # Satu nama per baris. aur/ dan flatpak/ menandai sumbernya.
 # Path di kolom kedua: paket dilewati jika path itu sudah ada.
 amberol
+age
+ananicy-cpp
 ark
+atac
 bun
 caddy
 chromium
@@ -15,8 +18,10 @@ dbeaver
 dive
 docker
 docker-compose
+easyeffects
 efibootmgr
 filelight
+gamemode
 ghostscript
 github-cli
 go
@@ -33,10 +38,13 @@ kdegraphics-thumbnailers
 lazydocker
 lazygit
 libreoffice-fresh
+lsp-plugins-lv2
+mise
 mkcert
 mpv
 network-manager-applet
 nodejs
+noise-suppression-for-voice
 npm
 ntfs-3g
 obsidian
@@ -44,17 +52,23 @@ okular
 opencode
 opencode-desktop
 os-prober
+ouch
 partitionmanager
 php
 phpmyadmin
 pnpm
 postgresql
 python-pip
+rainfrog
+rclone
 satty
+scrcpy
 smartmontools
 sof-firmware
+sops
 system-config-printer
 tailscale
+television
 timeshift
 unrar
 vim
@@ -64,7 +78,11 @@ xh
 yarn
 zellij
 aur/bruno-bin
+aur/cachyos-ananicy-rules-git
 aur/claude-desktop-extra
+aur/espanso-wayland
+aur/scooter-bin
 aur/vesktop-bin
 flatpak/com.dbxio.dbx
+flatpak/menu.kando.Kando
 flatpak/org.localsend.localsend_app

@@ -235,8 +235,8 @@ user = [
     "chino-backup-cloud.timer",
     "vicinae.service",
 ]
-system = ["docker", "earlyoom", "firewalld", "thermald", "power-profiles-daemon", "bluetooth", "paccache.timer"]
+system = ["docker", "earlyoom", "firewalld", "thermald", "power-profiles-daemon", "bluetooth", "paccache.timer", "ananicy-cpp", "caddy"]
 # Dinyalakan mulai boot berikutnya, tidak saat itu juga.
 boot = ["sddm", "NetworkManager"]
 # Hanya dinyalakan jika driver NVIDIA terpasang.
-nvidia = ["nvidia-suspend", "nvidia-hibernate", "nvidia-resume"]
+nvidia = ["nvidia-suspend", "nvidia-hibernate", "nvidia-resume", "nvidia-powerd"]

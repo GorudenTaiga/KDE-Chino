@@ -51,6 +51,20 @@ Item {
         xhr.send()
     }
 
+    function pollTunnel() {
+        var xhr = new XMLHttpRequest()
+        xhr.open("GET", "file://" + recordFile.replace("rekam.json", "tunnel.json"), true)
+        xhr.onreadystatechange = function () {
+            if (xhr.readyState !== 4)
+                return
+            var o = null
+            try { o = JSON.parse(xhr.responseText) } catch (e) { }
+            var alive = !!(o && o.active && o.port > 0)
+            islandRoot.tunnelPort = alive ? Number(o.port) : 0
+        }
+        xhr.send()
+    }
+
     function readJsonFile(path, assignFn) {
         var xhr = new XMLHttpRequest()
         xhr.open("GET", "file://" + path, true)
@@ -196,6 +210,7 @@ Item {
         pollLlm()
         pollRecording()
         pollControl()
+        pollTunnel()
         if (islandRoot.userSticky === "media" && !islandRoot.mediaModeActive)
             islandRoot.userSticky = ""
     }

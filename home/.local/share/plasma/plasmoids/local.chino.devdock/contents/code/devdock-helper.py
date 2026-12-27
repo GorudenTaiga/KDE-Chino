@@ -38,6 +38,10 @@ SERVICES = [
     {"name": "redis", "container": "dev-redis", "label": "Redis 7", "port": 6379},
     {"name": "mongo", "container": "dev-mongo", "label": "MongoDB 8", "port": 27017},
     {"name": "adminer", "container": "dev-adminer", "label": "Adminer UI", "port": 8080},
+    {"name": "mailpit", "container": "dev-mailpit", "label": "Mailpit SMTP", "port": 8025},
+    {"name": "minio", "container": "dev-minio", "label": "MinIO S3", "port": 9001},
+    {"name": "dozzle", "container": "dev-dozzle", "label": "Dozzle Logs", "port": 8088},
+    {"name": "qdrant", "container": "dev-qdrant", "label": "Qdrant Vector", "port": 6333},
 ]
 CONTAINER_TO_SVC = {s["container"]: s["name"] for s in SERVICES}
 OLLAMA = "http://127.0.0.1:11434"
@@ -295,6 +299,38 @@ def get_health(fresh: bool = False) -> list[dict]:
     return checks
 
 
+def get_bg_mode() -> str:
+    try:
+        m = str(json.loads((HOME / ".config/chino/backgrounds.json").read_text(encoding="utf-8")).get("mode", "chino"))
+        return m if m in ("chino", "glass", "solid") else "chino"
+    except (OSError, ValueError):
+        return "chino"
+
+
+def get_dev_ports() -> list[dict]:
+    """Server pengembangan lokal (port < 32768, bukan port container devenv atau sistem internal)."""
+    skip_ports = {22, 53, 80, 443, 631, 2019, 11434, 18789} | {s["port"] for s in SERVICES}
+    rc, out, _ = run_cmd(["ss", "-Hltnp"], timeout=3)
+    if rc != 0 or not out:
+        return []
+    found: dict[int, dict] = {}
+    for line in out.splitlines():
+        cols = line.split()
+        if len(cols) < 4:
+            continue
+        pstr = cols[3].rpartition(":")[2]
+        if not pstr.isdigit():
+            continue
+        port = int(pstr)
+        if port >= 32768 or port in skip_ports or port in found:
+            continue
+        m = re.search(r'"([^"]+)",pid=(\d+)', line)
+        if not m:
+            continue
+        found[port] = {"port": port, "name": m.group(1), "pid": int(m.group(2))}
+    return [found[p] for p in sorted(found)][:8]
+
+
 def cmd_status(refresh_ddc: bool = False) -> dict:
     services, docker_err = get_docker_info()
     ollama = get_ollama_info()
@@ -307,6 +343,8 @@ def cmd_status(refresh_ddc: bool = False) -> dict:
         "powerProfile": get_power_profile(),
         "acer": get_acer(),
         "workMode": work_mode.current(),
+        "bgMode": get_bg_mode(),
+        "devPorts": get_dev_ports(),
         "laptopBrightness": get_laptop_brightness(),
         "ddc": ddc,
         "themeMode": get_theme_mode(),
@@ -460,6 +498,42 @@ def main() -> None:
             print(json.dumps({"ok": True, "message": "Toggling Chino Theme..."}))
         else:
             print(json.dumps({"ok": False, "error": "chino-theme not found"}))
+        return
+
+    if action == "bg_mode":
+        if arg not in ("chino", "glass", "solid"):
+            print(json.dumps({"ok": False, "error": "Mode latar tidak dikenal"}))
+            return
+        rc, _, err = run_cmd([str(HOME / ".local/bin/chino-bg"), "mode", arg], timeout=12)
+        res = cmd_status()
+        res["ok"] = rc == 0
+        res["message"] = f"Latar: {arg}" if rc == 0 else (err or "Gagal mengubah latar")
+        print(json.dumps(res))
+        return
+
+    if action == "bg_random":
+        rc, _, err = run_cmd([str(HOME / ".local/bin/chino-bg"), "random"], timeout=12)
+        res = cmd_status()
+        res["ok"] = rc == 0
+        res["message"] = "Sprite Kafuu Chino diacak!" if rc == 0 else (err or "Gagal mengacak sprite")
+        print(json.dumps(res))
+        return
+
+    if action == "open_port" and arg.isdigit():
+        subprocess.Popen(["xdg-open", f"http://127.0.0.1:{arg}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        print(json.dumps({"ok": True, "message": f"Membuka http://127.0.0.1:{arg}"}))
+        return
+
+    if action == "kill_port" and arg.isdigit():
+        try:
+            os.kill(int(arg), 15)
+            time.sleep(0.3)
+            res = cmd_status()
+            res["ok"] = True
+            res["message"] = f"Proses {arg} dihentikan"
+            print(json.dumps(res))
+        except OSError as e:
+            print(json.dumps({"ok": False, "error": str(e)}))
         return
 
     print(json.dumps({"ok": False, "error": f"Unknown action: {action}"}))

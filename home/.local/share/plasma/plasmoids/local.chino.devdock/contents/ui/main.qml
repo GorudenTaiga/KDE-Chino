@@ -29,6 +29,8 @@ PlasmoidItem {
     property string powerProfile: "balanced"
     property var acer: ({ available: false, mode: "", fan: "auto", rpm: [] })
     property string workMode: "biasa"
+    property string bgMode: "chino"
+    property var devPorts: []
     property var health: null
     property int laptopBrightness: -1
     property bool ddcAvailable: false
@@ -61,6 +63,8 @@ PlasmoidItem {
         if (data.powerProfile !== undefined) powerProfile = data.powerProfile || ""
         if (data.acer) acer = data.acer
         if (data.workMode) workMode = data.workMode
+        if (data.bgMode) bgMode = data.bgMode
+        if (Array.isArray(data.devPorts)) devPorts = data.devPorts
         if (data.health) health = data.health
         if (data.laptopBrightness !== undefined) laptopBrightness = Number(data.laptopBrightness)
         if (data.ddc) {
@@ -586,6 +590,178 @@ PlasmoidItem {
                                             anchors.fill: parent
                                             cursorShape: Qt.PointingHandCursor
                                             onClicked: root.runHelper((modelData.running ? "docker_stop " : "docker_up ") + modelData.name, "docker")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: bgCol.implicitHeight + 16
+                        radius: 8
+                        color: root.surfaceColor
+                        border.width: 1
+                        border.color: "#3374c7ec"
+
+                        ColumnLayout {
+                            id: bgCol
+                            anchors.fill: parent
+                            anchors.margins: 8
+                            spacing: 6
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Text {
+                                    text: "🎨 Latar Kafuu Chino"
+                                    color: root.textColor
+                                    font.family: "Nunito"
+                                    font.pixelSize: 12
+                                    font.bold: true
+                                }
+                                Item { Layout.fillWidth: true }
+                                Rectangle {
+                                    height: 24
+                                    radius: 6
+                                    Layout.preferredWidth: 64
+                                    color: "#22b4befe"
+                                    border.width: 1
+                                    border.color: "#66b4befe"
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "Acak"
+                                        color: "#b4befe"
+                                        font.family: "Nunito"
+                                        font.pixelSize: 12
+                                        font.bold: true
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.runHelper("bg_random", "bg")
+                                    }
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 6
+                                Repeater {
+                                    model: [
+                                        { id: "chino", label: "Chino" },
+                                        { id: "glass", label: "Glass" },
+                                        { id: "solid", label: "Solid" }
+                                    ]
+                                    delegate: Rectangle {
+                                        Layout.fillWidth: true
+                                        height: 26
+                                        radius: 6
+                                        property bool active: root.bgMode === modelData.id
+                                        color: active ? "#3374c7ec" : root.inputBgColor
+                                        border.width: 1
+                                        border.color: active ? "#8874c7ec" : "#33585b70"
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: modelData.label
+                                            color: active ? root.accentColor : root.textColor
+                                            font.family: "Nunito"
+                                            font.pixelSize: 12
+                                            font.bold: active
+                                        }
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: root.runHelper("bg_mode " + modelData.id, "bg")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    ColumnLayout {
+                        visible: root.devPorts.length > 0
+                        Layout.fillWidth: true
+                        spacing: 5
+
+                        Text {
+                            text: "🌐 Server Lokal Aktif"
+                            color: root.subtextColor
+                            font.family: "Nunito"
+                            font.pixelSize: 12
+                            font.bold: true
+                        }
+
+                        Repeater {
+                            model: root.devPorts
+                            delegate: Rectangle {
+                                Layout.fillWidth: true
+                                height: 34
+                                radius: 8
+                                color: root.surfaceColor
+                                border.width: 1
+                                border.color: "#3374c7ec"
+
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 10
+                                    anchors.rightMargin: 8
+                                    spacing: 6
+
+                                    Text {
+                                        text: ":" + modelData.port
+                                        color: root.accentColor
+                                        font.family: "JetBrainsMono Nerd Font"
+                                        font.pixelSize: 12
+                                        font.bold: true
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: modelData.name
+                                        elide: Text.ElideRight
+                                        color: root.textColor
+                                        font.family: "Nunito"
+                                        font.pixelSize: 12
+                                    }
+                                    Rectangle {
+                                        height: 22
+                                        radius: 6
+                                        Layout.preferredWidth: 48
+                                        color: "#2274c7ec"
+                                        border.width: 1
+                                        border.color: "#6674c7ec"
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "Buka"
+                                            color: root.accentColor
+                                            font.family: "Nunito"
+                                            font.pixelSize: 12
+                                        }
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: root.runHelper("open_port " + modelData.port, "port")
+                                        }
+                                    }
+                                    Rectangle {
+                                        height: 22
+                                        radius: 6
+                                        Layout.preferredWidth: 48
+                                        color: "#22f38ba8"
+                                        border.width: 1
+                                        border.color: "#66f38ba8"
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "Stop"
+                                            color: "#f38ba8"
+                                            font.family: "Nunito"
+                                            font.pixelSize: 12
+                                        }
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: root.runHelper("kill_port " + modelData.pid, "port")
                                         }
                                     }
                                 }

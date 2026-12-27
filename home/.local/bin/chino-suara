@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""chino-suara: Push-to-talk dikte suara 100% lokal (faster-whisper CUDA/CPU -> clipboard).
+
+Tekan Meta+Shift+V sekali untuk mulai merekam, tekan lagi untuk berhenti & menyalin transkrip.
+Model disimpan di cache lokal; tidak ada audio yang dikirim ke internet.
+"""
+from __future__ import annotations
+
+import os
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+RUN = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()) / "chino"
+PID_FILE = RUN / "suara.pid"
+WAV_FILE = RUN / "suara.wav"
+MODEL = os.environ.get("CHINO_WHISPER_MODEL", "small")
+LANG = os.environ.get("CHINO_WHISPER_LANG", "")  # kosong = auto-detect (id/en)
+
+
+def osd(icon: str, text: str) -> None:
+    subprocess.run(
+        ["busctl", "--user", "call", "org.kde.plasmashell", "/org/kde/osdService",
+         "org.kde.osdService", "showText", "ss", icon, text],
+        capture_output=True, timeout=5,
+    )
+
+
+def transcribe(wav: Path) -> str:
+    script = (
+        "import sys; from faster_whisper import WhisperModel; "
+        "dev = 'cuda' if __import__('os').path.exists('/dev/nvidia0') else 'cpu'; "
+        "ctype = 'float16' if dev == 'cuda' else 'int8'; "
+        "m = WhisperModel(sys.argv[2], device=dev, compute_type=ctype); "
+        "lang = sys.argv[3] or None; "
+        "segs, _ = m.transcribe(sys.argv[1], language=lang, vad_filter=True); "
+        "print(' '.join(s.text.strip() for s in segs).strip())"
+    )
+    r = subprocess.run(
+        ["uv", "run", "--with", "faster-whisper", "python", "-c", script, str(wav), MODEL, LANG],
+        capture_output=True, text=True, timeout=180,
+    )
+    if r.returncode != 0:
+        raise RuntimeError((r.stderr or r.stdout).strip().splitlines()[-1][:200])
+    return r.stdout.strip()
+
+
+def stop_and_transcribe() -> int:
+    try:
+        pid = int(PID_FILE.read_text().strip())
+        os.kill(pid, signal.SIGINT)
+        for _ in range(25):
+            time.sleep(0.1)
+            try:
+                os.kill(pid, 0)
+            except OSError:
+                break
+    except (OSError, ValueError):
+        pass
+    PID_FILE.unlink(missing_ok=True)
+    if not WAV_FILE.is_file() or WAV_FILE.stat().st_size < 1024:
+        osd("audio-input-microphone-muted", "Rekaman suara terlalu singkat")
+        WAV_FILE.unlink(missing_ok=True)
+        return 0
+    osd("audio-input-microphone", "Mentranskripsi suara (lokal)…")
+    try:
+        text = transcribe(WAV_FILE)
+    finally:
+        WAV_FILE.unlink(missing_ok=True)
+    if not text:
+        osd("dialog-information", "Tidak ada ucapan terdeteksi")
+        return 0
+    subprocess.run(["wl-copy"], input=text, text=True, check=False)
+    osd("edit-copy", f"Teks suara disalin ({len(text.split())} kata)")
+    subprocess.run(["notify-send", "-a", "Chino Suara", "Transkrip Disalin", text[:220]], check=False)
+    return 0
+
+
+def start_recording() -> int:
+    RUN.mkdir(parents=True, exist_ok=True)
+    WAV_FILE.unlink(missing_ok=True)
+    rec = ["pw-record", "--format=s16", "--rate=16000", "--channels=1", str(WAV_FILE)]
+    proc = subprocess.Popen(rec, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    PID_FILE.write_text(str(proc.pid))
+    osd("audio-input-microphone", "Merekam suara… (tekan Meta+Shift+V lagi untuk selesai)")
+    return 0
+
+
+def main() -> int:
+    if PID_FILE.is_file():
+        try:
+            os.kill(int(PID_FILE.read_text().strip()), 0)
+            return stop_and_transcribe()
+        except (OSError, ValueError):
+            PID_FILE.unlink(missing_ok=True)
+    return start_recording()
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception as e:
+        subprocess.run(["notify-send", "-a", "Chino Suara", "-i", "dialog-warning", "Dikte Suara Gagal", str(e)[:180]], check=False)
+        sys.exit(1)

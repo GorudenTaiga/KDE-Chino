@@ -33,6 +33,10 @@ Item {
         execSource.exec('"$HOME/.local/bin/chino-kontrol" ' + (islandRoot.controlState === "dijeda" ? "pilih" : "berhenti"))
     }
 
+    function stopTunnel() {
+        execSource.exec('"$HOME/.local/bin/chino-share" stop')
+    }
+
     function activateInstallTerminal() {
         if (!islandRoot)
             return

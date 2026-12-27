@@ -106,8 +106,13 @@ PlasmoidItem {
     property string controlLabel: ""
     readonly property bool controlled: controlState !== ""
 
+    // Tunnel publik sementara (chino-share). Klik untuk memutus langsung.
+    property int tunnelPort: 0
+    readonly property bool tunnelActive: tunnelPort > 0
+
     readonly property string priorityMode:
         controlled ? "control" :
+        tunnelActive ? "control" :
         recording ? "record" :
         assistant.onPill ? "ambient" :
         Mode.resolvePriority(userSticky === "system" && !settings.showSystem ? "" : userSticky, installModeActive, mediaModeActive, llmModeActive, defaultPriority)
@@ -122,6 +127,7 @@ PlasmoidItem {
     function activateLlmRunner() { appActivation.activateLlmRunner() }
     function stopRecording() { appActivation.stopRecording() }
     function answerControl() { appActivation.answerControl() }
+    function stopTunnel() { appActivation.stopTunnel() }
     function activateInstallTerminal() { appActivation.activateInstallTerminal() }
 
     // Structured install action from JSON
@@ -156,7 +162,7 @@ PlasmoidItem {
     property bool hasMedia: mediaModeActive && mediaText !== ""
     property bool hasStatus: installModeActive || llmModeActive
     property bool hasContent: hasMedia || hasStatus || installModeActive || llmModeActive
-        || priorityMode === "system" || recording || controlled
+        || priorityMode === "system" || recording || controlled || tunnelActive
     property bool isDefaultState: priorityMode === "idle" && !hasMedia && !installModeActive && !llmModeActive
 
     // Desired label (may wait for grow animation before becoming visible)
@@ -426,6 +432,7 @@ PlasmoidItem {
     // inside this binding so reactivity stays on the root.
     function getDisplayText() {
         if (controlled) return controlLabel
+        if (tunnelActive) return "Tunnel :" + tunnelPort + " · Hentikan"
         if (recording) return Format.recordText(recordSeconds)
         if (priorityMode === "ambient") return assistant.label
         return Mode.getDisplayText(priorityMode, {

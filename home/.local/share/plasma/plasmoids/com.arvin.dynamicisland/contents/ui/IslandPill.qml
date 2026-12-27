@@ -74,6 +74,7 @@ Item {
             onClicked: {
                 if (!islandRoot) return
                 if (islandRoot.controlled) islandRoot.answerControl()
+                else if (islandRoot.tunnelActive) islandRoot.stopTunnel()
                 else if (islandRoot.recording) islandRoot.stopRecording()
                 else if (islandRoot.priorityMode === "ambient") islandRoot.activateAmbient()
                 else if (islandRoot.priorityMode === "install")
