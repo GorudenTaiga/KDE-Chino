@@ -131,6 +131,10 @@ class DoctorTest(unittest.TestCase):
         self.assertTrue(doctor.differences(0).ok)
         self.bad(doctor.differences(3), "3", "chino sync", "chino apply")
 
+    def test_aur_debug(self):
+        self.assertTrue(doctor.aur_debug(["yay-bin", "spotify"]).ok)
+        self.bad(doctor.aur_debug(["foo-debug", "bar"]), "foo-debug", "pacman -Rns")
+
     def test_json_matches_the_text(self):
         home = self.tmp / "home"
         (home / ".config").mkdir(parents=True)

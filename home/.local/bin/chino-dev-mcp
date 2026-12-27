@@ -1,0 +1,264 @@
+#!/usr/bin/env python3
+"""chino-dev-mcp — Server MCP stdio read-only untuk konteks dev lokal (DevEnv, proyek, port, mode, Obsidian, doctor)."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+
+PROTOCOL_VERSION = "2024-11-05"
+SERVER_INFO = {"name": "chino-dev-mcp", "version": "1.0.0"}
+
+DEVENV_PORTS = {5432, 3306, 1433, 6379, 27017, 8080, 8025, 9001, 8088, 6333}
+SKIP_PORTS = {22, 53, 80, 443, 631, 2019, 11434, 18789} | DEVENV_PORTS
+
+TOOLS = [
+    {
+        "name": "devenv_status",
+        "description": "Baca status container Docker DevEnv, model Ollama, VRAM GPU, profil daya, dan mode kerja Chino.",
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+        "annotations": {"readOnlyHint": True},
+    },
+    {
+        "name": "list_projects",
+        "description": "Daftar nama proyek lokal di ~/Projects dan partisi Umum.",
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+        "annotations": {"readOnlyHint": True},
+    },
+    {
+        "name": "dev_ports",
+        "description": "Lihat server HTTP/TCP pengembangan lokal yang sedang mendengarkan port < 32768.",
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+        "annotations": {"readOnlyHint": True},
+    },
+    {
+        "name": "work_mode",
+        "description": "Baca mode kerja Chino aktif saat ini (biasa, fokus, ngoding, gaming, hemat).",
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+        "annotations": {"readOnlyHint": True},
+    },
+    {
+        "name": "obsidian_search",
+        "description": "Cari teks di catatan Markdown (.md) di vault Obsidian yang terdaftar secara read-only.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "Kata kunci pencarian (case-insensitive)"},
+                "limit": {"type": "integer", "description": "Batas maksimum kecocokan", "default": 12},
+            },
+            "required": ["query"],
+            "additionalProperties": False,
+        },
+        "annotations": {"readOnlyHint": True},
+    },
+    {
+        "name": "doctor_summary",
+        "description": "Ringkasan kesehatan sistem dari chino doctor (swap, disk, backup, service, boot, git).",
+        "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
+        "annotations": {"readOnlyHint": True},
+    },
+]
+
+
+def _run(cmd: list[str], timeout: float = 10.0) -> tuple[int, str, str]:
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False)
+        return r.returncode, r.stdout, r.stderr
+    except (OSError, subprocess.SubprocessError) as e:
+        return 1, "", str(e)
+
+
+def tool_devenv_status() -> dict:
+    home = Path.home()
+    helper = home / ".local/share/plasma/plasmoids/local.chino.devdock/contents/code/devdock-helper.py"
+    if not helper.is_file():
+        return {"error": f"{helper} tidak ditemukan"}
+    rc, out, err = _run([sys.executable, "-B", str(helper), "status"], timeout=12)
+    if rc != 0:
+        return {"error": err.strip() or "devdock-helper gagal"}
+    try:
+        return json.loads(out)
+    except ValueError:
+        return {"raw": out}
+
+
+def tool_list_projects() -> dict:
+    home = Path.home()
+    proyek_bin = home / ".local/bin/chino-proyek"
+    if proyek_bin.is_file():
+        rc, out, err = _run([str(proyek_bin), "list"], timeout=10)
+        if rc == 0:
+            items = [line.strip() for line in out.splitlines() if line.strip()]
+            return {"projects": items, "count": len(items)}
+        return {"error": err.strip() or "chino-proyek gagal"}
+    proj_dir = home / "Projects"
+    items = sorted(p.name for p in proj_dir.iterdir() if p.is_dir() and not p.name.startswith(".")) if proj_dir.is_dir() else []
+    return {"projects": items, "count": len(items)}
+
+
+def tool_dev_ports() -> dict:
+    rc, out, err = _run(["ss", "-Hltnp"], timeout=5)
+    if rc != 0:
+        return {"ports": [], "error": err.strip()}
+    found: dict[int, dict] = {}
+    for line in out.splitlines():
+        cols = line.split()
+        if len(cols) < 4:
+            continue
+        pstr = cols[3].rpartition(":")[2]
+        if not pstr.isdigit():
+            continue
+        port = int(pstr)
+        if port >= 32768 or port in SKIP_PORTS or port in found:
+            continue
+        m = re.search(r'"([^"]+)",pid=(\d+)', line)
+        found[port] = {
+            "port": port,
+            "name": m.group(1) if m else "server",
+            "pid": int(m.group(2)) if m else 0,
+            "url": f"http://127.0.0.1:{port}",
+        }
+    return {"ports": [found[p] for p in sorted(found)]}
+
+
+def tool_work_mode() -> dict:
+    state = Path.home() / ".local/state/chino/mode.json"
+    if not state.is_file():
+        return {"mode": "biasa", "details": {}}
+    try:
+        data = json.loads(state.read_text(encoding="utf-8"))
+        return {"mode": str(data.get("mode", "biasa")), "details": data}
+    except (OSError, ValueError) as e:
+        return {"mode": "biasa", "error": str(e)}
+
+
+def tool_obsidian_search(query: str, limit: int = 12) -> dict:
+    q = str(query or "").strip().lower()
+    if not q:
+        return {"matches": [], "error": "query wajib diisi"}
+    cap = max(1, min(int(limit or 12), 50))
+    obs_cfg = Path.home() / ".config/obsidian/obsidian.json"
+    vaults: list[Path] = []
+    if obs_cfg.is_file():
+        try:
+            for meta in json.loads(obs_cfg.read_text(encoding="utf-8")).get("vaults", {}).values():
+                vp = Path(meta.get("path", ""))
+                if vp.is_dir():
+                    vaults.append(vp)
+        except (OSError, ValueError):
+            pass
+    matches = []
+    for vp in vaults:
+        for md in sorted(vp.rglob("*.md")):
+            if any(part.startswith(".") for part in md.relative_to(vp).parts):
+                continue
+            try:
+                text = md.read_text(encoding="utf-8", errors="ignore")
+            except OSError:
+                continue
+            for idx, line in enumerate(text.splitlines(), start=1):
+                if q in line.lower():
+                    matches.append({
+                        "vault": vp.name,
+                        "file": str(md.relative_to(vp)),
+                        "line": idx,
+                        "snippet": line.strip()[:160],
+                    })
+                    if len(matches) >= cap:
+                        return {"query": query, "matches": matches, "truncated": True}
+    return {"query": query, "matches": matches, "truncated": False}
+
+
+def tool_doctor_summary() -> dict:
+    chino_bin = Path.home() / ".local/bin/chino"
+    if not chino_bin.is_file():
+        return {"error": f"{chino_bin} tidak ditemukan"}
+    rc, out, err = _run([str(chino_bin), "doctor", "--json"], timeout=30)
+    try:
+        checks = json.loads(out)
+        issues = [c for c in checks if not c.get("ok") and not c.get("note")]
+        return {"healthy": rc == 0, "issues": issues, "checks": checks}
+    except ValueError:
+        return {"error": err.strip() or out.strip() or "doctor gagal"}
+
+
+def call_tool(name: str, args: dict) -> tuple[dict, bool]:
+    dispatch = {
+        "devenv_status": lambda a: tool_devenv_status(),
+        "list_projects": lambda a: tool_list_projects(),
+        "dev_ports": lambda a: tool_dev_ports(),
+        "work_mode": lambda a: tool_work_mode(),
+        "obsidian_search": lambda a: tool_obsidian_search(a.get("query", ""), a.get("limit", 12)),
+        "doctor_summary": lambda a: tool_doctor_summary(),
+    }
+    if name not in dispatch:
+        return {"error": f"Tool tidak dikenal: {name}"}, True
+    return dispatch[name](args or {}), False
+
+
+def handle_message(msg: dict) -> dict | None:
+    req_id = msg.get("id")
+    method = msg.get("method", "")
+    params = msg.get("params") or {}
+
+    if method == "notifications/initialized" or req_id is None:
+        return None
+    if method == "initialize":
+        return {
+            "jsonrpc": "2.0",
+            "id": req_id,
+            "result": {
+                "protocolVersion": PROTOCOL_VERSION,
+                "capabilities": {"tools": {"listChanged": False}},
+                "serverInfo": SERVER_INFO,
+            },
+        }
+    if method == "ping":
+        return {"jsonrpc": "2.0", "id": req_id, "result": {}}
+    if method == "tools/list":
+        return {"jsonrpc": "2.0", "id": req_id, "result": {"tools": TOOLS}}
+    if method == "tools/call":
+        name = params.get("name", "")
+        result, is_err = call_tool(name, params.get("arguments") or {})
+        return {
+            "jsonrpc": "2.0",
+            "id": req_id,
+            "result": {
+                "content": [{"type": "text", "text": json.dumps(result, indent=2, ensure_ascii=False)}],
+                "isError": is_err,
+            },
+        }
+    return {
+        "jsonrpc": "2.0",
+        "id": req_id,
+        "error": {"code": -32601, "message": f"Method not found: {method}"},
+    }
+
+
+def main() -> int:
+    for raw in sys.stdin:
+        line = raw.strip()
+        if not line:
+            continue
+        try:
+            payload = json.loads(line)
+        except ValueError as e:
+            sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": str(e)}}) + "\n")
+            sys.stdout.flush()
+            continue
+        if isinstance(payload, dict):
+            resp = handle_message(payload)
+            if resp is not None:
+                sys.stdout.write(json.dumps(resp, ensure_ascii=False) + "\n")
+                sys.stdout.flush()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

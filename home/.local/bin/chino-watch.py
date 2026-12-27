@@ -19,6 +19,65 @@ LOW, RECOVERED, LOW_SECONDS = 10, 15, 30  # persen, persen, detik
 BREAK = 300  # detik tanpa mouse dan keyboard yang dihitung sebagai istirahat
 BACKUP_EVERY = 1800
 CALM, ALERT = 30, 5  # jeda pemeriksaan; lebih sering saat RAM mulai menipis
+AUTO_MODE_CFG = Path.home() / ".config/chino/auto-mode.json"
+
+
+def ac_online(power_dir: Path = Path("/sys/class/power_supply")) -> bool | None:
+    """Kembalikan status charger AC (True=tercolok, False=baterai, None=tidak ada info)."""
+    if not power_dir.is_dir():
+        return None
+    for entry in sorted(power_dir.iterdir()):
+        try:
+            ptype = (entry / "type").read_text(encoding="utf-8").strip()
+            if ptype == "Mains" or entry.name.startswith(("AC", "ADP")):
+                return (entry / "online").read_text(encoding="utf-8").strip() == "1"
+        except (OSError, ValueError):
+            continue
+    return None
+
+
+class PowerWatcher:
+    """Pantau perpindahan charger AC -> baterai untuk tawarkan/jalankan mode Hemat."""
+
+    def __init__(self, power_dir: Path = Path("/sys/class/power_supply"), cfg_path: Path = AUTO_MODE_CFG):
+        self.power_dir = power_dir
+        self.cfg_path = cfg_path
+        self.last: bool | None = None
+        self.last_prompt_at: float = float("-inf")
+
+    def _auto_battery(self) -> bool:
+        try:
+            return bool(json.loads(self.cfg_path.read_text(encoding="utf-8")).get("auto_battery", False))
+        except (OSError, ValueError):
+            return False
+
+    def check(self, current_time: float) -> str:
+        online = ac_online(self.power_dir)
+        if online is None:
+            return ""
+        prev, self.last = self.last, online
+        if prev is not True or online is not False:
+            return ""
+        if current_time - self.last_prompt_at < 60:
+            return ""
+        self.last_prompt_at = current_time
+        mode_bin = str(Path.home() / ".local/bin/chino-mode")
+        if self._auto_battery():
+            subprocess.Popen([mode_bin, "hemat"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.Popen(
+                ["notify-send", "-a", "Chino Daya", "-i", "battery-low", "Charger dicabut", "Mode Hemat diaktifkan otomatis."],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            return "auto"
+        cmd = (
+            'ans=$(notify-send -a "Chino Daya" -i battery-caution -t 12000 '
+            '--action=hemat="Aktifkan Mode Hemat" "Charger dicabut" '
+            '"Beralih ke Mode Hemat (60Hz + Power Saver)?"); '
+            f'[ "$ans" = "hemat" ] && "{mode_bin}" hemat'
+        )
+        subprocess.Popen(["sh", "-c", cmd], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return "prompt"
 
 
 def now() -> float:
@@ -182,11 +241,13 @@ def main() -> None:
     idle = Idle(run / os.environ.get("WAYLAND_DISPLAY", "wayland-0"))
     script = Path.home() / ".local/bin/chino-backup"
     news, ram, activity = News(run / "chino/kabar.json"), Ram(), Activity(now())
+    power = PowerWatcher()
     checked, saved = float("-inf"), {}
     while True:
         t, percent = now(), ram_percent()
         if t - checked >= BACKUP_EVERY:
             checked, saved = t, backup(script)
+        power.check(t)
         news.write({"ram": ram.check(percent, t), "backup": saved, "activeMinutes": activity.minutes(t)})
         for event in idle.wait(ALERT if percent < RECOVERED else CALM):
             activity.idle() if event == "idle" else activity.resume(now())

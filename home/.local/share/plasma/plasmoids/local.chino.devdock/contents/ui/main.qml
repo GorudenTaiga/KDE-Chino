@@ -36,6 +36,7 @@ PlasmoidItem {
     property bool ddcAvailable: false
     property int ddcBrightness: -1
     property string themeMode: "mocha"
+    property bool autoTheme: false
     property string statusToast: "Siap ☕"
     readonly property bool busy: helper.busy
 
@@ -72,6 +73,7 @@ PlasmoidItem {
             ddcBrightness = Number(data.ddc.brightness)
         }
         if (data.themeMode) themeMode = data.themeMode
+        if (data.autoTheme !== undefined) autoTheme = !!data.autoTheme
         if (data.message) statusToast = data.message
         else if (data.error) statusToast = "⚠ " + data.error
     }
@@ -276,6 +278,28 @@ PlasmoidItem {
                                         anchors.fill: parent
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: root.runHelper("toggle_theme", "toggle_theme")
+                                    }
+                                }
+
+                                Rectangle {
+                                    Layout.preferredWidth: 96
+                                    height: 28
+                                    radius: 8
+                                    color: root.autoTheme ? "#22a6e3a1" : root.inputBgColor
+                                    border.width: 1
+                                    border.color: root.autoTheme ? "#88a6e3a1" : "#33585b70"
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: root.autoTheme ? "⏰ Auto ON" : "⏰ Auto OFF"
+                                        color: root.autoTheme ? "#a6e3a1" : root.subtextColor
+                                        font.family: "Nunito"
+                                        font.pixelSize: 12
+                                        font.bold: root.autoTheme
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: root.runHelper("toggle_auto_theme", "auto_theme")
                                     }
                                 }
                             }

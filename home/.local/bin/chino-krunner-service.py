@@ -41,6 +41,7 @@ QUICK_ACTIONS = {
     "bg solid": ("cmd:bg_solid", "Latar Aplikasi -> Solid (Share Screen)", "video-display", "Matikan transparansi & karakter saat share screen"),
     "bg acak": ("cmd:bg_random", "Acak Sprite Kafuu Chino di Semua Aplikasi", "view-refresh", "Ganti sprite/wallpaper Kafuu Chino secara acak"),
     "formaknot": ("cmd:formaknot", "Buka FormaKnot (File Studio & Brankas Vault)", "document-encrypt", "Aplikasi utilitas file & brankas IWNOTS"),
+    "brankas": ("cmd:brankas_pick", "Brankas Secret -> Salin ke Clipboard (age+sops)", "dialog-password", "Pilih & salin secret terenkripsi lalu hapus otomatis dalam 30 detik"),
     "webapp ai": ("cmd:webapp_ai", "Buka Open WebUI (Mode WebApp Tanpa Bar Tab)", "chromium", "Buka AI Chat lokal di jendela Chromium khusus aplikasi"),
     "webapp adminer": ("cmd:webapp_adminer", "Buka Adminer DB Manager (Mode WebApp)", "database", "Buka Adminer DevEnv dalam mode app Chromium"),
     "webapp mailpit": ("cmd:webapp_mailpit", "Buka Mailpit Email Dev (Mode WebApp)", "mail-unread", "Buka Mailpit DevEnv dalam mode app Chromium"),
@@ -398,6 +399,9 @@ class ChinoFallbackRunner(dbus.service.Object):
             return
         if match_id == "cmd:formaknot":
             subprocess.Popen(["systemd-run", "--user", "--quiet", "--collect", "--slice=app.slice", str(Path.home() / ".local/bin/formaknot")])
+            return
+        if match_id == "cmd:brankas_pick":
+            subprocess.Popen([str(Path.home() / ".local/share/vicinae/scripts/chino-brankas-copy.sh")])
             return
         if match_id.startswith("cmd:webapp_"):
             app_name = match_id.split("_", 1)[1]

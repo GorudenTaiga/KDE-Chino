@@ -192,6 +192,19 @@ class RealTest(unittest.TestCase):
         self.assertEqual(set(found), {"wifi", "suara", "gpu", "nvidia", "panel", "chino", "layanan", "efek"})
         self.assertEqual(update.compare(found, found), [])
 
+    def test_timeshift_hook_respects_opt_in_and_core_packages(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = Path(tmp) / "update.json"
+            with mock.patch("shutil.which", return_value="/usr/bin/timeshift"), \
+                 mock.patch("subprocess.run", return_value=mock.Mock(returncode=0)) as run:
+                self.assertFalse(update.maybe_timeshift({"linux": "7.4.0"}, cfg))
+                run.assert_not_called()
+                cfg.write_text('{"timeshift": true}')
+                self.assertFalse(update.maybe_timeshift({"flac": "1.5.0"}, cfg))
+                run.assert_not_called()
+                self.assertTrue(update.maybe_timeshift({"linux": "7.4.0"}, cfg))
+                self.assertIn("timeshift", run.call_args.args[0])
+
 
 if __name__ == "__main__":
     unittest.main()

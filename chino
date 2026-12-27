@@ -255,7 +255,8 @@ def cmd_doctor(args) -> int:
     if PLASMA_JSON.is_file() and (HOME / ".config" / layout.APPLETS).is_file():
         count += layout.plan(json.loads(PLASMA_JSON.read_text()), HOME).changed
     checks = [doctor.swap(), doctor.disk(), doctor.backup(HOME / ".local/bin/chino-backup"),
-              *doctor.services(m.data["services"]), doctor.ollama(), doctor.differences(count), doctor.git(REPO)]
+              *doctor.services(m.data["services"]), doctor.ollama(), doctor.aur_debug(),
+              doctor.differences(count), doctor.git(REPO)]
     checks[-2:-2] = [c for c in (doctor.acer(ROOT), doctor.boot(ROOT)) if c]
     print(json.dumps([vars(c) for c in checks], ensure_ascii=False) if args.json else "\n".join(map(str, checks)))
     return 0 if all(c.ok for c in checks) else 1

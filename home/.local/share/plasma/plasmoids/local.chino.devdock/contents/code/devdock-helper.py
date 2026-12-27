@@ -307,6 +307,11 @@ def get_bg_mode() -> str:
         return "chino"
 
 
+def get_auto_theme() -> bool:
+    rc, out, _ = run_cmd(["systemctl", "--user", "is-enabled", "chino-theme-auto.timer"], timeout=2)
+    return rc == 0 and out.strip() == "enabled"
+
+
 def get_dev_ports() -> list[dict]:
     """Server pengembangan lokal (port < 32768, bukan port container devenv atau sistem internal)."""
     skip_ports = {22, 53, 80, 443, 631, 2019, 11434, 18789} | {s["port"] for s in SERVICES}
@@ -348,6 +353,7 @@ def cmd_status(refresh_ddc: bool = False) -> dict:
         "laptopBrightness": get_laptop_brightness(),
         "ddc": ddc,
         "themeMode": get_theme_mode(),
+        "autoTheme": get_auto_theme(),
     }
 
 
@@ -498,6 +504,23 @@ def main() -> None:
             print(json.dumps({"ok": True, "message": "Toggling Chino Theme..."}))
         else:
             print(json.dumps({"ok": False, "error": "chino-theme not found"}))
+        return
+
+    if action == "toggle_auto_theme":
+        currently = get_auto_theme()
+        sub = "disable" if currently else "enable"
+        rc, _, err = run_cmd(["systemctl", "--user", sub, "--now", "chino-theme-auto.timer"], timeout=5)
+        if rc == 0 and not currently:
+            script = HOME / ".local/bin/chino-theme"
+            if script.is_file():
+                subprocess.Popen(["python3", str(script), "auto"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        res = cmd_status()
+        res["ok"] = rc == 0
+        res["message"] = (
+            "Auto-Theme siang/malam dimatikan (Mocha-First)" if currently
+            else "Auto-Theme aktif mengikuti jam matahari"
+        ) if rc == 0 else (err or "Gagal mengubah timer Auto-Theme")
+        print(json.dumps(res))
         return
 
     if action == "bg_mode":

@@ -17,6 +17,7 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 POINTS = Path.home() / ".local/state/chino/update"
+UPDATE_CFG = Path.home() / ".config/chino/update.json"
 CACHE = Path("/var/cache/pacman/pkg")
 AUR_CACHE = Path.home() / ".cache/yay"
 FEED = "https://archlinux.org/feeds/news/"
@@ -206,6 +207,29 @@ def look() -> int:
     return 1 if survey()[0] is None else 0
 
 
+def timeshift_enabled(cfg_path: Path = UPDATE_CFG) -> bool:
+    if os.environ.get("CHINO_UPDATE_TIMESHIFT") == "1":
+        return True
+    try:
+        return bool(json.loads(cfg_path.read_text(encoding="utf-8")).get("timeshift", False))
+    except (OSError, ValueError):
+        return False
+
+
+def maybe_timeshift(pkgs: dict | set | list, cfg_path: Path = UPDATE_CFG) -> bool:
+    """Buat snapshot Timeshift otomatis bila diaktifkan dan ada paket inti (kernel/driver/DE) yang berubah."""
+    if not timeshift_enabled(cfg_path) or not shutil.which("timeshift"):
+        return False
+    names = list(pkgs.keys()) if isinstance(pkgs, dict) else list(pkgs)
+    if not any(re.match(pat, pkg) for pkg in names for pat in CORE.values()):
+        return False
+    print("Paket inti berubah; membuat snapshot Timeshift sebelum upgrade...")
+    return subprocess.run(
+        ["sudo", "timeshift", "--create", "--comments", "chino-update pre-upgrade", "--tags", "O"],
+        check=False,
+    ).returncode == 0
+
+
 def start() -> int:
     new, aur, found = survey()
     if new is None:
@@ -224,6 +248,7 @@ def start() -> int:
     point = {"waktu": time.time(), "boot": boot_id(), "paket": before, "kesehatan": health(), "status": "menunggu"}
     save(point)
     print(f"Titik kembali tersimpan: {len(before)} paket." + (f" Tanpa file lama di cache: {', '.join(missing)}." if missing else ""))
+    maybe_timeshift([*new, *aur])
     done = subprocess.run(["sudo", "pacman", "-Syu"]).returncode == 0 if new else True
     if done and aur:
         heading("Paket AUR")

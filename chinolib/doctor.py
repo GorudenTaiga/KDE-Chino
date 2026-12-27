@@ -115,3 +115,23 @@ def git(repo: Path) -> Check:
 def differences(count: int) -> Check:
     return Check("Isi laptop", count == 0, f"{count} perbedaan dengan repo" if count else "sama dengan repo",
                  "chino apply --dry-run untuk melihatnya, lalu chino sync (simpan) atau chino apply (kembalikan)", note=True)
+
+
+def aur_debug(names: list[str] | None = None) -> Check:
+    """Deteksi paket *-debug sisa build AUR lokal yang bisa dibersihkan."""
+    if names is None:
+        try:
+            r = subprocess.run(["pacman", "-Qmq"], capture_output=True, text=True, timeout=5)
+            names = r.stdout.splitlines() if r.returncode == 0 else []
+        except (OSError, subprocess.SubprocessError):
+            names = []
+    debugs = sorted(n.strip() for n in names if n.strip().endswith("-debug"))
+    if not debugs:
+        return Check("Paket debug AUR", True, "bersih (0 paket *-debug)")
+    sample = ", ".join(debugs[:4]) + (f" (+{len(debugs) - 4})" if len(debugs) > 4 else "")
+    return Check(
+        "Paket debug AUR",
+        False,
+        f"{len(debugs)} paket sisa build: {sample}",
+        "sudo pacman -Rns $(pacman -Qmq | grep -- '-debug$')",
+    )

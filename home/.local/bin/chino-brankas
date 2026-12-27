@@ -1,0 +1,450 @@
+#!/usr/bin/env python3
+"""chino-brankas — Brankas secret & .env terenkripsi native berbasis age + sops + KWallet."""
+
+from __future__ import annotations
+
+import argparse
+import getpass
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+KEY_FILE = Path.home() / ".config/sops/age/keys.txt"
+VAULT_DIR = Path.home() / ".local/share/chino/brankas"
+DEFAULT_PROFILE = "umum"
+PROFILE_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+KEY_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_.-]*$")
+
+
+def _chmod_dir(path: Path) -> None:
+    path.mkdir(parents=True, exist_ok=True)
+    os.chmod(path, 0o700)
+
+
+def _sops_env() -> dict[str, str]:
+    env = os.environ.copy()
+    env["SOPS_AGE_KEY_FILE"] = str(KEY_FILE)
+    return env
+
+
+def ensure_key() -> tuple[Path, str]:
+    """Pastikan kunci age tersedia (buat otomatis mode 0600 bila belum ada) dan kembalikan public key."""
+    _chmod_dir(KEY_FILE.parent)
+    if not KEY_FILE.is_file():
+        res = subprocess.run(
+            ["age-keygen", "-o", str(KEY_FILE)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if res.returncode != 0:
+            raise SystemExit(f"Gagal membuat kunci age: {res.stderr.strip()}")
+    os.chmod(KEY_FILE, 0o600)
+
+    pub = ""
+    for line in KEY_FILE.read_text(encoding="utf-8").splitlines():
+        if line.startswith("# public key:"):
+            pub = line.split(":", 1)[1].strip()
+            break
+    if not pub:
+        res = subprocess.run(["age-keygen", "-y", str(KEY_FILE)], capture_output=True, text=True, check=False)
+        if res.returncode != 0:
+            raise SystemExit(f"Gagal membaca public key age: {res.stderr.strip()}")
+        pub = res.stdout.strip()
+    return KEY_FILE, pub
+
+
+def backup_key_to_keyring(key_text: str) -> bool:
+    """Cadangkan kunci age ke Secret Service (KWallet/KeePassXC) secara best-effort bila DBus aktif."""
+    if os.environ.get("CHINO_BRANKAS_NO_KEYRING"):
+        return False
+    if shutil.which("secret-tool") and os.environ.get("DBUS_SESSION_BUS_ADDRESS"):
+        try:
+            r = subprocess.run(
+                [
+                    "secret-tool",
+                    "store",
+                    "--label=Chino Brankas Age Key",
+                    "service",
+                    "chino-brankas",
+                    "account",
+                    "age-key",
+                ],
+                input=key_text,
+                text=True,
+                capture_output=True,
+                timeout=3,
+                check=False,
+            )
+            return r.returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            return False
+    return False
+
+
+def _validate_profile(profile: str) -> str:
+    if not PROFILE_RE.match(profile):
+        raise SystemExit(f"Nama profil tidak valid: {profile}")
+    return profile
+
+
+def _profile_path(profile: str) -> Path:
+    return VAULT_DIR / f"{_validate_profile(profile)}.sops.json"
+
+
+def _decrypt_profile(profile: str) -> dict[str, str]:
+    path = _profile_path(profile)
+    if not path.is_file():
+        return {}
+    ensure_key()
+    res = subprocess.run(
+        ["sops", "--decrypt", "--input-type", "json", "--output-type", "json", str(path)],
+        env=_sops_env(),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if res.returncode != 0:
+        raise SystemExit(f"Gagal mendekripsi profil '{profile}': {res.stderr.strip()}")
+    data = json.loads(res.stdout or "{}")
+    return {str(k): str(v) for k, v in data.items()}
+
+
+def _encrypt_profile(profile: str, data: dict[str, str]) -> Path:
+    _, pub = ensure_key()
+    _chmod_dir(VAULT_DIR)
+    target = _profile_path(profile)
+    with tempfile.TemporaryDirectory(prefix="chino-brankas-") as tmp:
+        os.chmod(tmp, 0o700)
+        plain = Path(tmp) / "secrets.json"
+        plain.write_text(json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
+        os.chmod(plain, 0o600)
+        res = subprocess.run(
+            [
+                "sops",
+                "--encrypt",
+                "--age",
+                pub,
+                "--input-type",
+                "json",
+                "--output-type",
+                "json",
+                str(plain),
+            ],
+            env=_sops_env(),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if res.returncode != 0:
+            raise SystemExit(f"Gagal mengenkripsi profil '{profile}': {res.stderr.strip()}")
+        stage = VAULT_DIR / f".{profile}.{os.getpid()}.tmp"
+        try:
+            stage.write_text(res.stdout, encoding="utf-8")
+            os.chmod(stage, 0o600)
+            stage.replace(target)
+        except Exception:
+            stage.unlink(missing_ok=True)
+            raise
+    os.chmod(target, 0o600)
+    return target
+
+
+def list_profiles() -> list[str]:
+    if not VAULT_DIR.is_dir():
+        return []
+    out = []
+    for p in sorted(VAULT_DIR.glob("*.sops.json")):
+        out.append(p.name[: -len(".sops.json")])
+    return out
+
+
+def cmd_init(args: argparse.Namespace) -> int:
+    key_path, pub = ensure_key()
+    _chmod_dir(VAULT_DIR)
+    if not _profile_path(DEFAULT_PROFILE).is_file():
+        _encrypt_profile(DEFAULT_PROFILE, {})
+    synced = backup_key_to_keyring(key_path.read_text(encoding="utf-8"))
+    if args.json:
+        print(json.dumps({
+            "initialized": True,
+            "publicKey": pub,
+            "keyPath": str(key_path),
+            "vaultDir": str(VAULT_DIR),
+            "profiles": list_profiles(),
+            "keyringSynced": synced,
+        }, indent=2))
+    else:
+        print(f"Chino Brankas siap.")
+        print(f"  Public key : {pub}")
+        print(f"  Folder vault: {VAULT_DIR}")
+        if synced:
+            print("  Keyring    : dicadangkan ke Secret Service (KWallet)")
+    return 0
+
+
+def cmd_set(args: argparse.Namespace) -> int:
+    key = args.key.strip()
+    if not KEY_RE.match(key):
+        raise SystemExit(f"Nama kunci tidak valid: {key}")
+    val = args.value
+    if val is None:
+        if sys.stdin.isatty():
+            val = getpass.getpass(f"Nilai untuk {key} (profil {args.profil}): ")
+        else:
+            val = sys.stdin.read().rstrip("\r\n")
+    data = _decrypt_profile(args.profil)
+    data[key] = val
+    _encrypt_profile(args.profil, data)
+    print(f"Tersimpan: {key} -> profil '{args.profil}' (terenkripsi age+sops)")
+    return 0
+
+
+def cmd_get(args: argparse.Namespace) -> int:
+    data = _decrypt_profile(args.profil)
+    if args.key not in data:
+        raise SystemExit(f"Kunci '{args.key}' tidak ada di profil '{args.profil}'")
+    sys.stdout.write(data[args.key] + ("" if args.raw else "\n"))
+    return 0
+
+
+def _spawn_clipboard_clear(digest: str, seconds: int) -> None:
+    if seconds <= 0:
+        return
+    code = (
+        "import hashlib, subprocess, time\n"
+        f"time.sleep({int(seconds)})\n"
+        "cur = subprocess.run(['wl-paste', '-n'], capture_output=True)\n"
+        "if cur.returncode == 0 and hashlib.sha256(cur.stdout).hexdigest() == "
+        f"{digest!r}:\n"
+        "    subprocess.run(['wl-copy', '--clear'], capture_output=True)\n"
+    )
+    subprocess.Popen(
+        [sys.executable, "-c", code],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+
+
+def cmd_copy(args: argparse.Namespace) -> int:
+    data = _decrypt_profile(args.profil)
+    if args.key not in data:
+        raise SystemExit(f"Kunci '{args.key}' tidak ada di profil '{args.profil}'")
+    secret = data[args.key]
+    if not shutil.which("wl-copy"):
+        raise SystemExit("wl-copy tidak ditemukan")
+    res = subprocess.run(["wl-copy"], input=secret, text=True, check=False)
+    if res.returncode != 0:
+        raise SystemExit("Gagal menyalin ke clipboard Wayland")
+    digest = hashlib.sha256(secret.encode("utf-8")).hexdigest()
+    _spawn_clipboard_clear(digest, args.detik)
+    if shutil.which("notify-send") and not args.quiet:
+        subprocess.run(
+            [
+                "notify-send",
+                "-a",
+                "Chino Brankas",
+                "-i",
+                "dialog-password",
+                "Secret disalin ke clipboard",
+                f"{args.profil}:{args.key} (otomatis terhapus dalam {args.detik} detik)",
+            ],
+            check=False,
+        )
+    print(f"Disalin: {args.profil}:{args.key} (auto-hapus {args.detik}s)")
+    return 0
+
+
+def cmd_list(args: argparse.Namespace) -> int:
+    if args.all_profiles:
+        profs = list_profiles()
+        out = {p: sorted(_decrypt_profile(p).keys()) for p in profs}
+        if args.json:
+            print(json.dumps(out, indent=2))
+        else:
+            for p, keys in out.items():
+                print(f"[{p}] ({len(keys)})")
+                for k in keys:
+                    print(f"  - {k}")
+        return 0
+
+    keys = sorted(_decrypt_profile(args.profil).keys())
+    if args.json:
+        print(json.dumps({"profile": args.profil, "keys": keys}, indent=2))
+    elif keys:
+        for k in keys:
+            print(k)
+    else:
+        print(f"(profil '{args.profil}' masih kosong)")
+    return 0
+
+
+def cmd_del(args: argparse.Namespace) -> int:
+    data = _decrypt_profile(args.profil)
+    if args.key not in data:
+        raise SystemExit(f"Kunci '{args.key}' tidak ada di profil '{args.profil}'")
+    del data[args.key]
+    _encrypt_profile(args.profil, data)
+    print(f"Dihapus: {args.key} dari profil '{args.profil}'")
+    return 0
+
+
+def parse_dotenv(text: str) -> dict[str, str]:
+    """Parse isi file .env standar tanpa mengeksekusi shell."""
+    out: dict[str, str] = {}
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[7:].strip()
+        if "=" not in line:
+            continue
+        key, val = line.split("=", 1)
+        key = key.strip()
+        if not KEY_RE.match(key):
+            continue
+        val = val.strip()
+        if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+            val = val[1:-1]
+        out[key] = val
+    return out
+
+
+def cmd_import_env(args: argparse.Namespace) -> int:
+    env_path = Path(args.file)
+    if not env_path.is_file():
+        raise SystemExit(f"File tidak ditemukan: {env_path}")
+    parsed = parse_dotenv(env_path.read_text(encoding="utf-8"))
+    if not parsed:
+        raise SystemExit(f"Tidak ada pasangan KEY=VALUE valid di {env_path}")
+    data = _decrypt_profile(args.profil)
+    data.update(parsed)
+    _encrypt_profile(args.profil, data)
+    print(f"Berhasil mengimpor {len(parsed)} variabel ke profil '{args.profil}'.")
+    return 0
+
+
+def cmd_export_env(args: argparse.Namespace) -> int:
+    data = _decrypt_profile(args.profil)
+    for k in sorted(data):
+        v = data[k]
+        if any(c in v for c in (" ", "\t", "#", "$", '"', "'")):
+            escaped = v.replace('"', '\\"')
+            print(f'{k}="{escaped}"')
+        else:
+            print(f"{k}={v}")
+    return 0
+
+
+def cmd_run(args: argparse.Namespace) -> int:
+    cmd = list(args.cmd)
+    if cmd and cmd[0] == "--":
+        cmd = cmd[1:]
+    if not cmd:
+        raise SystemExit("Berikan perintah setelah nama profil, contoh: chino-brankas run api -- python app.py")
+    secrets = _decrypt_profile(args.profil)
+    env = os.environ.copy()
+    env.update(secrets)
+    res = subprocess.run(cmd, env=env, check=False)
+    return res.returncode
+
+
+def cmd_status(args: argparse.Namespace) -> int:
+    profs = list_profiles()
+    info = {
+        "initialized": KEY_FILE.is_file(),
+        "keyPath": str(KEY_FILE),
+        "vaultDir": str(VAULT_DIR),
+        "profiles": profs,
+        "count": len(profs),
+    }
+    if args.json:
+        print(json.dumps(info, indent=2))
+    else:
+        state = "aktif" if info["initialized"] else "belum diinisialisasi"
+        print(f"Brankas: {state} | {len(profs)} profil: {', '.join(profs) or '-'}")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="chino-brankas", description="Brankas secret terenkripsi age + sops")
+    sub = p.add_subparsers(dest="command", required=True)
+
+    sp = sub.add_parser("init", help="Inisialisasi kunci age dan profil bawaan")
+    sp.add_argument("--json", action="store_true")
+    sp.set_defaults(func=cmd_init)
+
+    sp = sub.add_parser("pubkey", help="Tampilkan public key age")
+    sp.set_defaults(func=lambda _: print(ensure_key()[1]) or 0)
+
+    sp = sub.add_parser("profiles", help="Daftar profil brankas")
+    sp.set_defaults(func=lambda _: print("\n".join(list_profiles())) or 0)
+
+    sp = sub.add_parser("status", help="Ringkasan status brankas")
+    sp.add_argument("--json", action="store_true")
+    sp.set_defaults(func=cmd_status)
+
+    sp = sub.add_parser("set", help="Simpan atau perbarui secret")
+    sp.add_argument("key")
+    sp.add_argument("value", nargs="?")
+    sp.add_argument("--profil", "-p", default=DEFAULT_PROFILE)
+    sp.set_defaults(func=cmd_set)
+
+    sp = sub.add_parser("get", help="Baca nilai secret ke stdout")
+    sp.add_argument("key")
+    sp.add_argument("--profil", "-p", default=DEFAULT_PROFILE)
+    sp.add_argument("--raw", action="store_true", help="Tanpa newline di akhir")
+    sp.set_defaults(func=cmd_get)
+
+    sp = sub.add_parser("copy", help="Salin secret ke clipboard Wayland lalu hapus otomatis")
+    sp.add_argument("key")
+    sp.add_argument("--profil", "-p", default=DEFAULT_PROFILE)
+    sp.add_argument("--detik", type=int, default=30)
+    sp.add_argument("--quiet", action="store_true")
+    sp.set_defaults(func=cmd_copy)
+
+    sp = sub.add_parser("list", help="Tampilkan nama-nama secret (tanpa nilai)")
+    sp.add_argument("--profil", "-p", default=DEFAULT_PROFILE)
+    sp.add_argument("--all", dest="all_profiles", action="store_true")
+    sp.add_argument("--json", action="store_true")
+    sp.set_defaults(func=cmd_list)
+
+    sp = sub.add_parser("del", help="Hapus secret dari profil")
+    sp.add_argument("key")
+    sp.add_argument("--profil", "-p", default=DEFAULT_PROFILE)
+    sp.set_defaults(func=cmd_del)
+
+    sp = sub.add_parser("import-env", help="Impor pasangan KEY=VALUE dari file .env ke brankas")
+    sp.add_argument("file")
+    sp.add_argument("--profil", "-p", default=DEFAULT_PROFILE)
+    sp.set_defaults(func=cmd_import_env)
+
+    sp = sub.add_parser("export-env", help="Ekspor isi profil dalam format .env")
+    sp.add_argument("--profil", "-p", default=DEFAULT_PROFILE)
+    sp.set_defaults(func=cmd_export_env)
+
+    sp = sub.add_parser("run", help="Jalankan perintah dengan variabel lingkungan dari profil brankas")
+    sp.add_argument("profil")
+    sp.add_argument("cmd", nargs=argparse.REMAINDER)
+    sp.set_defaults(func=cmd_run)
+
+    return p
+
+
+def main() -> int:
+    parser = build_parser()
+    args = parser.parse_args()
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

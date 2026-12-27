@@ -143,6 +143,8 @@ Di aplikasi AI, daftarkan server MCP dengan perintah `~/.local/bin/chino-kontrol
 
 Claude Code: `claude mcp add --scope user chino-control -- ~/.local/bin/chino-kontrol mcp`. Antigravity: `agy mcp add chino-control ~/.local/bin/chino-kontrol mcp`.
 
+Untuk konteks dev lokal read-only (status DevEnv Docker, Ollama, daftar proyek, port dev aktif, mode kerja, catatan Obsidian, `chino doctor`): `claude mcp add --scope user chino-dev -- ~/.local/bin/chino-dev-mcp` atau `agy mcp add chino-dev ~/.local/bin/chino-dev-mcp`.
+
 Untuk widget Chino AI, klik tombol gerigi di popupnya, lalu pilih penyedia (Ollama, OpenRouter, Gemini, OpenAI, atau alamat lain), kunci API, dan model. Kuncinya disimpan di `~/.config/ai-agents/providers.env`, yang tidak ikut masuk repo. Di halaman yang sama ada **Browser untuk AI**: jendela terpisah, atau Chromium yang sedang dipakai. Pilihan kedua butuh izin sekali di `chrome://inspect/#remote-debugging`, lalu Chromium bertanya setiap AI mulai menyambung; semua tab dan akun yang sedang masuk terlihat oleh AI. Sesudah setiap jawaban, widget menampilkan jumlah request dan token yang terpakai (untuk penyedia luar).
 
 | Tindakan | Aturan |
@@ -255,8 +257,11 @@ Jika Plasma belum pernah dibuka, login sekali, lalu jalankan `chino layout apply
 | `chino apply` | Pasang isi repo ke laptop. Perbedaan ditampilkan dan ditanyakan dulu; versi lama masuk `~/.local/state/chino/backup/` |
 | `chino apply --dry-run --detail` | Lihat perbedaannya saja |
 | `chino layout apply` | Pasang susunan panel dan widget. Widget tambahan Anda dibiarkan, kecuali dengan `--reset` |
-| `chino-update` | Update aman: berita Arch, titik kembali, update, lalu periksa sesudah restart. `lihat` hanya melihat, `kembali` memasang versi lama |
-| `chino-bg` | Kustomisasi latar kaca blur & sprite/wallpaper Kafuu Chino di Code-OSS, Kitty, Vesktop, Obsidian, & KWin (`status`, `list`, `mode chino\|glass\|solid`, `set <app\|all> <gambar>`, `random`, `edit`) |
+| `chino-update` | Update aman: berita Arch, titik kembali, update, lalu periksa sesudah restart. `lihat` hanya melihat, `kembali` memasang versi lama, `--snapshot` buat snapshot Timeshift saat paket inti berubah |
+| `chino-bg` | Kustomisasi latar kaca blur & sprite/wallpaper Kafuu Chino di Code-OSS, Kitty, Vesktop, Obsidian, Chromium, & KWin (`status`, `list`, `mode chino\|glass\|solid`, `set <app\|all> <gambar>`, `random`, `edit`) |
+| `chino-brankas` | Brankas secret & `.env` terenkripsi `age` + `sops` (`init`, `set`, `get`, `copy`, `list`, `import-env`, `run <profil> -- <cmd>`) |
+| `chino-webapp` | Buka WebUI lokal (`ai`, `adminer`, `mailpit`, `s3`, `dozzle`, `qdrant`) sebagai jendela aplikasi Chromium bersih tanpa bar tab |
+| `chino-dev-mcp` | Server MCP stdio read-only untuk memeriksa status DevEnv, proyek, port aktif, mode kerja, catatan Obsidian, dan `chino doctor` |
 | `chino-proxy` | Kelola rute HTTPS lokal `https://*.localhost` lewat Caddy (`status`, `list`, `add <nama> <port>`, `rm <nama>`) |
 | `chino-share` | Bagikan server lokal sementara via Cloudflared (`chino-share <port>`, `stop`) dengan indikator di Dynamic Island, atau kelola `tailscale` |
 | `formaknot` | Luncurkan **FormaKnot** (File Studio + Brankas Vault IWNOTS) dengan guard Wayland NVIDIA |
@@ -273,6 +278,7 @@ Jika Plasma belum pernah dibuka, login sekali, lalu jalankan `chino layout apply
    - Tema browser: `~/.local/share/chino-chromium-themes/chino-mocha` *(atau `chino-latte`)*
    - Tampilan Home & Searchbar: `~/.local/share/chino-chromium-newtab`
 3. Restart Chromium agar `--ozone-platform-hint=auto`, akselerasi GPU/NVDEC, dan managed policy aktif penuh.
+4. Di tab baru (**Rabbit House Home**), tekan `C` untuk membuka Studio Kustomisasi (galeri semua wallpaper/Koleksi/sprite Chino + upload gambar kustom + posisi/opacity/blur/aksen), `Ctrl+K` untuk Command Palette (pindah engine/bang/timer fokus Pomodoro), dan `Z` untuk Mode Zen.
 
 ### 4. DevEnv dan Backup
 ```bash

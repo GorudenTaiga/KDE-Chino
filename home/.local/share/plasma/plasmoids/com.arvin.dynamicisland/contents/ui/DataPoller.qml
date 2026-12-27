@@ -18,8 +18,12 @@ Item {
     readonly property string mediaJsonFile: homeDirectory + "/.cache/dynamic-island-media.json"
     readonly property string installJsonFile: homeDirectory + "/.cache/dynamic-island-install.json"
     readonly property string llmJsonFile: homeDirectory + "/.cache/dynamic-island-llm.json"
+    readonly property string pomodoroJsonFile: homeDirectory + "/.cache/chino-pomodoro-state.json"
+    readonly property string sholatJsonFile: homeDirectory + "/.local/share/chino/sholat.json"
 
     readonly property string recordFile: String(Platform.StandardPaths.writableLocation(Platform.StandardPaths.RuntimeLocation)).replace("file://", "") + "/chino/rekam.json"
+    property var cachedSholatData: null
+    property int slowTick: 0
 
     function pollRecording() {
         var xhr = new XMLHttpRequest()
@@ -63,6 +67,86 @@ Item {
             islandRoot.tunnelPort = alive ? Number(o.port) : 0
         }
         xhr.send()
+    }
+
+    function pollBackup() {
+        var xhr = new XMLHttpRequest()
+        xhr.open("GET", "file://" + recordFile.replace("rekam.json", "backup.json"), true)
+        xhr.onreadystatechange = function () {
+            if (xhr.readyState !== 4)
+                return
+            var o = null
+            try { o = JSON.parse(xhr.responseText) } catch (e) { }
+            var alive = !!(o && o.active && (Date.now() / 1000 - Number(o.started || 0)) < 7200)
+            islandRoot.backupTarget = alive ? String(o.target || "Lokal") : ""
+        }
+        xhr.send()
+    }
+
+    function pollPomodoro() {
+        var xhr = new XMLHttpRequest()
+        xhr.open("GET", "file://" + pomodoroJsonFile, true)
+        xhr.onreadystatechange = function () {
+            if (xhr.readyState !== 4)
+                return
+            var o = null
+            try { o = JSON.parse(xhr.responseText) } catch (e) { }
+            var nowSec = Date.now() / 1000
+            var endEpoch = o ? Number(o.endEpoch || 0) : 0
+            var active = !!(o && o.running === true && endEpoch > nowSec)
+            islandRoot.pomodoroMode = active ? String(o.mode || "focus") : ""
+            islandRoot.pomodoroSeconds = active ? Math.max(0, Math.floor(endEpoch - nowSec)) : -1
+            islandRoot.pomodoroNote = active ? String(o.note || "") : ""
+        }
+        xhr.send()
+    }
+
+    function updateSholatCountdown(data) {
+        if (!islandRoot)
+            return
+        if (!data || !data.days) {
+            islandRoot.sholatSoonText = ""
+            return
+        }
+        var now = new Date()
+        var yyyy = now.getFullYear()
+        var mm = (now.getMonth() + 1 < 10 ? "0" : "") + (now.getMonth() + 1)
+        var dd = (now.getDate() < 10 ? "0" : "") + now.getDate()
+        var day = data.days[yyyy + "-" + mm + "-" + dd]
+        if (!day) {
+            islandRoot.sholatSoonText = ""
+            return
+        }
+        var names = ["subuh", "dzuhur", "ashar", "maghrib", "isya"]
+        var labels = { subuh: "Subuh", dzuhur: "Dzuhur", ashar: "Ashar", maghrib: "Maghrib", isya: "Isya" }
+        var nowMs = now.getTime()
+        var bestDiff = 9999999
+        var bestName = ""
+        for (var i = 0; i < names.length; i++) {
+            var key = names[i]
+            var raw = String(day[key] || "")
+            var parts = raw.split(":")
+            if (parts.length !== 2)
+                continue
+            var target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Number(parts[0]), Number(parts[1]), 0)
+            var diffMs = target.getTime() - nowMs
+            if (diffMs > 0 && diffMs <= 15 * 60 * 1000 && diffMs < bestDiff) {
+                bestDiff = diffMs
+                bestName = labels[key]
+            }
+        }
+        islandRoot.sholatSoonText = bestName ? (bestName + " dlm " + Math.max(1, Math.ceil(bestDiff / 60000)) + "m") : ""
+    }
+
+    function pollSholat() {
+        if (!cachedSholatData || slowTick % 40 === 0) {
+            readJsonFile(sholatJsonFile, function (o) {
+                poller.cachedSholatData = o
+                poller.updateSholatCountdown(o)
+            })
+        } else if (slowTick % 10 === 0) {
+            updateSholatCountdown(cachedSholatData)
+        }
     }
 
     function readJsonFile(path, assignFn) {
@@ -211,6 +295,10 @@ Item {
         pollRecording()
         pollControl()
         pollTunnel()
+        pollBackup()
+        pollPomodoro()
+        pollSholat()
+        slowTick = (slowTick + 1) % 10000
         if (islandRoot.userSticky === "media" && !islandRoot.mediaModeActive)
             islandRoot.userSticky = ""
     }

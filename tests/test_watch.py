@@ -165,6 +165,27 @@ class FactsTest(unittest.TestCase):
         self.assertEqual(json.loads(path.read_text())["activeMinutes"], 2)
         self.assertEqual([p.name for p in path.parent.iterdir()], ["kabar.json"])
 
+    def test_power_watcher_triggers_once_on_ac_unplug(self):
+        pwr = self.tmp / "power_supply/AC"
+        pwr.mkdir(parents=True)
+        (pwr / "type").write_text("Mains\n")
+        (pwr / "online").write_text("1\n")
+        cfg = self.tmp / "auto-mode.json"
+        watcher = self.watch.PowerWatcher(self.tmp / "power_supply", cfg)
+        with mock.patch("subprocess.Popen") as popen:
+            self.assertEqual(watcher.check(10.0), "")
+            popen.assert_not_called()
+            (pwr / "online").write_text("0\n")
+            self.assertEqual(watcher.check(20.0), "prompt")
+            self.assertEqual(popen.call_count, 1)
+            self.assertEqual(watcher.check(30.0), "")  # tetap baterai: tidak spam
+            (pwr / "online").write_text("1\n")
+            self.assertEqual(watcher.check(90.0), "")
+            cfg.write_text('{"auto_battery": true}')
+            (pwr / "online").write_text("0\n")
+            self.assertEqual(watcher.check(100.0), "auto")
+            self.assertTrue(any("chino-mode" in str(call.args[0]) and "hemat" in call.args[0] for call in popen.call_args_list))
+
 
 @unittest.skipUnless(plasma_session.available(), "butuh Plasma")
 class IdleTest(unittest.TestCase):

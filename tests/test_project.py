@@ -195,11 +195,23 @@ class DevTest(ProjectCase):
     def test_browser_opens_the_port_of_this_terminal(self):
         self.package()
         self.fake("xdg-open", LOGGER)
+        self.fake("chino-proxy", LOGGER)
         server = "import socket,time; s=socket.socket(); s.bind(('127.0.0.1',0)); s.listen(); open('%s','w').write(str(s.getsockname()[1])); time.sleep(6)" % (self.tmp / "port")
         (self.tmp / "server.py").write_text(server)
         self.fake("kitty", f"#!/bin/sh\n{sys.executable} {self.tmp}/server.py\n")
         self.run_script("open", "alpha", CHINO_PROYEK_PORT_MAKS="65536")
-        self.assertEqual(self.calls("xdg-open"), [[f"http://localhost:{(self.tmp / 'port').read_text()}"]])
+        port = (self.tmp / "port").read_text()
+        self.assertEqual(self.calls("xdg-open"), [[f"http://localhost:{port}"]])
+        self.assertEqual(self.calls("chino-proxy"), [["add", "alpha", port]])
+
+        # Dengan "https": true di projects.json, langsung buka https://beta.localhost
+        beta = self.home / "Projects/beta"
+        (beta / "node_modules").mkdir(parents=True)
+        (beta / "package.json").write_text(json.dumps({"scripts": {"dev": "next dev"}}))
+        self.log.write_text("")
+        self.config({"beta": {"https": True}})
+        self.run_script("open", "beta", CHINO_PROYEK_PORT_MAKS="65536")
+        self.assertEqual(self.calls("xdg-open"), [["https://beta.localhost"]])
 
 
 class UmumTest(ProjectCase):

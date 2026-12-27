@@ -2,6 +2,7 @@
 """Update aman.
 
 chino-update            berita Arch, titik kembali, lalu update
+chino-update --snapshot paksa buat snapshot Timeshift sebelum update paket inti
 chino-update lihat      hanya lihat update dan berita, tanpa mengubah apa pun
 chino-update kembali    pasang lagi versi sebelum update terakhir (bisa dari tty)
 chino-update periksa    periksa hasil update sesudah restart (dijalankan service)
@@ -33,7 +34,12 @@ def check() -> int:
 
 
 def main(args: list) -> int:
-    what = {(): update.start, ("lihat",): update.look, ("kembali",): update.back, ("periksa",): check}.get(tuple(a for a in args if a != "--tunggu"))
+    if "--snapshot" in args:
+        import os
+        os.environ["CHINO_UPDATE_TIMESHIFT"] = "1"
+    what = {(): update.start, ("lihat",): update.look, ("kembali",): update.back, ("periksa",): check}.get(
+        tuple(a for a in args if a not in ("--tunggu", "--snapshot"))
+    )
     if not what:
         print(__doc__, file=sys.stderr)
         return 2

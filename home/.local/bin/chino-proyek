@@ -74,7 +74,24 @@ def ports(pid: int) -> list[int]:
     return sorted({int(line.split()[3].rpartition(":")[2]) for line in lines if family & {int(p) for p in re.findall(r"pid=(\d+)", line)}})
 
 
-def open_browser(path: Path, seconds: int = 90) -> None:
+def wants_https(name: str) -> bool:
+    try:
+        return bool(json.loads(SETTINGS.read_text(encoding="utf-8")).get(name, {}).get("https", False))
+    except (OSError, ValueError, AttributeError, TypeError):
+        return False
+
+
+def register_proxy(name: str, port: int, https: bool = False) -> str:
+    """Daftarkan port proyek ke Caddy (chino-proxy) bila tersedia; kembalikan URL tujuan."""
+    if proxy := shutil.which("chino-proxy"):
+        res = subprocess.run([proxy, "add", name, str(port)], capture_output=True, text=True, timeout=5)
+        if https and res.returncode == 0:
+            slug = re.sub(r"[^a-z0-9-]+", "-", name.lower()).strip("-") or "app"
+            return f"https://{slug}.localhost"
+    return f"http://localhost:{port}"
+
+
+def open_browser(path: Path, seconds: int = 90, https: bool = False) -> None:
     """Buka alamat server begitu ia siap. Port tinggi dilewati: itu port acak untuk urusan dalam server."""
     limit, begin = int(os.environ.get("CHINO_PROYEK_PORT_MAKS", 32768)), time.monotonic()
     php, seen = (path / "artisan").exists(), False
@@ -88,7 +105,7 @@ def open_browser(path: Path, seconds: int = 90) -> None:
         seen = True
         # Laravel: Vite (5173) sering siap lebih dulu, tetapi halamannya ada di port artisan
         if found := [p for p in ports(pid) if p < limit and not (php and 5170 <= p < 5190)]:
-            start("xdg-open", f"http://localhost:{found[0]}")
+            start("xdg-open", register_proxy(path.name, found[0], https=https))
             return
 
 
@@ -171,7 +188,7 @@ def open_project(name: str) -> int:
         tell(f"Proyek {path.name}", text)
         return 1
     if browser:
-        open_browser(path)
+        open_browser(path, https=wants_https(path.name))
     return 0
 
 

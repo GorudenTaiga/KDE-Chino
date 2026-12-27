@@ -51,6 +51,9 @@ QtObject {
         if (mode === "media") return Qt.rgba(0.4, 0.2, 0.5, 1.0)
         if (mode === "ambient") return ambientSilver
         if (mode === "llm") return Qt.rgba(0.15, 0.35, 0.4, 1.0)
+        if (mode === "pomodoro") return Qt.rgba(0.75, 0.42, 0.18, 1.0)
+        if (mode === "sholat") return Qt.rgba(0.16, 0.52, 0.32, 1.0)
+        if (mode === "backup") return Qt.rgba(0.12, 0.40, 0.62, 1.0)
         if (isInstalling) return Qt.rgba(0.12, 0.35, 0.65, 1.0)
         if (isUninstalling) return Qt.rgba(0.75, 0.25, 0.15, 1.0)
         if (isInstalled) return Qt.rgba(0.15, 0.55, 0.25, 1.0)
@@ -118,6 +121,9 @@ QtObject {
         if (mode === "media") return "#cba6f7"
         if (mode === "ambient") return ambientSilver
         if (mode === "llm") return "#f5c2e7"
+        if (mode === "pomodoro") return "#fab387"
+        if (mode === "sholat") return "#a6e3a1"
+        if (mode === "backup") return "#74c7ec"
         if (isInstalling) return "#74c7ec"
         if (isUninstalling) return "#f38ba8"
         if (isInstalled || isUninstalled) return "#a6e3a1"
@@ -135,6 +141,9 @@ QtObject {
         if (mode === "media") return "#8839ef"
         if (mode === "ambient") return "#4c4f69"
         if (mode === "llm") return "#ea76cb"
+        if (mode === "pomodoro") return "#fe640b"
+        if (mode === "sholat") return "#40a02b"
+        if (mode === "backup") return "#209fb5"
         if (isInstalling) return "#209fb5"
         if (isUninstalling) return "#d20f39"
         if (isInstalled || isUninstalled) return "#40a02b"

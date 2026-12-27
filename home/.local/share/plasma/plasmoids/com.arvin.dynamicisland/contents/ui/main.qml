@@ -110,12 +110,27 @@ PlasmoidItem {
     property int tunnelPort: 0
     readonly property bool tunnelActive: tunnelPort > 0
 
+    // Kontekstual: backup berlangsung, timer Pomodoro berjalan, atau Sholat < 15 menit lagi.
+    property string backupTarget: ""
+    readonly property bool backupActive: backupTarget !== ""
+    property string pomodoroMode: ""
+    property int pomodoroSeconds: -1
+    property string pomodoroNote: ""
+    readonly property bool pomodoroActive: pomodoroSeconds >= 0 && pomodoroMode !== ""
+    property string sholatSoonText: ""
+    readonly property bool sholatSoon: sholatSoonText !== ""
+
     readonly property string priorityMode:
         controlled ? "control" :
         tunnelActive ? "control" :
         recording ? "record" :
         assistant.onPill ? "ambient" :
-        Mode.resolvePriority(userSticky === "system" && !settings.showSystem ? "" : userSticky, installModeActive, mediaModeActive, llmModeActive, defaultPriority)
+        Mode.resolvePriority(userSticky === "system" && !settings.showSystem ? "" : userSticky, installModeActive, mediaModeActive, llmModeActive, defaultPriority) !== "idle"
+            ? Mode.resolvePriority(userSticky === "system" && !settings.showSystem ? "" : userSticky, installModeActive, mediaModeActive, llmModeActive, defaultPriority) :
+        backupActive ? "backup" :
+        pomodoroActive ? "pomodoro" :
+        sholatSoon ? "sholat" :
+        "idle"
 
     function setPriority(mode) { userSticky = mode }
 
@@ -163,6 +178,7 @@ PlasmoidItem {
     property bool hasStatus: installModeActive || llmModeActive
     property bool hasContent: hasMedia || hasStatus || installModeActive || llmModeActive
         || priorityMode === "system" || recording || controlled || tunnelActive
+        || backupActive || pomodoroActive || sholatSoon
     property bool isDefaultState: priorityMode === "idle" && !hasMedia && !installModeActive && !llmModeActive
 
     // Desired label (may wait for grow animation before becoming visible)
@@ -434,6 +450,9 @@ PlasmoidItem {
         if (controlled) return controlLabel
         if (tunnelActive) return "Tunnel :" + tunnelPort + " · Hentikan"
         if (recording) return Format.recordText(recordSeconds)
+        if (priorityMode === "backup") return "Backup · " + backupTarget
+        if (priorityMode === "pomodoro") return Format.pomodoroText(pomodoroMode, pomodoroSeconds, pomodoroNote)
+        if (priorityMode === "sholat") return sholatSoonText
         if (priorityMode === "ambient") return assistant.label
         return Mode.getDisplayText(priorityMode, {
             installData: installData,

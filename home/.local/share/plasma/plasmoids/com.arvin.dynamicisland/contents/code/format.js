@@ -31,3 +31,12 @@ function recordText(seconds) {
     var hours = Math.floor(seconds / 3600)
     return "Merekam " + (hours ? hours + ":" : "") + two(Math.floor(seconds / 60) % 60) + ":" + two(seconds % 60)
 }
+
+function pomodoroText(mode, seconds, note) {
+    function two(n) { return (n < 10 ? "0" : "") + n }
+    var mm = two(Math.floor(seconds / 60))
+    var ss = two(seconds % 60)
+    var prefix = (mode === "short" || mode === "long") ? "Istirahat" : (mode === "deep" ? "Deep" : "Fokus")
+    var tail = note ? (" · " + String(note).slice(0, 18)) : ""
+    return prefix + " " + mm + ":" + ss + tail
+}
