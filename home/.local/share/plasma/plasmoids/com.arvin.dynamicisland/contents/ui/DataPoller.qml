@@ -14,15 +14,18 @@ Item {
     property var mprisModel
     property string homeDirectory: ""
 
-    readonly property string sysJsonFile: homeDirectory + "/.cache/dynamic-island-sys.json"
-    readonly property string mediaJsonFile: homeDirectory + "/.cache/dynamic-island-media.json"
-    readonly property string installJsonFile: homeDirectory + "/.cache/dynamic-island-install.json"
-    readonly property string llmJsonFile: homeDirectory + "/.cache/dynamic-island-llm.json"
+    readonly property string runtimeDir: String(Platform.StandardPaths.writableLocation(Platform.StandardPaths.RuntimeLocation)).replace("file://", "")
+    readonly property string diDir: runtimeDir + "/chino/di"
+    readonly property string sysJsonFile: diDir + "/dynamic-island-sys.json"
+    readonly property string mediaJsonFile: diDir + "/dynamic-island-media.json"
+    readonly property string installJsonFile: diDir + "/dynamic-island-install.json"
+    readonly property string llmJsonFile: diDir + "/dynamic-island-llm.json"
     readonly property string pomodoroJsonFile: homeDirectory + "/.cache/chino-pomodoro-state.json"
     readonly property string sholatJsonFile: homeDirectory + "/.local/share/chino/sholat.json"
 
-    readonly property string recordFile: String(Platform.StandardPaths.writableLocation(Platform.StandardPaths.RuntimeLocation)).replace("file://", "") + "/chino/rekam.json"
+    readonly property string recordFile: runtimeDir + "/chino/rekam.json"
     property var cachedSholatData: null
+    property var lastRaw: ({})
     property int slowTick: 0
 
     function pollRecording() {
@@ -31,8 +34,12 @@ Item {
         xhr.onreadystatechange = function () {
             if (xhr.readyState !== 4)
                 return
+            var raw = (xhr.responseText || "").trim()
+            if (raw === poller.lastRaw["rec"] && islandRoot.recordSeconds < 0)
+                return
+            poller.lastRaw["rec"] = raw
             var now = Date.now() / 1000, o = null
-            try { o = JSON.parse(xhr.responseText) } catch (e) { }
+            try { if (raw) o = JSON.parse(raw) } catch (e) { }
             // Tanpa denyut baru berarti perekamnya mati mendadak.
             var alive = o && now - o.denyut < 10 && o.mulai > 0
             islandRoot.recordSeconds = alive ? Math.max(0, Math.floor(now - o.mulai)) : -1
@@ -46,8 +53,12 @@ Item {
         xhr.onreadystatechange = function () {
             if (xhr.readyState !== 4)
                 return
+            var raw = (xhr.responseText || "").trim()
+            if (raw === poller.lastRaw["ctrl"])
+                return
+            poller.lastRaw["ctrl"] = raw
             var o = null
-            try { o = JSON.parse(xhr.responseText) } catch (e) { }
+            try { if (raw) o = JSON.parse(raw) } catch (e) { }
             var alive = o && (o.keadaan === "dijeda" || Date.now() / 1000 - o.denyut < 10)
             islandRoot.controlState = alive ? String(o.keadaan) : ""
             islandRoot.controlLabel = alive ? Format.controlText(o) : ""
@@ -61,8 +72,12 @@ Item {
         xhr.onreadystatechange = function () {
             if (xhr.readyState !== 4)
                 return
+            var raw = (xhr.responseText || "").trim()
+            if (raw === poller.lastRaw["tunnel"])
+                return
+            poller.lastRaw["tunnel"] = raw
             var o = null
-            try { o = JSON.parse(xhr.responseText) } catch (e) { }
+            try { if (raw) o = JSON.parse(raw) } catch (e) { }
             var alive = !!(o && o.active && o.port > 0)
             islandRoot.tunnelPort = alive ? Number(o.port) : 0
         }
@@ -75,8 +90,12 @@ Item {
         xhr.onreadystatechange = function () {
             if (xhr.readyState !== 4)
                 return
+            var raw = (xhr.responseText || "").trim()
+            if (raw === poller.lastRaw["backup"])
+                return
+            poller.lastRaw["backup"] = raw
             var o = null
-            try { o = JSON.parse(xhr.responseText) } catch (e) { }
+            try { if (raw) o = JSON.parse(raw) } catch (e) { }
             var alive = !!(o && o.active && (Date.now() / 1000 - Number(o.started || 0)) < 7200)
             islandRoot.backupTarget = alive ? String(o.target || "Lokal") : ""
         }
@@ -89,8 +108,12 @@ Item {
         xhr.onreadystatechange = function () {
             if (xhr.readyState !== 4)
                 return
+            var raw = (xhr.responseText || "").trim()
+            if (raw === poller.lastRaw["pomodoro"] && islandRoot.pomodoroSeconds < 0)
+                return
+            poller.lastRaw["pomodoro"] = raw
             var o = null
-            try { o = JSON.parse(xhr.responseText) } catch (e) { }
+            try { if (raw) o = JSON.parse(raw) } catch (e) { }
             var nowSec = Date.now() / 1000
             var endEpoch = o ? Number(o.endEpoch || 0) : 0
             var active = !!(o && o.running === true && endEpoch > nowSec)
@@ -158,8 +181,9 @@ Item {
             if (!(xhr.status === 200 || xhr.status === 0))
                 return
             var raw = (xhr.responseText || "").trim()
-            if (!raw)
+            if (!raw || raw === poller.lastRaw[path])
                 return
+            poller.lastRaw[path] = raw
             try {
                 assignFn(JSON.parse(raw))
             } catch (e) { }
@@ -306,7 +330,7 @@ Item {
     // Single file poller for the JSON caches + media-cache fallback
     Timer {
         id: filePoller
-        interval: 750
+        interval: 1500
         running: true
         repeat: true
         onTriggered: poller.readJsonCaches()
@@ -314,7 +338,7 @@ Item {
 
     // Backup poll — nested MPRIS property signals are easy to miss
     Timer {
-        interval: 1500
+        interval: 2500
         running: true
         repeat: true
         onTriggered: poller.syncMprisPlayer()

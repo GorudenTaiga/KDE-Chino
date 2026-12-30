@@ -259,7 +259,7 @@ class LayoutTest(unittest.TestCase):
 
     def test_repo_layout(self):
         data = json.loads(REPO_LAYOUT.read_text())
-        self.assertEqual([len(d["widgets"]) for d in data["desktops"]], [9, 6])
+        self.assertEqual([len(d["widgets"]) for d in data["desktops"]], [8, 2])
         self.assertEqual([(p["screen"], p["location"]) for p in data["panels"]],
                          [(0, "top"), (0, "bottom"), (1, "top"), (1, "bottom")])
 
@@ -274,13 +274,14 @@ class LayoutTest(unittest.TestCase):
                     side = "kiri" if x < 480 else "kanan" if x + width > 1440 else "tengah"
                     rows.setdefault(side, {}).setdefault((y, y + height), []).append((x, x + width))
             left, right = (sorted(rows.get(k, {}).items()) for k in ("kiri", "kanan"))
-            self.assertGreater(len(left), 3)
+            self.assertGreaterEqual(len(left), 2)
             for column in (left, right):
                 for (upper, _), (lower, _) in zip(column, column[1:]):
                     self.assertEqual(lower[0] - upper[1], 16, (desktop["screen"], upper, lower))
             self.assertEqual({min(spans)[0] for _, spans in left}, {48})
             self.assertEqual(len({max(spans)[1] for _, spans in left}), 1, left)
-            self.assertEqual({max(spans)[1] for _, spans in right}, {1920 - 48})
+            if right:
+                self.assertEqual({max(spans)[1] for _, spans in right}, {1920 - 48})
             for _, spans in left:
                 for one, two in zip(sorted(spans), sorted(spans)[1:]):
                     self.assertEqual(two[0] - one[1], 16)
@@ -341,7 +342,7 @@ class LayoutPlasmaTest(unittest.TestCase):
 
     def test_two_screens(self):
         shown, _ = self.check(2)
-        self.assertEqual(shown, ["15", "4"])
+        self.assertEqual(shown, ["10", "4"])
 
     def test_one_screen_keeps_second_for_later(self):
         _, messages = self.check(1)

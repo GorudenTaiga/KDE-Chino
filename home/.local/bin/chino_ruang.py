@@ -22,6 +22,8 @@ CLEANABLE = MB * 5
 CACHES = {
     "go": ("cache build Go", ".cache/go-build"),
     "npm": ("cache npm", ".npm/_cacache"),
+    "cargo": ("cache crate Cargo", ".cargo/registry/cache"),
+    "cargo-src": ("ekstrak crate Cargo", ".cargo/registry/src"),
     "composer": ("cache Composer", ".cache/composer"),
     "pip": ("cache pip", ".cache/pip"),
     "uv": ("cache uv", ".cache/uv"),

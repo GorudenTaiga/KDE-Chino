@@ -2,8 +2,8 @@
 Description=Jadwal sinkronisasi backup Google Drive harian Chino
 
 [Timer]
+OnStartupSec=12min
 OnCalendar=daily
-Persistent=true
 RandomizedDelaySec=15min
 
 [Install]

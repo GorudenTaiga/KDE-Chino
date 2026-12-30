@@ -32,8 +32,9 @@ from typing import Any
 DEFAULT_CLIENT_ID = "383226320970055681"
 POMODORO_STATE = Path.home() / ".cache/chino-pomodoro-state.json"
 CONFIG_FILE = Path.home() / ".config/chino-rpc-config.json"
-RUNTIME_FILE = Path.home() / ".cache/chino-rpc-runtime.json"
-TEST_STATE_FILE = Path.home() / ".cache/chino-rpc-test.json"
+_RUNTIME_BASE = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "chino"
+RUNTIME_FILE = _RUNTIME_BASE / "rpc-runtime.json"
+TEST_STATE_FILE = _RUNTIME_BASE / "rpc-test.json"
 TRANSIENT_INSPECT_CLASSES = {"yapfast", "io.github.yapfast.yapfast", "discord", "krunner", "systemsettings", "plasmashell"}
 
 # Verified public HTTP 200 image/png URLs (Discord Rich Presence rejects SVGs and local file:// paths)
@@ -664,14 +665,23 @@ def _get_active_window_info() -> tuple[str, str]:
 
 
 def _count_devenv_containers() -> int:
-    if not shutil.which("docker"):
+    kiri_sock = Path("/run/kiri/docker.sock")
+    docker_sock = Path("/run/docker.sock")
+    if kiri_sock.exists() and shutil.which("kiri"):
+        cmd = ["kiri", "ps", "--filter", "name=dev-", "-q"]
+        env = {**os.environ, "DOCKER_HOST": f"unix://{kiri_sock}"}
+    elif docker_sock.exists() and shutil.which("docker"):
+        cmd = ["docker", "ps", "--filter", "name=dev-", "-q"]
+        env = None
+    else:
         return 0
     try:
         cnt = subprocess.check_output(
-            ["docker", "ps", "--filter", "name=dev-", "-q"],
+            cmd,
             stderr=subprocess.DEVNULL,
             text=True,
             timeout=1.5,
+            env=env,
         ).strip()
         return len([x for x in cnt.splitlines() if x.strip()]) if cnt else 0
     except Exception:
@@ -1168,7 +1178,27 @@ def run_daemon() -> None:
     active_client_id = str(cfg.get("client_id") or DEFAULT_CLIENT_ID).strip()
     ipc = DiscordIPC(active_client_id)
     last_sent_key: str | None = "__init__"
+    last_sent_at: float = 0.0
+    min_update_interval = 12.0
     last_logged_err = ""
+    last_runtime_sig: tuple[Any, ...] | None = None
+    last_runtime_write: float = 0.0
+
+    def emit_runtime(payload: dict[str, Any], force: bool = False) -> None:
+        nonlocal last_runtime_sig, last_runtime_write
+        sig = (
+            payload.get("connected"),
+            payload.get("socket_path"),
+            payload.get("client_id"),
+            payload.get("last_error"),
+            payload.get("last_ack_ok"),
+            payload.get("last_activity_details"),
+        )
+        now_m = time.monotonic()
+        if force or sig != last_runtime_sig or (now_m - last_runtime_write) >= 60.0:
+            _write_runtime(payload)
+            last_runtime_sig = sig
+            last_runtime_write = now_m
 
     while _RUNNING:
         cfg = load_config()
@@ -1178,13 +1208,14 @@ def run_daemon() -> None:
             active_client_id = desired_client_id
             ipc = DiscordIPC(active_client_id)
             last_sent_key = "__init__"
+            last_sent_at = 0.0
 
         if ipc.sock is None:
             if not ipc.connect():
                 if ipc.last_error and ipc.last_error != last_logged_err:
                     print(f"[chino-rpc] connect failed: {ipc.last_error}", file=sys.stderr, flush=True)
                     last_logged_err = ipc.last_error
-                _write_runtime({
+                emit_runtime({
                     "connected": False,
                     "socket_path": "",
                     "client_id": active_client_id,
@@ -1193,24 +1224,29 @@ def run_daemon() -> None:
                     "updated_at": int(time.time()),
                 })
                 last_sent_key = "__init__"
-                time.sleep(5.0)
+                last_sent_at = 0.0
+                time.sleep(15.0)
                 continue
             print(f"[chino-rpc] connected to {ipc.connected_socket} (client_id={active_client_id})", file=sys.stderr, flush=True)
             last_logged_err = ""
 
         act = compute_activity(cfg)
         key = json.dumps(act, sort_keys=True) if act is not None else "null"
-        if key != last_sent_key:
+        now = time.monotonic()
+        due = last_sent_key == "__init__" or act is None or (now - last_sent_at) >= min_update_interval
+        if key != last_sent_key and due:
             if ipc.set_activity(act):
                 last_sent_key = key
+                last_sent_at = now
                 last_logged_err = ""
             else:
                 if ipc.last_error and ipc.last_error != last_logged_err:
                     print(f"[chino-rpc] {ipc.last_error}", file=sys.stderr, flush=True)
                     last_logged_err = ipc.last_error
                 last_sent_key = "__init__"
+                last_sent_at = 0.0
 
-        _write_runtime({
+        emit_runtime({
             "connected": ipc.sock is not None,
             "socket_path": ipc.connected_socket,
             "client_id": active_client_id,
@@ -1220,7 +1256,7 @@ def run_daemon() -> None:
             "updated_at": int(time.time()),
         })
 
-        poll = max(2.0, min(60.0, float(cfg.get("poll_interval") or 4.0)))
+        poll = max(4.0, min(60.0, float(cfg.get("poll_interval") or 6.0)))
         time.sleep(poll)
 
     if ipc.sock is not None:

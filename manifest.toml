@@ -144,42 +144,36 @@ dst = "Projects/dev-env"
 src = "stacks/open-webui"
 dst = "Projects/open-webui"
 
-# --- Ikon Vesktop: satu sumber, beberapa nama dan tema ikon ---
+# --- Ikon Yapfast (Chino): satu sumber, beberapa nama dan tema ikon ---
 [[link]]
-src = "assets/icons/vesktop.png"
-dst = ".local/share/icons/hicolor/512x512/apps/vesktop.png"
-
-[[link]]
-src = "assets/icons/vesktop.png"
-dst = ".local/share/icons/hicolor/512x512/apps/dev.vencord.Vesktop.png"
+src = "assets/icons/yapfast.png"
+dst = ".local/share/icons/hicolor/512x512/apps/io.github.yapfast.Yapfast.png"
 mode = "oneway"
 
 [[link]]
-src = "assets/icons/vesktop.svg"
-dst = ".local/share/icons/hicolor/scalable/apps/vesktop.svg"
-
-[[link]]
-src = "assets/icons/vesktop.svg"
-dst = ".local/share/icons/hicolor/scalable/apps/dev.vencord.Vesktop.svg"
+src = "assets/icons/yapfast-256.png"
+dst = ".local/share/yapfast/application-icon.png"
 mode = "oneway"
 
 [[link]]
-src = "assets/icons/vesktop.svg"
-dst = ".local/share/icons/Tela-circle-blue/scalable/apps/vesktop.svg"
+src = "assets/icons/yapfast-tray.png"
+dst = ".local/share/yapfast/tray-icon.png"
 mode = "oneway"
 
 [[link]]
-src = "assets/icons/vesktop.svg"
-dst = ".local/share/icons/Tela-circle-blue-dark/scalable/apps/vesktop.svg"
+src = "assets/icons/yapfast.svg"
+dst = ".local/share/icons/hicolor/scalable/apps/io.github.yapfast.Yapfast.svg"
 mode = "oneway"
 
 [[link]]
-src = "assets/icons/vesktop-tray.png"
-dst = ".config/vesktop/userAssets/tray"
+src = "assets/icons/yapfast.svg"
+dst = ".local/share/icons/Tela-circle-blue/scalable/apps/io.github.yapfast.Yapfast.svg"
+mode = "oneway"
 
 [[link]]
-src = "assets/icons/vesktop-tray-unread.png"
-dst = ".config/vesktop/userAssets/trayUnread"
+src = "assets/icons/yapfast.svg"
+dst = ".local/share/icons/Tela-circle-blue-dark/scalable/apps/io.github.yapfast.Yapfast.svg"
+mode = "oneway"
 
 [[link]]
 src = "home/.config/fastfetch/chino-cutout.png"
@@ -226,7 +220,6 @@ path = [
 [services]
 user = [
     "chino-ai-agent.service",
-    "chino-krunner.service",
     "chino-discord-rpc.service",
     "dynamic-island-collector.service",
     "chino-heat-guard.service",
@@ -237,9 +230,8 @@ user = [
     "chino-watch.service",
     "chino-backup.timer",
     "chino-backup-cloud.timer",
-    "vicinae.service",
 ]
-system = ["docker", "earlyoom", "firewalld", "thermald", "power-profiles-daemon", "bluetooth", "paccache.timer", "ananicy-cpp", "caddy"]
+system = ["earlyoom", "firewalld", "thermald", "power-profiles-daemon", "bluetooth", "paccache.timer", "ananicy-cpp"]
 # Dinyalakan mulai boot berikutnya, tidak saat itu juga.
 boot = ["sddm", "NetworkManager"]
 # Hanya dinyalakan jika driver NVIDIA terpasang.

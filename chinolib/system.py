@@ -14,6 +14,7 @@ RELOAD = {
     "etc/systemd/journald.conf.d/99-size.conf": ["systemctl", "restart", "systemd-journald"],
     "etc/systemd/system/ollama.service.d/override.conf": ["systemctl", "try-restart", "ollama"],
     "usr/local/share/polkit-1/rules.d/49-chino-ollama.rules": ["systemctl", "try-restart", "polkit"],
+    "usr/local/share/polkit-1/rules.d/49-chino-ondemand.rules": ["systemctl", "try-restart", "polkit"],
     "usr/local/share/polkit-1/rules.d/49-chino-acer.rules": ["systemctl", "try-restart", "polkit"],
     "etc/udev/rules.d/60-chino-fan.rules": ["udevadm", "control", "--reload"],
     # Berhenti mengembalikan kipas ke Otomatis, jadi versi baru dipakai saat kipas manual dipilih lagi.
@@ -48,6 +49,10 @@ def problem(name: str, user: bool = False) -> str:
 
 def in_docker_group() -> bool:
     return "docker" in subprocess.run(["id", "-nG"], capture_output=True, text=True).stdout.split()
+
+
+def in_kiri_group() -> bool:
+    return "kiri" in subprocess.run(["id", "-nG"], capture_output=True, text=True).stdout.split()
 
 
 def _sudo(*cmd, check=True) -> None:
@@ -87,6 +92,9 @@ def apply(changes: list, services: list[str], boot: list[str], user: str, root: 
         if problem(name) == "tidak menyala saat boot":
             _sudo("systemctl", "enable", name)
             notes.append(f"{name}: mulai menyala setelah reboot")
+    if shutil.which("kiri") and not in_kiri_group():
+        _sudo("usermod", "-aG", "kiri", user, check=False)
+        notes.append("Grup kiri berlaku setelah login ulang.")
     if shutil.which("docker") and not in_docker_group():
         _sudo("usermod", "-aG", "docker", user)
         notes.append("Grup docker berlaku setelah login ulang.")

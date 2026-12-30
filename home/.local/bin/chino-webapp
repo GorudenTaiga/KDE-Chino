@@ -90,6 +90,11 @@ def main(argv: list[str] | None = None) -> int:
         print(str(e), file=sys.stderr)
         return 1
 
+    url = resolve_url(target)
+    if ".localhost" in url and shutil.which("systemctl"):
+        if subprocess.run(["systemctl", "is-active", "--quiet", "caddy.service"]).returncode != 0:
+            subprocess.run(["systemctl", "start", "caddy.service"], capture_output=True, check=False)
+
     subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     return 0
 

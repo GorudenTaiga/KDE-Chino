@@ -77,7 +77,17 @@ class Laptop:
     # --- container dev-env ---
     def _containers(self) -> set:
         if self._running is None:
-            code, out, err = self.h.run_cmd(["docker", "ps", "-a", "--format", "{{.Names}}\t{{.State}}"])
+            use_kiri = getattr(self.h, "_use_kiri", lambda: False)()
+            if use_kiri:
+                if not getattr(self.h, "KIRI_SOCK").exists():
+                    self._running = set()
+                    return self._running
+                code, out, err = self.h.run_cmd(
+                    ["kiri", "ps", "-a", "--format", "{{.Names}}\t{{.State}}"],
+                    env=self.h._kiri_env(),
+                )
+            else:
+                code, out, err = self.h.run_cmd(["docker", "ps", "-a", "--format", "{{.Names}}\t{{.State}}"])
             self._check((code, out, err))
             rows = [line.split("\t") for line in out.splitlines()]
             self._running = {self.h.CONTAINER_TO_SVC[r[0]] for r in rows

@@ -1,6 +1,6 @@
 """Update aman: baca berita Arch, catat titik kembali, update, lalu periksa hasilnya sesudah restart.
 
-Titik kembali berisi daftar versi semua paket. File paket lamanya diambil dari cache pacman, yang menyimpan tiga versi terakhir.
+Titik kembali berisi daftar versi semua paket. File paket lamanya diambil dari cache pacman, yang menyimpan dua versi terakhir (`PACCACHE_ARGS="-k2"`).
 """
 from __future__ import annotations
 

@@ -1,9 +1,9 @@
 [Unit]
-Description=Plasma Dynamic Island Collector
+Description=Plasma Dynamic Island Collector (Persistent tmpfs)
 After=graphical-session.target
 
 [Service]
-ExecStart=%h/.local/share/plasma-dynamic-island/scripts/di-v13-collector.sh
+ExecStart=/usr/bin/python3 %h/.local/share/plasma-dynamic-island/scripts/di-collector.py
 Restart=on-failure
 RestartSec=3
 

@@ -2,8 +2,8 @@
 Description=Jadwal pencatat ruang disk
 
 [Timer]
+OnStartupSec=10min
 OnCalendar=daily
-Persistent=true
 RandomizedDelaySec=10min
 
 [Install]

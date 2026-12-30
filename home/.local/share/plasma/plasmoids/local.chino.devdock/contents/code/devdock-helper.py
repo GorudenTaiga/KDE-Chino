@@ -44,6 +44,9 @@ SERVICES = [
     {"name": "qdrant", "container": "dev-qdrant", "label": "Qdrant Vector", "port": 6333},
 ]
 CONTAINER_TO_SVC = {s["container"]: s["name"] for s in SERVICES}
+WEB_SERVICES = {"adminer", "mailpit", "minio", "dozzle", "qdrant"}
+KIRI_SOCK = Path("/run/kiri/docker.sock")
+DOCKER_SOCK = Path("/run/docker.sock")
 OLLAMA = "http://127.0.0.1:11434"
 CACHE_DDC_FILE = HOME / ".cache/chino-devdock-ddc.json"
 
@@ -63,20 +66,100 @@ ACER_MODES = {
 ACER_FANS = {"auto": "Otomatis", "50": "50%", "75": "75%", "100": "Maksimal"}
 
 
-def run_cmd(cmd: list[str], timeout: int = 8) -> tuple[int, str, str]:
+def run_cmd(cmd: list[str], timeout: int = 8, env: dict[str, str] | None = None) -> tuple[int, str, str]:
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env)
         return r.returncode, (r.stdout or "").strip(), (r.stderr or "").strip()
     except Exception as e:
         return 1, "", str(e)
 
 
-def get_docker_info() -> tuple[list[dict], str]:
-    if not shutil.which("docker"):
-        return [], "docker not found"
-    rc, out, err = run_cmd(["docker", "ps", "-a", "--format", "{{.Names}}\t{{.State}}\t{{.Status}}"], timeout=5)
+def _use_kiri() -> bool:
+    """Utamakan Kiri bila terpasang dan tidak sedang memakai stub docker dari test."""
+    if not shutil.which("kiri"):
+        return False
+    docker_bin = shutil.which("docker")
+    if docker_bin and not docker_bin.startswith(("/usr/bin/", "/usr/lib/kiri/")):
+        return False
+    return True
+
+
+def _kiri_env() -> dict[str, str]:
+    return {**os.environ, "DOCKER_HOST": f"unix://{KIRI_SOCK}"}
+
+
+def _engine_active() -> bool:
+    if _use_kiri():
+        return KIRI_SOCK.exists()
+    return True
+
+
+def ensure_container_engine() -> tuple[bool, str]:
+    if not _use_kiri():
+        return True, ""
+    if KIRI_SOCK.exists():
+        return True, ""
+    rc, _, err = run_cmd(["systemctl", "start", "kiri.service"], timeout=10)
     if rc != 0:
-        return [], err or "docker unavailable"
+        return False, err or "gagal menyalakan kiri.service"
+    for _ in range(50):
+        if KIRI_SOCK.exists():
+            return True, ""
+        time.sleep(0.1)
+    return False, "soket kiri.service tidak muncul"
+
+
+def maybe_stop_container_engine() -> None:
+    if not _use_kiri() or not KIRI_SOCK.exists():
+        return
+    rc, out, _ = run_cmd(["kiri", "ps", "-q"], timeout=5, env=_kiri_env())
+    if rc == 0 and not out.strip():
+        run_cmd(["systemctl", "stop", "kiri.service"], timeout=8)
+        maybe_stop_caddy()
+
+
+def maybe_start_caddy(service_name: str = "") -> None:
+    if not _use_kiri() or not shutil.which("caddy"):
+        return
+    if not service_name or service_name in WEB_SERVICES:
+        if run_cmd(["systemctl", "is-active", "--quiet", "caddy.service"], timeout=2)[0] != 0:
+            run_cmd(["systemctl", "start", "caddy.service"], timeout=5)
+
+
+def maybe_stop_caddy() -> None:
+    if not _use_kiri() or not shutil.which("caddy"):
+        return
+    if run_cmd(["systemctl", "is-active", "--quiet", "caddy.service"], timeout=2)[0] != 0:
+        return
+    routes_file = HOME / ".config/chino/proxy-routes.json"
+    if routes_file.is_file():
+        try:
+            if json.loads(routes_file.read_text(encoding="utf-8")):
+                return
+        except (OSError, ValueError):
+            pass
+    if KIRI_SOCK.exists():
+        rc, out, _ = run_cmd(["kiri", "ps", "--format", "{{.Names}}"], timeout=4, env=_kiri_env())
+        if rc == 0 and any(f"dev-{w}" in out.splitlines() for w in WEB_SERVICES):
+            return
+    run_cmd(["systemctl", "stop", "caddy.service"], timeout=5)
+
+
+def get_docker_info() -> tuple[list[dict], str]:
+    use_kiri = _use_kiri()
+    cli = "kiri" if use_kiri else "docker"
+    if not shutil.which(cli):
+        return [], f"{cli} not found"
+    if use_kiri and not KIRI_SOCK.exists():
+        rows = [{
+            "name": s["name"], "container": s["container"], "label": s["label"], "port": s["port"],
+            "running": False, "status": "Kiri mati (on-demand)", "mem": "",
+        } for s in SERVICES]
+        return rows, ""
+    env = _kiri_env() if use_kiri else None
+    rc, out, err = run_cmd([cli, "ps", "-a", "--format", "{{.Names}}\t{{.State}}\t{{.Status}}"], timeout=5, env=env)
+    if rc != 0:
+        return [], err or f"{cli} unavailable"
 
     states: dict[str, dict] = {}
     for line in out.splitlines():
@@ -92,8 +175,9 @@ def get_docker_info() -> tuple[list[dict], str]:
     mem_map: dict[str, str] = {}
     if running_names:
         rc_s, out_s, _ = run_cmd(
-            ["docker", "stats", "--no-stream", "--format", "{{.Name}}\t{{.MemUsage}}", *running_names],
+            [cli, "stats", "--no-stream", "--format", "{{.Name}}\t{{.MemUsage}}", *running_names],
             timeout=6,
+            env=env,
         )
         if rc_s == 0:
             for line in out_s.splitlines():
@@ -360,11 +444,28 @@ def cmd_status(refresh_ddc: bool = False) -> dict:
 def compose_cmd(*args: str) -> tuple[int, str, str]:
     if not COMPOSE_FILE.is_file():
         return 1, "", f"{COMPOSE_FILE} not found"
-    cmd = ["docker", "compose"]
+    use_kiri = _use_kiri()
+    verb = args[0] if args else ""
+    if use_kiri:
+        if verb == "stop" and not KIRI_SOCK.exists():
+            return 0, "", ""
+        ok, err = ensure_container_engine()
+        if not ok:
+            return 1, "", err
+    cmd = ["kiri" if use_kiri else "docker", "compose"]
     if ENV_FILE.is_file():
         cmd += ["--env-file", str(ENV_FILE)]
     cmd += ["-f", str(COMPOSE_FILE), *args]
-    return run_cmd(cmd, timeout=60)
+    res = run_cmd(cmd, timeout=60, env=_kiri_env() if use_kiri else None)
+    if use_kiri and res[0] == 0:
+        if verb == "up":
+            targets = [a for a in args[1:] if not a.startswith("-") and a != "never"]
+            if not targets or any(t in WEB_SERVICES for t in targets):
+                maybe_start_caddy(targets[0] if len(targets) == 1 else "")
+        elif verb in ("stop", "down"):
+            maybe_stop_caddy()
+            maybe_stop_container_engine()
+    return res
 
 
 def main() -> None:

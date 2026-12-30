@@ -1,0 +1,2 @@
+# Simpan 2 versi terakhir tiap paket di /var/cache/pacman/pkg (cukup untuk rollback chino-update).
+PACCACHE_ARGS="-k2"

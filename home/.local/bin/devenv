@@ -4,9 +4,102 @@ set -euo pipefail
 STACK_DIR="$HOME/Projects/dev-env"
 COMPOSE_FILE="$STACK_DIR/docker-compose.yml"
 ENV_FILE="$STACK_DIR/.env"
+PROXY_ROUTES="$HOME/.config/chino/proxy-routes.json"
+WEB_SERVICES="adminer mailpit minio dozzle qdrant"
+
+# Utamakan Kiri (ringan, on-demand); fallback ke Docker bila Kiri tidak terpasang.
+if command -v kiri >/dev/null 2>&1; then
+    ENGINE="kiri"
+    ENGINE_SOCK="/run/kiri/docker.sock"
+    ENGINE_SVC="kiri.service"
+else
+    ENGINE="docker"
+    ENGINE_SOCK="/run/docker.sock"
+    ENGINE_SVC="docker.service"
+fi
+
+engine_running() {
+    [ -S "$ENGINE_SOCK" ] && systemctl is-active --quiet "$ENGINE_SVC" 2>/dev/null
+}
+
+ensure_engine() {
+    if engine_running; then
+        return 0
+    fi
+    echo "Menyalakan $ENGINE_SVC (on-demand)..." >&2
+    systemctl start "$ENGINE_SVC" 2>/dev/null || sudo systemctl start "$ENGINE_SVC"
+    local i=0
+    while [ ! -S "$ENGINE_SOCK" ] && [ "$i" -lt 50 ]; do
+        sleep 0.1
+        i=$((i + 1))
+    done
+    [ -S "$ENGINE_SOCK" ] || { echo "Gagal menyalakan $ENGINE_SVC (soket $ENGINE_SOCK tidak muncul)." >&2; exit 1; }
+}
+
+running_containers() {
+    if [ "$ENGINE" = "kiri" ]; then
+        DOCKER_HOST="unix://$ENGINE_SOCK" kiri ps -q 2>/dev/null || true
+    else
+        docker ps -q 2>/dev/null || true
+    fi
+}
+
+maybe_stop_engine() {
+    engine_running || return 0
+    if [ -z "$(running_containers)" ]; then
+        echo "0 container aktif — mematikan $ENGINE_SVC (hemat RAM)..." >&2
+        systemctl stop "$ENGINE_SVC" 2>/dev/null || true
+    fi
+}
+
+needs_caddy() {
+    if [ "$#" -eq 0 ]; then
+        return 0
+    fi
+    local arg w
+    for arg in "$@"; do
+        for w in $WEB_SERVICES; do
+            [ "$arg" = "$w" ] && return 0
+        done
+    done
+    return 1
+}
+
+ensure_caddy() {
+    command -v caddy >/dev/null 2>&1 || return 0
+    systemctl is-active --quiet caddy.service 2>/dev/null && return 0
+    systemctl start caddy.service 2>/dev/null || true
+}
+
+maybe_stop_caddy() {
+    systemctl is-active --quiet caddy.service 2>/dev/null || return 0
+    if [ -f "$PROXY_ROUTES" ] && grep -qE '"[^"]+"\s*:\s*[0-9]+' "$PROXY_ROUTES" 2>/dev/null; then
+        return 0
+    fi
+    if engine_running; then
+        local names
+        if [ "$ENGINE" = "kiri" ]; then
+            names="$(DOCKER_HOST="unix://$ENGINE_SOCK" kiri ps --format '{{.Names}}' 2>/dev/null || true)"
+        else
+            names="$(docker ps --format '{{.Names}}' 2>/dev/null || true)"
+        fi
+        local w
+        for w in $WEB_SERVICES; do
+            if printf '%s\n' "$names" | grep -qx "dev-$w"; then
+                return 0
+            fi
+        done
+    fi
+    systemctl stop caddy.service 2>/dev/null || true
+}
 
 dc() {
-    docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" "$@"
+    ensure_engine
+    if [ "$ENGINE" = "kiri" ]; then
+        DOCKER_HOST="unix://$ENGINE_SOCK" kiri compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" "$@"
+    else
+        docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" "$@"
+    fi
 }
 
 load_env() {
@@ -24,12 +117,12 @@ usage() {
     cat <<'EOF'
 Penggunaan: devenv <perintah> [argumen...]
 
-Manajemen container:
+Manajemen container (otomatis memakai Kiri on-demand bila terpasang):
   up [service...]       Jalankan semua atau service tertentu (postgres, mysql, sqlserver, redis, mongo, adminer, mailpit)
-  stop [service...]     Hentikan container tanpa menghapusnya
-  down                  Hentikan & hapus container (data volume tetap aman)
+  stop [service...]     Hentikan container (mematikan engine otomatis jika 0 container aktif)
+  down                  Hentikan & hapus container (data volume tetap aman) + matikan engine
   restart [service...]  Restart service
-  status                Tampilkan status container & penggunaan RAM
+  status                Tampilkan status container & penggunaan RAM (tanpa menyalakan engine jika mati)
   logs [service]        Lihat log container (follow mode)
 
 Klien database cepat:
@@ -58,23 +151,48 @@ fi
 case "$cmd" in
     up)
         dc up -d "$@"
+        if needs_caddy "$@"; then
+            ensure_caddy
+        fi
         ;;
     stop)
+        if ! engine_running; then
+            echo "Engine $ENGINE sudah mati (0 container aktif)."
+            exit 0
+        fi
         dc stop "$@"
+        maybe_stop_caddy
+        maybe_stop_engine
         ;;
     down)
+        if ! engine_running; then
+            echo "Engine $ENGINE sudah mati (0 container aktif)."
+            exit 0
+        fi
         dc down "$@"
+        maybe_stop_caddy
+        maybe_stop_engine
         ;;
     restart)
         dc restart "$@"
         ;;
     status|ps)
+        if ! engine_running; then
+            echo "Engine $ENGINE sedang mati (0 container aktif — hemat RAM)."
+            echo "Jalankan: devenv up <service>  (mis. devenv up postgres redis)"
+            exit 0
+        fi
         dc ps -a
         echo ""
         IDS="$(dc ps -q 2>/dev/null || true)"
         if [ -n "$IDS" ]; then
-            # shellcheck disable=SC2086
-            docker stats --no-stream --format "table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}" $IDS
+            if [ "$ENGINE" = "kiri" ]; then
+                # shellcheck disable=SC2086
+                DOCKER_HOST="unix://$ENGINE_SOCK" kiri stats --no-stream --format "table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}" $IDS
+            else
+                # shellcheck disable=SC2086
+                docker stats --no-stream --format "table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}" $IDS
+            fi
         fi
         ;;
     logs)
@@ -173,7 +291,7 @@ case "$cmd" in
     info)
         load_env
         cat <<EOF
-Dev Environment Stack: $STACK_DIR
+Dev Environment Stack: $STACK_DIR (engine: $ENGINE on-demand)
 Kredensial tersimpan di: $ENV_FILE (lihat dengan: devenv creds)
 
 Service      Host       Port   User    Database   Docker Hostname

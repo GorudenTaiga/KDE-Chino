@@ -8,10 +8,11 @@
         "config": {
           "General": {
             "BlurMode": "5",
+            "FillBlur": "false",
             "FillMode": "2",
             "MuteMode": "5",
             "PauseBatteryLevel": "100",
-            "PauseMode": "1",
+            "PauseMode": "2",
             "VideoUrls": "[{\"filename\": \"file://@HOME@/Pictures/Wallpapers/chino-kafuu-live.mp4\", \"enabled\": true, \"duration\": 0, \"customDuration\": 0, \"playbackRate\": 1.0, \"loop\": false}]",
             "Volume": "0"
           }
@@ -66,8 +67,9 @@
           ],
           "config": {
             "General": {
+              "actions": "false",
               "barWidth": "16",
-              "blocksJson": "[{\"id\": \"cpu\", \"type\": \"cpu\", \"enabled\": true, \"params\": {\"per_socket\": false, \"model_line\": false, \"frequency\": false, \"top_processes\": 0, \"fans\": [], \"warn\": 90, \"warn_temp\": 85, \"history\": 0}}, {\"id\": \"mem\", \"type\": \"memory\", \"enabled\": true, \"params\": {\"totals\": true, \"top_processes\": 0, \"warn\": 90, \"history\": 0}}, {\"id\": \"gpu\", \"type\": \"gpu\", \"enabled\": true, \"params\": {\"details\": true, \"warn\": 95, \"warn_temp\": 90, \"history\": 0}}, {\"id\": \"sep1\", \"type\": \"separator\", \"enabled\": true, \"params\": {}}, {\"id\": \"disks\", \"type\": \"disks\", \"enabled\": true, \"params\": {\"mounts\": [\"/\"], \"nvme_temp\": true, \"nvmeSensor\": \"\", \"warn\": 90}}, {\"id\": \"net\", \"type\": \"network\", \"enabled\": true, \"params\": {\"interface\": \"\", \"address\": false, \"totals\": false, \"signal\": false, \"history\": 0}}, {\"id\": \"battery\", \"type\": \"battery\", \"enabled\": true, \"params\": {\"warn_low\": 15}}]",
+              "blocksJson": "[{\"id\": \"cpu\", \"type\": \"cpu\", \"enabled\": true, \"params\": {\"per_socket\": false, \"model_line\": false, \"frequency\": false, \"top_processes\": 0, \"fans\": [], \"warn\": 90, \"warn_temp\": 85, \"history\": 0}}, {\"id\": \"mem\", \"type\": \"memory\", \"enabled\": true, \"params\": {\"totals\": true, \"top_processes\": 0, \"warn\": 90, \"history\": 0}}, {\"id\": \"gpu\", \"type\": \"gpu\", \"enabled\": false, \"params\": {\"details\": true, \"warn\": 95, \"warn_temp\": 90, \"history\": 0}}, {\"id\": \"sep1\", \"type\": \"separator\", \"enabled\": true, \"params\": {}}, {\"id\": \"disks\", \"type\": \"disks\", \"enabled\": true, \"params\": {\"mounts\": [\"/\"], \"nvme_temp\": true, \"nvmeSensor\": \"\", \"warn\": 90}}, {\"id\": \"net\", \"type\": \"network\", \"enabled\": true, \"params\": {\"interface\": \"\", \"address\": false, \"totals\": false, \"signal\": false, \"history\": 0}}, {\"id\": \"battery\", \"type\": \"battery\", \"enabled\": true, \"params\": {\"warn_low\": 15}}]",
               "clickThrough": "true",
               "colorAccent": "#b4befe",
               "colorDim": "#a6adc8",
@@ -80,6 +82,8 @@
               "padLeft": "4",
               "padTop": "4",
               "paperOpacity": "0",
+              "processInterval": "10",
+              "updateInterval": "2000",
               "widgetHeight": "264",
               "widgetWidth": "400"
             }
@@ -176,34 +180,6 @@
           "config": {}
         },
         {
-          "plugin": "luisbocanegra.desktop.wallpaper.effects",
-          "geometry": [
-            16,
-            16,
-            64,
-            64
-          ],
-          "config": {
-            "General": {
-              "BlurMode": "1",
-              "BlurRadius": "42",
-              "GrainMode": "4",
-              "PixelateMode": "4",
-              "autoMargins": "false",
-              "borderColor": "#11111b",
-              "borderEnabled": "false",
-              "borderRadiusBottomLeft": "16",
-              "borderRadiusBottomRight": "16",
-              "borderRadiusTopLeft": "16",
-              "borderRadiusTopRight": "16",
-              "colorEffectsMode": "4",
-              "hideWidget": "true",
-              "innerBorderEnabled": "false",
-              "isEnabled": "true"
-            }
-          }
-        },
-        {
           "plugin": "local.chino.mascot",
           "geometry": [
             912,
@@ -273,77 +249,16 @@
           }
         },
         {
-          "plugin": "local.chino.glasscalendar",
-          "geometry": [
-            48,
-            224,
-            336,
-            288
-          ],
-          "config": {}
-        },
-        {
           "plugin": "local.chino.glassnote",
           "geometry": [
             48,
-            528,
+            224,
             336,
             224
           ],
           "config": {
             "General": {
               "title": "☕ Rabbit House Notes"
-            }
-          }
-        },
-        {
-          "plugin": "local.chino.photocard",
-          "geometry": [
-            48,
-            768,
-            160,
-            192
-          ],
-          "config": {
-            "General": {
-              "accentColor": "#74c7ec",
-              "borderWidth": "1.5",
-              "caption": "Chimame-tai ★",
-              "cardRotation": "-1.5",
-              "imagePaths": "file://@HOME@/Pictures/Wallpapers/chino-kafuu-dark-blue-hd.jpg;file://@HOME@/Pictures/Wallpapers/chino-kafuu-2k.png;file://@HOME@/Pictures/Wallpapers/chino-kafuu-blue-1080p.png;file://@HOME@/Pictures/Wallpapers/chino-kafuu-mocha-16x10.png;file://@HOME@/Pictures/Chino-Sprites/chino_2026_chara.webp;file://@HOME@/Pictures/Chino-Sprites/chino_2023_conductor.webp;file://@HOME@/Pictures/Chino-Sprites/chino_2021_sins.png;file://@HOME@/Pictures/Chino-Sprites/chino_2022_egg.png;file://@HOME@/Pictures/Chino-Sprites/chino_2022_special.png;file://@HOME@/Pictures/Chino-Sprites/chino_2020_regene.png;file://@HOME@/Pictures/Chino-Sprites/chino_2018_daydream.png;file://@HOME@/Pictures/Chino-Sprites/chino_2015_magical.png"
-            }
-          }
-        },
-        {
-          "plugin": "local.chino.photocard",
-          "geometry": [
-            224,
-            768,
-            160,
-            192
-          ],
-          "config": {
-            "General": {
-              "accentColor": "#f5c2e7",
-              "borderWidth": "1.5",
-              "caption": "Rabbit House ☕",
-              "cardRotation": "1.5",
-              "imagePaths": "file://@HOME@/Pictures/Wallpapers/chino-kafuu-2k.png;file://@HOME@/Pictures/Wallpapers/chino-kafuu-blue-1080p.png;file://@HOME@/Pictures/Wallpapers/chino-kafuu-dark-blue-hd.jpg;file://@HOME@/Pictures/Wallpapers/chino-kafuu-mocha-16x10.png;file://@HOME@/Pictures/Chino-Sprites/chino_2026_chara.webp;file://@HOME@/Pictures/Chino-Sprites/chino_2023_conductor.webp;file://@HOME@/Pictures/Chino-Sprites/chino_2021_sins.png;file://@HOME@/Pictures/Chino-Sprites/chino_2022_egg.png;file://@HOME@/Pictures/Chino-Sprites/chino_2022_special.png;file://@HOME@/Pictures/Chino-Sprites/chino_2020_regene.png;file://@HOME@/Pictures/Chino-Sprites/chino_2018_daydream.png;file://@HOME@/Pictures/Chino-Sprites/chino_2015_magical.png"
-            }
-          }
-        },
-        {
-          "plugin": "local.chino.mascot",
-          "geometry": [
-            1632,
-            752,
-            240,
-            320
-          ],
-          "config": {
-            "General": {
-              "companionIndex": "0",
-              "costumeIndex": "1"
             }
           }
         }
@@ -391,21 +306,8 @@
           "config": {}
         },
         {
-          "plugin": "org.kde.plasma.digitalclock",
-          "config": {
-            "Appearance": {
-              "autoFontAndSize": "false",
-              "boldText": "true",
-              "customDateFormat": "ddd, d MMM",
-              "dateDisplayFormat": "BesideTime",
-              "dateFormat": "custom",
-              "fontFamily": "Nunito",
-              "fontSize": "11",
-              "fontWeight": "700",
-              "showDate": "true",
-              "use24hFormat": "2"
-            }
-          }
+          "plugin": "local.chino.glasscalendar",
+          "config": {}
         },
         {
           "plugin": "org.kde.plasma.panelspacer",
@@ -535,76 +437,16 @@
           }
         },
         {
-          "plugin": "org.kde.plasma.marginsseparator",
+          "plugin": "org.kde.plasma.panelspacer",
           "config": {}
         },
         {
-          "plugin": "local.chino.suhu",
-          "config": {}
-        },
-        {
-          "plugin": "local.chino.catatan",
-          "config": {}
-        },
-        {
-          "plugin": "local.chino.panduan",
+          "plugin": "local.chino.glasscalendar",
           "config": {}
         },
         {
           "plugin": "org.kde.plasma.panelspacer",
           "config": {}
-        },
-        {
-          "plugin": "org.kde.plasma.digitalclock",
-          "config": {
-            "Appearance": {
-              "autoFontAndSize": "false",
-              "boldText": "true",
-              "customDateFormat": "ddd, d MMM",
-              "dateDisplayFormat": "BesideTime",
-              "dateFormat": "custom",
-              "fontFamily": "Nunito",
-              "fontSize": "11",
-              "fontWeight": "700",
-              "showDate": "true",
-              "use24hFormat": "2"
-            }
-          }
-        },
-        {
-          "plugin": "org.kde.plasma.panelspacer",
-          "config": {
-            "General": {
-              "expanding": "false",
-              "length": "12"
-            }
-          }
-        },
-        {
-          "plugin": "com.arvin.dynamicisland",
-          "config": {
-            "General": {
-              "ambientEndpoint": "http://127.0.0.1:11434/v1",
-              "ambientModel": "gemma4:e4b",
-              "showAmbient": "false",
-              "showInstall": "true",
-              "showLlm": "true",
-              "showMedia": "true",
-              "showSystem": "true"
-            }
-          }
-        },
-        {
-          "plugin": "org.kde.plasma.panelspacer",
-          "config": {}
-        },
-        {
-          "plugin": "local.chino.ai",
-          "config": {
-            "General": {
-              "scrumEnabled": "true"
-            }
-          }
         },
         {
           "plugin": "luisbocanegra.panel.colorizer",
@@ -637,7 +479,7 @@
           "plugin": "org.kde.plasma.icontasks",
           "config": {
             "General": {
-              "launchers": "applications:kitty.desktop,applications:code-oss.desktop,applications:org.kde.dolphin.desktop,applications:chromium.desktop,applications:vesktop.desktop,applications:ai.opencode.desktop.desktop,applications:bruno.desktop"
+              "launchers": "applications:kitty.desktop,applications:code-oss.desktop,applications:org.kde.dolphin.desktop,applications:chromium.desktop,applications:io.github.yapfast.Yapfast.desktop,applications:ai.opencode.desktop.desktop,applications:bruno.desktop"
             }
           }
         },

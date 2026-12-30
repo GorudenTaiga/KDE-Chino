@@ -503,6 +503,7 @@ PlasmoidItem {
                     }
 
                     RpcControlCard {
+                        popupExpanded: root.expanded
                         surfaceColor: root.surfaceColor
                         inputBgColor: root.inputBgColor
                         accentColor: root.accentColor

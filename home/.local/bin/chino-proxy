@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
-"""chino-proxy: Kelola rute HTTPS lokal (*.localhost) lewat Caddy Admin API (tanpa sudo).
+"""chino-proxy: Kelola rute HTTPS lokal (*.localhost) lewat Caddy Admin API on-demand (tanpa sudo).
 
 Penggunaan:
   chino-proxy status
+  chino-proxy start | stop
   chino-proxy list
-  chino-proxy add <nama> <port>    # daftarkan https://<nama>.localhost -> 127.0.0.1:<port>
-  chino-proxy rm <nama>            # hapus rute proyek
+  chino-proxy add <nama> <port>    # nyalakan Caddy otomatis & daftarkan https://<nama>.localhost
+  chino-proxy rm <nama>            # hapus rute proyek (matikan Caddy jika tidak ada rute tersisa)
 """
 from __future__ import annotations
 
 import json
 import re
+import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -35,6 +38,22 @@ def api(method: str, path: str, payload: dict | None = None) -> tuple[int, str]:
         return e.code, e.read().decode("utf-8", errors="replace")
     except OSError as e:
         return 0, str(e)
+
+
+def ensure_caddy() -> bool:
+    code, _ = api("GET", "/config/")
+    if code == 200:
+        return True
+    subprocess.run(["systemctl", "start", "caddy.service"], capture_output=True, check=False)
+    for _ in range(30):
+        time.sleep(0.1)
+        if api("GET", "/config/")[0] == 200:
+            return True
+    return False
+
+
+def stop_caddy() -> int:
+    return subprocess.run(["systemctl", "stop", "caddy.service"], capture_output=True, check=False).returncode
 
 
 def slug(name: str) -> str:
@@ -65,8 +84,20 @@ def main() -> int:
         if code == 200:
             print("Caddy aktif di 127.0.0.1:2019 (https://adminer.localhost, mailpit.localhost, ai.localhost, dozzle.localhost, s3.localhost, qdrant.localhost)")
             return 0
-        print("Caddy belum menyala. Nyalakan dengan: sudo systemctl enable --now caddy && sudo caddy trust")
+        print("Caddy sedang mati (mode on-demand — hemat RAM). Menyala otomatis saat: chino-proxy add / start, devenv up, atau chino-webapp.")
         return 1
+
+    if cmd == "start":
+        if ensure_caddy():
+            print("Caddy aktif (on-demand).")
+            return 0
+        print("Gagal menyalakan caddy.service.", file=sys.stderr)
+        return 1
+
+    if cmd == "stop":
+        stop_caddy()
+        print("Caddy dimatikan (hemat RAM).")
+        return 0
 
     if cmd == "list":
         routes = load_routes()
@@ -78,6 +109,9 @@ def main() -> int:
         return 0
 
     if cmd == "add" and len(sys.argv) == 4:
+        if not ensure_caddy():
+            print("Gagal menyalakan caddy.service.", file=sys.stderr)
+            return 1
         name = slug(sys.argv[2])
         port = int(sys.argv[3])
         route_id = f"chino-proj-{name}"
@@ -105,6 +139,8 @@ def main() -> int:
         routes.pop(name, None)
         save_routes(routes)
         print(f"Rute dihapus: https://{name}.localhost")
+        if not routes and not Path("/run/kiri/docker.sock").exists() and not Path("/run/docker.sock").exists():
+            stop_caddy()
         return 0
 
     print(__doc__, file=sys.stderr)

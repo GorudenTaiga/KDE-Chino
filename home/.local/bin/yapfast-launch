@@ -1,13 +1,25 @@
 #!/usr/bin/env bash
-# Launcher wrapper Yapfast (Discord-only, tiny-skia, tema Rabbit House)
+# Launcher wrapper Yapfast (Discord-only, tiny-skia software renderer, tema Rabbit House)
 set -euo pipefail
+
+has_renderer=0
+for arg in "$@"; do
+    case "$arg" in
+        --renderer|--renderer=*) has_renderer=1 ;;
+    esac
+done
+
+extra=()
+if [ "$has_renderer" -eq 0 ]; then
+    extra=(--renderer software)
+fi
 
 for cand in \
     "$HOME/.local/bin/yapfast" \
     "/run/media/$USER/Umum/Projects/RandomProjects/yapfast/target/release/yapfast" \
     "$HOME/Projects/yapfast/target/release/yapfast"; do
     if [ -x "$cand" ]; then
-        exec "$cand" "$@"
+        exec "$cand" "${extra[@]}" "$@"
     fi
 done
 

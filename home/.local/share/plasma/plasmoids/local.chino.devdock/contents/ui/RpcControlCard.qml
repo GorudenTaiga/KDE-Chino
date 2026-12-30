@@ -12,6 +12,7 @@ Rectangle {
     required property color textColor
     required property color subtextColor
 
+    property bool popupExpanded: false
     property bool expanded: false
     property bool rpcEnabled: true
     property bool serviceActive: false
@@ -87,11 +88,11 @@ Rectangle {
         rpcExec.connectSource(rpcCard.helperCmd + args)
     }
 
-    Component.onCompleted: refreshStatus()
+    onPopupExpandedChanged: if (popupExpanded) refreshStatus()
 
     Timer {
-        interval: 8000
-        running: true
+        interval: 15000
+        running: rpcCard.popupExpanded
         repeat: true
         onTriggered: rpcCard.refreshStatus()
     }
@@ -145,7 +146,7 @@ Rectangle {
                 Layout.fillWidth: true
                 spacing: 0
                 Text {
-                    text: "Vesktop Rich Presence"
+                    text: "Discord Rich Presence"
                     color: "#b4befe"
                     font.family: "Nunito"
                     font.pixelSize: 12

@@ -7,9 +7,11 @@ import org.kde.plasma.plasmoid
 PlasmoidItem {
     id: root
 
-    preferredRepresentation: fullRepresentation
+    readonly property bool isDesktop: Plasmoid.formFactor === PlasmaCore.Types.Planar
+    preferredRepresentation: isDesktop ? fullRepresentation : compactRepresentation
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
 
+    property date nowTime: new Date()
     property date todayDate: new Date()
     property int viewYear: todayDate.getFullYear()
     property int viewMonth: todayDate.getMonth() // 0-indexed
@@ -33,6 +35,9 @@ PlasmoidItem {
     property string weatherIcon: "☁"
     property string weatherDesc: ""
     property bool weatherBusy: false
+
+    toolTipMainText: Qt.formatDateTime(root.nowTime, "dddd, d MMMM yyyy")
+    toolTipSubText: root.weatherTemp ? (root.weatherIcon + " " + root.weatherTemp + (root.weatherDesc ? " · " + root.weatherDesc : "")) : "Kalender Rabbit House"
 
     function weatherGlyph(desc) {
         var d = (desc || "").toLowerCase()
@@ -68,13 +73,14 @@ PlasmoidItem {
         xhr.send()
     }
 
-    // Refresh today highlight periodically (handles midnight rollover)
+    // Refresh panel clock & midnight rollover every 15s (zero per-second wakeups)
     Timer {
-        interval: 60000
+        interval: 15000
         running: true
         repeat: true
         onTriggered: {
             var now = new Date()
+            root.nowTime = now
             if (now.getDate() !== root.todayDate.getDate()
                     || now.getMonth() !== root.todayDate.getMonth()
                     || now.getFullYear() !== root.todayDate.getFullYear()) {
@@ -152,22 +158,73 @@ PlasmoidItem {
 
     function goToday() {
         var now = new Date()
+        nowTime = now
         todayDate = now
         viewYear = now.getFullYear()
         viewMonth = now.getMonth()
     }
 
+    compactRepresentation: Item {
+        Layout.preferredWidth: pillRow.implicitWidth + 16
+        Layout.minimumWidth: Layout.preferredWidth
+        Layout.preferredHeight: 28
+
+        Rectangle {
+            anchors { fill: parent; leftMargin: -5; rightMargin: -5 }
+            radius: 8
+            color: root.textColor
+            opacity: hover.containsMouse && !root.expanded ? 0.12 : 0
+            Behavior on opacity { NumberAnimation { duration: 120 } }
+        }
+
+        RowLayout {
+            id: pillRow
+            anchors.centerIn: parent
+            spacing: 7
+
+            Text {
+                text: Qt.formatDateTime(root.nowTime, "ddd, d MMM")
+                color: root.textColor
+                font.family: "Nunito"
+                font.pixelSize: 13
+                font.bold: true
+            }
+
+            Text {
+                text: Qt.formatDateTime(root.nowTime, "HH:mm")
+                color: root.accentColor
+                font.family: "JetBrainsMono Nerd Font"
+                font.pixelSize: 13
+                font.bold: true
+            }
+        }
+
+        MouseArea {
+            id: hover
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.expanded = !root.expanded
+        }
+    }
+
     fullRepresentation: Item {
         id: rootItem
         implicitWidth: 336
-        implicitHeight: 288
+        implicitHeight: 296
+        Layout.preferredWidth: 336
+        Layout.preferredHeight: 296
+        Layout.minimumWidth: 320
+        Layout.minimumHeight: 280
 
         DropShadow {
+            visible: root.isDesktop
             anchors.fill: card
             horizontalOffset: 0
             verticalOffset: 6
-            radius: 18
-            samples: 29
+            radius: 12
+            samples: 15
+            cached: true
             color: "#66000000"
             source: card
         }
@@ -175,15 +232,16 @@ PlasmoidItem {
         Rectangle {
             id: card
             anchors.fill: parent
-            anchors.margins: 4
+            anchors.margins: root.isDesktop ? 4 : 0
             radius: 12
-            color: root.bgColor
-            border.width: 1
+            color: root.isDesktop ? root.bgColor : "transparent"
+            border.width: root.isDesktop ? 1 : 0
             border.color: root.borderColor
             antialiasing: true
 
-            // Subtle top highlight hairline for frosted glass feel
+            // Subtle top highlight hairline for frosted glass feel (desktop only)
             Rectangle {
+                visible: root.isDesktop
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
@@ -197,8 +255,8 @@ PlasmoidItem {
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 18
-                anchors.rightMargin: 18
+                anchors.leftMargin: 16
+                anchors.rightMargin: 16
                 anchors.topMargin: 14
                 anchors.bottomMargin: 14
                 spacing: 8
