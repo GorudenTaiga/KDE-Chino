@@ -348,13 +348,15 @@ class KRunnerTest(unittest.TestCase):
             runner.Run(None, match, "")
         self.assertEqual(sent, [False, False, True])
 
-    def test_blur_toggle_uses_own_home(self):
+    def test_yapfast_focus_uses_own_home(self):
         krunner = load("chino_krunner", "chino-krunner-service.py")
         calls = []
         krunner.subprocess = types.SimpleNamespace(Popen=lambda args, **k: calls.append(args))
         runner = next(c for c in vars(krunner).values() if isinstance(c, type) and hasattr(c, "Run"))
-        runner.Run(None, "cmd:vesktop_blur", "")
-        self.assertEqual(calls, [["python3", str(HOME / ".local/bin/chino-theme"), "vesktop-blur", "toggle"]])
+        runner.Run(None, "cmd:yapfast_focus", "")
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][:2], ["bash", "-c"])
+        self.assertIn(str(HOME / ".local/bin/yapfast-launch"), calls[0][2])
 
 
 class ConfirmBrokerTest(unittest.TestCase):

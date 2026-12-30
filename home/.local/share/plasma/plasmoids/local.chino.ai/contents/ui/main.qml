@@ -73,7 +73,7 @@ PlasmoidItem {
         if (root.chatListRef) root.chatListRef.positionViewAtEnd()
     }
 
-    function checkBridgeHealth() {
+    function checkBridgeHealth(loadChats) {
         bridgeRequest("GET", "/health", null, function(xhr) {
             if (xhr.status === 200) {
                 try {
@@ -89,7 +89,7 @@ PlasmoidItem {
                     } else if (!root.busy) {
                         root.statusText = root.lastUsage || root.toolCount + " tools · " + root.memCount + " memori ☕"
                     }
-                    if (!root.historyLoaded) loadHistory()
+                    if (loadChats && !root.historyLoaded) loadHistory()
                 } catch (e) {}
             } else {
                 root.bridgeOnline = false
@@ -102,7 +102,7 @@ PlasmoidItem {
         id: ollamaStarter
         provider: root.activeProvider
         request: root.bridgeRequest
-        onFinished: root.checkBridgeHealth()
+        onFinished: root.checkBridgeHealth(root.expanded)
     }
 
     function loadHistory() {
@@ -293,7 +293,7 @@ PlasmoidItem {
                             ? ev.usage.requests + " request · " + ((ev.usage.input + ev.usage.output) / 1000).toLocaleString(Qt.locale("id_ID"), "f", 1) + " rb token"
                             : ""
                         root.statusText = root.lastUsage || (toolsArr.length > 0 ? ("Selesai (" + toolsArr.length + " tool) ☕") : "Siap membantu ☕")
-                        checkBridgeHealth()
+                        checkBridgeHealth(true)
                     }
                 } catch (e) {}
             }
@@ -342,12 +342,12 @@ PlasmoidItem {
         onTriggered: root.closeConfirm()
     }
 
-    Component.onCompleted: checkBridgeHealth()
+    Component.onCompleted: checkBridgeHealth(false)
 
     onExpandedChanged: {
         if (!root.expanded) return
         ollamaStarter.start()
-        checkBridgeHealth()
+        checkBridgeHealth(true)
     }
 
     compactRepresentation: Item {
@@ -375,8 +375,8 @@ PlasmoidItem {
                 Image {
                     anchors.fill: parent
                     source: root.avatarPath
-                    sourceSize.width: 64
-                    sourceSize.height: 64
+                    sourceSize.width: 48
+                    sourceSize.height: 48
                     fillMode: Image.PreserveAspectCrop
                     layer.enabled: true
                     layer.effect: OpacityMask { maskSource: avatarMask }
@@ -447,8 +447,8 @@ PlasmoidItem {
                     Image {
                         anchors.fill: parent
                         source: root.avatarPath
-                        sourceSize.width: 96
-                        sourceSize.height: 96
+                        sourceSize.width: 68
+                        sourceSize.height: 68
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                         layer.enabled: true

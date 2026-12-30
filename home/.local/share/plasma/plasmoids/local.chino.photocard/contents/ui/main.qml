@@ -20,11 +20,15 @@ PlasmoidItem {
 
     onImageListChanged: currentIndex = 0  // gambar yang baru dipasang ada di urutan pertama
 
-    Mpris.Mpris2Model {
-        id: mprisModel
+    Loader {
+        id: mprisLoader
+        active: !!plasmoid.configuration.followMedia
+        sourceComponent: Component {
+            Mpris.Mpris2Model {}
+        }
     }
 
-    readonly property var activePlayer: mprisModel.currentPlayer
+    readonly property var activePlayer: mprisLoader.item ? mprisLoader.item.currentPlayer : null
     readonly property bool isMediaPlaying: !!(
         plasmoid.configuration.followMedia
         && activePlayer
@@ -61,17 +65,17 @@ PlasmoidItem {
             id: canvas
             anchors.fill: parent
             anchors.margins: -16  // ruang untuk bayangan
-            // Kartu digambar dua kali lebih besar lalu dikecilkan, supaya tepi yang miring halus. Fotonya ikut dua kali agar tetap tajam.
+            // Kartu digambar sekali ke FBO halus seukuran kartu agar rotasi rapi tanpa membebani VRAM 4x.
             layer.enabled: true
             layer.smooth: true
-            layer.textureSize: Qt.size(width * 2, height * 2)
 
             DropShadow {
                 anchors.fill: frame
                 horizontalOffset: 0
                 verticalOffset: 4
-                radius: 14
-                samples: 25
+                radius: 12
+                samples: 15
+                cached: true
                 color: "#33313244"
                 source: frame
             }
@@ -117,14 +121,13 @@ PlasmoidItem {
                             anchors.fill: parent
                             anchors.margins: root.useFit ? 4 : 0
                             source: root.activeImage
-                            sourceSize.width: 480
-                            sourceSize.height: 480
+                            sourceSize.width: 320
+                            sourceSize.height: 320
                             fillMode: root.useFit ? Image.PreserveAspectFit : Image.PreserveAspectCrop
                             smooth: true
                             asynchronous: true
                             cache: !root.isMediaPlaying
                             layer.enabled: true
-                            layer.textureSize: Qt.size(width * 2, height * 2)
                             layer.effect: OpacityMask {
                                 maskSource: maskRect
                             }

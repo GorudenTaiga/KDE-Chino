@@ -5,9 +5,9 @@ Penggunaan:
   chino-bg status
   chino-bg list [kata]
   chino-bg mode chino|glass|solid
-  chino-bg set <code|kitty|vesktop|obsidian|chromium|chromium-mascot|all> <gambar|acak|none> [--opacity 0.14] [--tint 0.91] [--style corner|fullscreen] [--size ...] [--position ...] [--blur 8]
+  chino-bg set <code|kitty|obsidian|chromium|chromium-mascot|all> <gambar|acak|none> [--opacity 0.14] [--tint 0.91] [--style corner|fullscreen] [--size ...] [--position ...] [--blur 8]
   chino-bg glass <active_opacity> [inactive_opacity]
-  chino-bg random [code|kitty|vesktop|obsidian|chromium|chromium-mascot|all]
+  chino-bg random [code|kitty|obsidian|chromium|chromium-mascot|all]
   chino-bg wallpaper <gambar|acak> [layar]
   chino-bg lockscreen <gambar|acak>
   chino-bg fastfetch <mosaic|pure|cutout>
@@ -38,8 +38,6 @@ IMG_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif"}
 
 KITTY_BG_CONF = HOME / ".config/kitty/background.conf"
 CODE_SETTINGS = HOME / ".config/Code - OSS/User/settings.json"
-VESKTOP_QUICK_CSS = HOME / ".config/vesktop/settings/quickCss.css"
-VESKTOP_BLUR_STATE = HOME / ".config/chino-vesktop-blur"
 CHROMIUM_NEWTAB_DIR = HOME / ".local/share/chino-chromium-newtab"
 CHROMIUM_BG_STATE = CHROMIUM_NEWTAB_DIR / "bg-state.json"
 KWIN_RULES = HOME / ".config/kwinrulesrc"
@@ -64,14 +62,6 @@ DEFAULT_CONFIG = {
             "image": "chino-kafuu-mocha-16x10.png",
             "tint": 0.91,
             "layout": "cscaled",
-        },
-        "vesktop": {
-            "enabled": True,
-            "blur": True,
-            "image": "chino_2025_maid.png",
-            "opacity": 0.13,
-            "size": "auto 48%",
-            "position": "right 16px bottom 12px",
         },
         "obsidian": {
             "enabled": True,
@@ -241,44 +231,6 @@ def apply_code(cfg: dict) -> None:
     CODE_SETTINGS.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def apply_vesktop(cfg: dict) -> None:
-    if not VESKTOP_QUICK_CSS.parent.is_dir():
-        return
-    mode = cfg["mode"]
-    v = cfg["apps"]["vesktop"]
-    want_blur = mode != "solid" and bool(v.get("blur", True)) and bool(v.get("enabled", True))
-    VESKTOP_BLUR_STATE.parent.mkdir(parents=True, exist_ok=True)
-    VESKTOP_BLUR_STATE.write_text(("on" if want_blur else "off") + "\n", encoding="utf-8")
-
-    existing = VESKTOP_QUICK_CSS.read_text(encoding="utf-8") if VESKTOP_QUICK_CSS.is_file() else ""
-    stripped = re.sub(rf"{re.escape(BG_MARK_START)}.*?{re.escape(BG_MARK_END)}\n*", "", existing, flags=re.S).strip()
-
-    img = resolve_image(v.get("image"), "sprite") if (mode == "chino" and v.get("enabled", True)) else None
-    parts = [stripped] if stripped else []
-    if img and img.stat().st_size <= 4 * 1024 * 1024:
-        op = float(v.get("opacity", 0.13))
-        size = str(v.get("size", "auto 48%"))
-        pos = str(v.get("position", "right 16px bottom 12px"))
-        css = (
-            f"{BG_MARK_START}\n"
-            "body::after {\n"
-            "  content: '';\n"
-            "  position: fixed;\n"
-            "  inset: 0;\n"
-            "  pointer-events: none;\n"
-            "  z-index: 1;\n"
-            f"  background-image: url('{data_uri(img)}');\n"
-            "  background-repeat: no-repeat;\n"
-            f"  background-position: {pos};\n"
-            f"  background-size: {size};\n"
-            f"  opacity: {op:.2f};\n"
-            "}\n"
-            f"{BG_MARK_END}"
-        )
-        parts.append(css)
-    VESKTOP_QUICK_CSS.write_text(("\n\n".join(parts) + "\n") if parts else "", encoding="utf-8")
-
-
 def obsidian_vaults() -> list[Path]:
     obs = HOME / ".config/obsidian/obsidian.json"
     out: list[Path] = []
@@ -413,7 +365,6 @@ def apply_kwin_glass(cfg: dict) -> None:
 def apply_all(cfg: dict, notify: bool = False) -> None:
     apply_kitty(cfg)
     apply_code(cfg)
-    apply_vesktop(cfg)
     apply_obsidian(cfg)
     apply_chromium(cfg)
     apply_kwin_glass(cfg)
@@ -465,7 +416,7 @@ def main() -> int:
     p_mode.add_argument("value", choices=["chino", "glass", "solid"])
 
     p_set = sub.add_parser("set", help="Atur gambar/opasitas per aplikasi atau semua")
-    p_set.add_argument("app", choices=["code", "kitty", "vesktop", "obsidian", "chromium", "chromium-mascot", "all"])
+    p_set.add_argument("app", choices=["code", "kitty", "obsidian", "chromium", "chromium-mascot", "all"])
     p_set.add_argument("image", help="Nama file, nomor dari `chino-bg list`, path, `acak`, atau `none`")
     p_set.add_argument("--opacity", type=float)
     p_set.add_argument("--tint", type=float)
@@ -480,7 +431,7 @@ def main() -> int:
     p_glass.add_argument("inactive", type=int, nargs="?")
 
     p_rand = sub.add_parser("random", help="Acak sprite/wallpaper Kafuu Chino")
-    p_rand.add_argument("app", nargs="?", default="all", choices=["code", "kitty", "vesktop", "obsidian", "chromium", "chromium-mascot", "all"])
+    p_rand.add_argument("app", nargs="?", default="all", choices=["code", "kitty", "obsidian", "chromium", "chromium-mascot", "all"])
 
     p_wp = sub.add_parser("wallpaper", help="Ganti wallpaper desktop")
     p_wp.add_argument("image")
@@ -501,7 +452,7 @@ def main() -> int:
     if args.cmd == "status":
         print(f"Mode global : {cfg['mode']}")
         print(f"Config      : {CONFIG}")
-        for app in ("code", "kitty", "vesktop", "obsidian"):
+        for app in ("code", "kitty", "obsidian"):
             a = cfg["apps"][app]
             print(f"  {app:10s}: image={a.get('image')} opacity={a.get('opacity')} enabled={a.get('enabled')}")
         ch = cfg["apps"].get("chromium", {})
@@ -525,7 +476,7 @@ def main() -> int:
         return 0
 
     if args.cmd == "set":
-        targets = ["code", "kitty", "vesktop", "obsidian", "chromium", "chromium-mascot"] if args.app == "all" else [args.app]
+        targets = ["code", "kitty", "obsidian", "chromium", "chromium-mascot"] if args.app == "all" else [args.app]
         for app in targets:
             prefer = "wallpaper" if app in ("kitty", "chromium") else "sprite"
             if args.image.lower() in ("none", "off", "mati", "-"):
@@ -569,7 +520,7 @@ def main() -> int:
         return 0
 
     if args.cmd == "random":
-        targets = ["code", "kitty", "vesktop", "obsidian", "chromium", "chromium-mascot"] if args.app == "all" else [args.app]
+        targets = ["code", "kitty", "obsidian", "chromium", "chromium-mascot"] if args.app == "all" else [args.app]
         for app in targets:
             prefer = "wallpaper" if app in ("kitty", "chromium") else "sprite"
             img = resolve_image("acak", prefer)

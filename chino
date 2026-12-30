@@ -180,7 +180,7 @@ def cmd_install(args) -> int:
     skip = [g for g in args.tanpa.split(",") if g]
     wanted = packages.missing(REPO / "packages", HOME, skip)
     print(f"{len(wanted)} paket belum terpasang: {' '.join(map(str, wanted)) or '-'}")
-    print("Setelah itu: file dan pengaturan KDE, susunan panel, service pengguna, tema Vesktop dan Chromium, "
+    print("Setelah itu: file dan pengaturan KDE, susunan panel, service pengguna, tema Chromium, "
           "plugin Neovim, aider, ekstensi Code, dan zsh sebagai shell.")
     if args.dry_run or not (args.yes or confirm("Mulai? (password sudo akan diminta)")):
         return 0
@@ -215,10 +215,14 @@ def cmd_install(args) -> int:
     step("daftar service", ["systemctl", "--user", "daemon-reload"])
     for name in m.data["services"]["user"]:
         step(name, ["systemctl", "--user", "enable", "--now", name])
-    for script in (REPO / "tools/build-vesktop-theme.py", REPO / "tools/build-chromium-theme.py",
+    for script in (REPO / "tools/build-chromium-theme.py",
                    HOME / ".local/bin/build-zsh-cmd-clues.py"):
         if script.is_file():
             step(script.name, [sys.executable, script])
+    yapfast_bin = HOME / ".local/bin/yapfast"
+    yapfast_theme = REPO / "assets/themes/chino-rabbit-house"
+    if yapfast_bin.is_file() and yapfast_theme.is_dir():
+        step("tema Yapfast", [str(yapfast_bin), "theme", "install", str(yapfast_theme)])
     if shutil.which("nvim"):
         step("plugin Neovim", ["nvim", "--headless", "+Lazy! restore", "+qa"])
     if shutil.which("uv") and not shutil.which("aider"):

@@ -31,9 +31,9 @@ QUICK_ACTIONS = {
     "mocha": ("cmd:theme_mocha", "Switch Tema -> Catppuccin Mocha (Night)", "weather-clear-night", "Jalankan chino-theme mocha"),
     "theme": ("cmd:theme_toggle", "Toggle Tema Chino (Latte <-> Mocha)", "preferences-desktop-theme", "Jalankan chino-theme toggle"),
     "devenv": ("cmd:devenv_status", "Cek Status DevEnv Docker Stack", "utilities-terminal", "Tampilkan notifikasi container aktif"),
-    "vesktop": ("cmd:vesktop_focus", "Buka / Fokus Jendela Vesktop", "vesktop", "Fokuskan atau jalankan Vesktop"),
-    "vesktop-blur": ("cmd:vesktop_blur", "Toggle Vesktop Better Blur DX Mode", "preferences-desktop-effects", "Aktif/nonaktifkan mode kaca KDE di Vesktop"),
-    "rpc": ("cmd:rpc_toggle", "Toggle Vesktop Rich Presence Daemon", "media-playback-start", "Aktif/nonaktifkan chino-discord-rpc.service"),
+    "yapfast": ("cmd:yapfast_focus", "Buka / Fokus Jendela Yapfast (Discord)", "io.github.yapfast.Yapfast", "Fokuskan atau jalankan Yapfast"),
+    "discord": ("cmd:yapfast_focus", "Buka / Fokus Jendela Discord (Yapfast)", "io.github.yapfast.Yapfast", "Fokuskan atau jalankan Yapfast"),
+    "rpc": ("cmd:rpc_toggle", "Toggle Discord Rich Presence Daemon", "media-playback-start", "Aktif/nonaktifkan chino-discord-rpc.service"),
     "ringkas": ("cmd:clip_summarize", "Ringkas Teks Clipboard via Chino AI", "edit-copy", "Ringkas chat/artikel yang disalin & salin balik ke clipboard"),
     "tangkap": ("cmd:tangkap", "Tangkap & Anotasi Layar (Satty)", "applets-screenshooter", "Pilih area layar lalu edit anotasi dengan Satty"),
     "bg chino": ("cmd:bg_chino", "Latar Aplikasi -> Chino (Glass + Sprite)", "preferences-desktop-wallpaper", "Aktifkan frosted glass + sprite Kafuu Chino"),
@@ -382,24 +382,22 @@ class ChinoFallbackRunner(dbus.service.Object):
             if match_id[5:] in WORK_MODES:
                 subprocess.Popen([str(Path.home() / ".local/bin/chino-mode"), match_id[5:]])
             return
-        if match_id == "cmd:vesktop_focus":
+        if match_id == "cmd:yapfast_focus":
+            launcher = str(Path.home() / ".local/bin/yapfast-launch")
             subprocess.Popen([
                 "bash", "-c",
-                "wid=$(kdotool search --class vesktop 2>/dev/null | head -n1); "
-                "if [ -n \"$wid\" ]; then kdotool windowactivate \"$wid\"; else nohup vesktop >/dev/null 2>&1 & fi",
+                "wid=$(kdotool search --class 'io.github.yapfast.Yapfast' 2>/dev/null | head -n1); "
+                f"if [ -n \"$wid\" ]; then kdotool windowactivate \"$wid\"; else nohup \"{launcher}\" >/dev/null 2>&1 & fi",
             ])
-            return
-        if match_id == "cmd:vesktop_blur":
-            subprocess.Popen(["python3", str(Path.home() / ".local/bin/chino-theme"), "vesktop-blur", "toggle"])
             return
         if match_id == "cmd:rpc_toggle":
             subprocess.Popen([
                 "bash", "-c",
                 "if systemctl --user is-active --quiet chino-discord-rpc.service; then "
                 "systemctl --user stop chino-discord-rpc.service; "
-                "notify-send -a 'Chino RPC' 'Vesktop Rich Presence' 'Dimatikan (OFF)'; "
+                "notify-send -a 'Chino RPC' 'Discord Rich Presence' 'Dimatikan (OFF)'; "
                 "else systemctl --user start chino-discord-rpc.service; "
-                "notify-send -a 'Chino RPC' 'Vesktop Rich Presence' 'Aktif (ON)'; fi",
+                "notify-send -a 'Chino RPC' 'Discord Rich Presence' 'Aktif (ON)'; fi",
             ])
             return
         if match_id == "cmd:tangkap":

@@ -79,7 +79,7 @@ var ENTRIES = [
         catLabel: "KDE-Chino",
         title: "Kustomisasi Latar & Sprite Kafuu Chino Semua Aplikasi",
         syntax: "chino-bg mode|set|random",
-        desc: "Ganti mode tampilan antara Chino (glass + karakter), Glass (blur bersih), atau Solid (rapat saat share screen) di Code-OSS, Kitty, Vesktop, Obsidian, Chromium, & jendela KWin.",
+        desc: "Ganti mode tampilan antara Chino (glass + karakter), Glass (blur bersih), atau Solid (rapat saat share screen) di Code-OSS, Kitty, Obsidian, Chromium, & jendela KWin.",
         example: "chino-bg set chromium-mascot chino_2023_conductor.webp"
     },
 

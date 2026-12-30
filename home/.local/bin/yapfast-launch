@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Launcher wrapper Yapfast (Discord-only, tiny-skia, tema Rabbit House)
+set -euo pipefail
+
+for cand in \
+    "$HOME/.local/bin/yapfast" \
+    "/run/media/$USER/Umum/Projects/RandomProjects/yapfast/target/release/yapfast" \
+    "$HOME/Projects/yapfast/target/release/yapfast"; do
+    if [ -x "$cand" ]; then
+        exec "$cand" "$@"
+    fi
+done
+
+notify-send -a "Yapfast" -i dialog-warning "Yapfast belum terpasang" \
+    "Build Yapfast dari repo kloningan lalu symlink ke ~/.local/bin/yapfast." 2>/dev/null || true
+echo "Binary yapfast tidak ditemukan" >&2
+exit 1

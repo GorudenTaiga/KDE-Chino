@@ -565,8 +565,11 @@ PlasmoidItem {
         return visibleChildren[visibleChildren.length - 1];
     }
 
+    property bool anyEffectsActive: isEnabled || effectShowBlur || effectShowBorder || effectShowColorization || effectShowGrain || effectShowPixelate
+    onAnyEffectsActiveChanged: restart()
+
     function applyEffects() {
-        if (!wallpaperItem || !rootItem)
+        if (!wallpaperItem || !rootItem || !anyEffectsActive)
             return;
         var effectsSource = findBlurSource(wallpaperItem, rootItem);
         if (effectsSource) {
@@ -593,16 +596,26 @@ PlasmoidItem {
     }
 
     function cleanupEffects() {
-        if (blurItem)
+        if (blurItem) {
             blurItem.destroy();
-        if (borderItem)
+            blurItem = null;
+        }
+        if (borderItem) {
             borderItem.destroy();
-        if (roundedItem)
+            borderItem = null;
+        }
+        if (roundedItem) {
             roundedItem.destroy();
-        if (shaderItem)
+            roundedItem = null;
+        }
+        if (shaderItem) {
             shaderItem.destroy();
-        if (pixelateItem)
+            shaderItem = null;
+        }
+        if (pixelateItem) {
             pixelateItem.destroy();
+            pixelateItem = null;
+        }
     }
 
     function restart() {

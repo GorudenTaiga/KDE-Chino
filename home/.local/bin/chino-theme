@@ -30,13 +30,6 @@ CHROMIUM_DIR = HOME / ".config/chromium"
 CHROMIUM_NEWTAB_STATE = HOME / ".local/share/chino-chromium-newtab/theme-state.json"
 FASTFETCH_CONF = HOME / ".config/fastfetch/config.jsonc"
 WP_DIR = HOME / "Pictures/Wallpapers"
-VESKTOP_DIR = HOME / ".config/vesktop"
-VESKTOP_APP_SETTINGS = VESKTOP_DIR / "settings.json"
-VESKTOP_VENCORD_SETTINGS = VESKTOP_DIR / "settings/settings.json"
-VESKTOP_QUICK_CSS = VESKTOP_DIR / "settings/quickCss.css"
-VESKTOP_LATTE_LIVE = VESKTOP_DIR / "themes/.chino-latte-live.css"
-VESKTOP_BLUR_LIVE = VESKTOP_DIR / "themes/.chino-blur-live.css"
-VESKTOP_BLUR_STATE = HOME / ".config/chino-vesktop-blur"
 CHINO_MARKER_START = "/* === CHINO-THEME:START === */"
 CHINO_MARKER_END = "/* === CHINO-THEME:END === */"
 
@@ -197,8 +190,8 @@ def apply_mode(mode: str, quiet: bool = False) -> None:
         except Exception:
             pass
 
-    # 5b. Vesktop live theme sync (Mocha <-> Latte via quickCss.css hot-reload + splash colors)
-    sync_vesktop(mode)
+    # 5b. Yapfast live theme sync (chino-mocha <-> chino-latte)
+    sync_yapfast(mode)
 
     # 5c. Git Delta, Neovim, Fastfetch, and Chromium theme sync
     sync_delta(mode)
@@ -346,67 +339,21 @@ for (var i = 0; i < ds.length; i++) {{
     print(f"Applied: {t['label']}")
 
 
-def vesktop_blur_enabled() -> bool:
-    if VESKTOP_BLUR_STATE.is_file():
-        return VESKTOP_BLUR_STATE.read_text(encoding="utf-8").strip().lower() in ("1", "true", "on")
-    if VESKTOP_APP_SETTINGS.is_file():
-        try:
-            return bool(json.loads(VESKTOP_APP_SETTINGS.read_text(encoding="utf-8")).get("transparent"))
-        except Exception:
-            pass
-    return False
-
-
-def sync_vesktop(mode: str, blur_enabled: bool | None = None) -> None:
-    """Hot-reload Vesktop theme colors via quickCss.css without restarting Vesktop."""
-    if not VESKTOP_DIR.is_dir():
+def sync_yapfast(mode: str) -> None:
+    """Sync Yapfast's Rabbit House dark/light mode live via IPC or layout.json."""
+    target_mode = "light" if mode == "latte" else "dark"
+    yapfast_bin = HOME / ".local/bin/yapfast"
+    if not yapfast_bin.is_file():
         return
-    if blur_enabled is None:
-        blur_enabled = vesktop_blur_enabled()
-
-    chunks: list[str] = []
-    if mode == "latte" and VESKTOP_LATTE_LIVE.is_file():
-        chunks.append(VESKTOP_LATTE_LIVE.read_text(encoding="utf-8").strip())
-    if blur_enabled and VESKTOP_BLUR_LIVE.is_file():
-        chunks.append(VESKTOP_BLUR_LIVE.read_text(encoding="utf-8").strip())
-
-    existing = VESKTOP_QUICK_CSS.read_text(encoding="utf-8") if VESKTOP_QUICK_CSS.is_file() else ""
-    stripped = re.sub(
-        rf"{re.escape(CHINO_MARKER_START)}.*?{re.escape(CHINO_MARKER_END)}\n*",
-        "",
-        existing,
-        flags=re.S,
-    ).strip()
-
-    parts = []
-    if stripped:
-        parts.append(stripped)
-    if chunks:
-        managed = CHINO_MARKER_START + "\n" + "\n\n".join(chunks) + "\n" + CHINO_MARKER_END
-        parts.append(managed)
-
-    VESKTOP_QUICK_CSS.parent.mkdir(parents=True, exist_ok=True)
-    VESKTOP_QUICK_CSS.write_text(("\n\n".join(parts) + "\n") if parts else "", encoding="utf-8")
-
-    # Ensure Vencord uses quickCss & splash colors stay synced for next launch
-    if VESKTOP_VENCORD_SETTINGS.is_file():
-        try:
-            vs = json.loads(VESKTOP_VENCORD_SETTINGS.read_text(encoding="utf-8"))
-            if not vs.get("useQuickCss"):
-                vs["useQuickCss"] = True
-                VESKTOP_VENCORD_SETTINGS.write_text(json.dumps(vs, indent=4), encoding="utf-8")
-        except Exception:
-            pass
-
-    if VESKTOP_APP_SETTINGS.is_file():
-        try:
-            app_s = json.loads(VESKTOP_APP_SETTINGS.read_text(encoding="utf-8"))
-            app_s["splashColor"] = "rgb(76, 79, 105)" if mode == "latte" else "rgb(205, 214, 244)"
-            app_s["splashBackground"] = "rgb(239, 241, 245)" if mode == "latte" else "rgb(17, 17, 27)"
-            app_s["transparent"] = bool(blur_enabled)
-            VESKTOP_APP_SETTINGS.write_text(json.dumps(app_s, indent=4), encoding="utf-8")
-        except Exception:
-            pass
+    try:
+        subprocess.run(
+            [str(yapfast_bin), "theme", "mode", target_mode],
+            check=False,
+            capture_output=True,
+            timeout=5,
+        )
+    except Exception:
+        pass
 
 
 def sync_shell_theme(mode: str, t: dict) -> None:
@@ -518,39 +465,8 @@ def sync_chromium(mode: str) -> None:
             pass
 
 
-def set_vesktop_blur(action: str) -> None:
-    cur = vesktop_blur_enabled()
-    if action == "status":
-        print(f"vesktop-blur: {'on' if cur else 'off'}")
-        return
-    if action == "toggle":
-        target = not cur
-    elif action in ("on", "true", "1"):
-        target = True
-    elif action in ("off", "false", "0"):
-        target = False
-    else:
-        print("Usage: chino-theme vesktop-blur [on|off|toggle|status]")
-        sys.exit(1)
-
-    VESKTOP_BLUR_STATE.parent.mkdir(parents=True, exist_ok=True)
-    VESKTOP_BLUR_STATE.write_text(("on" if target else "off") + "\n", encoding="utf-8")
-    sync_vesktop(current_mode(), blur_enabled=target)
-    msg = (
-        "Glass Blur DX: ON (restart Vesktop jika baru diaktifkan agar window transparent aktif)"
-        if target
-        else "Glass Blur DX: OFF (wallpaper statis penuh aktif)"
-    )
-    subprocess.run(["notify-send", "-a", "Chino Theme", "Vesktop Glass Mode", msg], check=False)
-    print(msg)
-
-
 def main() -> None:
     arg = sys.argv[1].lower() if len(sys.argv) > 1 else "toggle"
-    if arg == "vesktop-blur":
-        sub = sys.argv[2].lower() if len(sys.argv) > 2 else "toggle"
-        set_vesktop_blur(sub)
-        return
     if arg == "panel":  # dipakai chino apply setelah file baru dipasang
         write_panel_presets(THEMES[current_mode()])
         return
@@ -564,7 +480,7 @@ def main() -> None:
     elif arg in THEMES:
         mode = arg
     else:
-        print("Usage: chino-theme [latte|mocha|toggle|auto|panel|vesktop-blur <on|off|toggle|status>]")
+        print("Usage: chino-theme [latte|mocha|toggle|auto|panel]")
         sys.exit(1)
     apply_mode(mode, quiet=(arg == "auto"))
 

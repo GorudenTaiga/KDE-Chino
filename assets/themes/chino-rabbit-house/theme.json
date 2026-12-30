@@ -1,0 +1,234 @@
+{
+  "theme_api": 1,
+  "id": "chino.rabbit-house",
+  "name": "Chino Rabbit House",
+  "version": "1.0.0",
+  "description": "Kafuu Chino frosted-glass floating UI with Catppuccin Mocha & Latte Sapphire, corner mascot, and collapsed member strip.",
+  "authors": ["GorudenTaiga"],
+  "license": "CC0-1.0",
+  "preview": ["preview.png"],
+
+  "shape": {
+    "button": { "radius": 10 },
+    "field": { "radius": 10 },
+    "composer": { "radius": 14 },
+    "card": { "radius": 16, "inset_top": 0, "shadow": { "blur": 18, "y": 6, "colour": "#00000044" } },
+    "card-button": { "radius": 10, "border": 1, "border_colour": "#74c7ec3d" },
+    "menu": { "radius": 12 },
+    "dialog": { "radius": 16 },
+    "chip": { "radius": 999 },
+    "toggle": { "radius": 999 },
+    "avatar": { "radius": 50 },
+    "actions": { "radius": 12, "shadow": { "blur": 10, "y": 4, "colour": "#00000044" } },
+    "row": { "radius": 8, "inset": [8, 2] },
+    "label": { "radius": 6, "case": "as written" },
+    "header": { "border": 0 },
+    "card_section": { "radius": 10 },
+    "call": { "radius": 16, "border": 1, "border_colour": "#74c7ec33" },
+    "stream": { "radius": 12 },
+    "toast": { "radius": 12 },
+    "picker": { "radius": 14 },
+    "popout": { "radius": 14 },
+    "scrollbar": { "radius": 4, "width": 4, "hover_width": 8 },
+    "radii": { "small": 6, "medium": 10, "large": 16 },
+    "outline_width": 1
+  },
+
+  "type": {
+    "body": { "size": 15 },
+    "headings": { "weight": 700 },
+    "names": { "weight": 600 },
+    "small": { "size": 13 },
+    "time": { "size": 12, "weight": 500 }
+  },
+
+  "spacing": {
+    "density": "default",
+    "message_group_gap": 16,
+    "avatar_size": 40
+  },
+
+  "motion": {
+    "quick": 120,
+    "popup": 140,
+    "curve": "ease-out",
+    "hover": "lift",
+    "press": "scale",
+    "open": "grow",
+    "close": "reverse",
+    "unfocused": "slow"
+  },
+
+  "layout": {
+    "rail": "left",
+    "members": "collapsed",
+    "composer": "bottom",
+    "messages": "flat",
+    "chat_avatars": true,
+    "members_style": "list",
+    "rail_tiles": {
+      "shape": "square",
+      "width": 46,
+      "height": 46,
+      "radius": 12,
+      "gap": 8,
+      "pad": 4,
+      "hover": "lift",
+      "hover_amount": 2,
+      "hover_ms": 120,
+      "pill": true,
+      "focus": "tile"
+    },
+    "channel_rows": {
+      "height": 34,
+      "gap": 2,
+      "inset": 8,
+      "icon": { "colour": "ink" },
+      "meta": { "voice": "voice · {n}" }
+    },
+    "member_rows": {
+      "height": 42,
+      "status": "dot"
+    }
+  },
+
+  "art": {
+    "surfaces": {
+      "chat": [
+        {
+          "image": "assets/chino-mascot.png",
+          "fit": "contain",
+          "position": "bottom right",
+          "size": [190, 260],
+          "opacity": 0.16,
+          "reserve": { "bottom": 10, "right": 10 }
+        }
+      ]
+    },
+    "glass": {
+      "surfaces": [
+        "rail",
+        "sidebar",
+        "account",
+        "chat",
+        "members",
+        "composer",
+        "menu",
+        "dialog",
+        "picker",
+        "popout",
+        "actions",
+        "embed",
+        "code",
+        "settings",
+        "aside",
+        "profile-pane"
+      ],
+      "blur": 16,
+      "opacity": 0.78,
+      "gap": 8,
+      "radius": 16,
+      "highlight": "#ffffff14",
+      "rim": { "colour": "#74c7ec3d", "width": 1 }
+    }
+  },
+
+  "chrome": {
+    "labels": {
+      "composer": "Tulis pesan ke #{channel}..."
+    }
+  },
+
+  "options": [
+    {
+      "id": "mascot",
+      "label": "Corner Chino Mascot",
+      "kind": "toggle",
+      "default": true,
+      "description": "Tampilkan ilustrasi tipis Kafuu Chino di pojok kanan bawah area chat.",
+      "off": { "art.surfaces.chat": null }
+    },
+    {
+      "id": "glass-gap",
+      "label": "Floating Glass Panes",
+      "kind": "toggle",
+      "default": true,
+      "description": "Panel mengambang terpisah dengan sudut membulat 16 px ala Rabbit House.",
+      "off": { "art.glass.gap": 0 }
+    }
+  ],
+
+  "variants": {
+    "dark": {
+      "base": "chino-mocha",
+      "art": {
+        "surfaces": {
+          "window": [
+            { "image": "assets/bg-mocha.webp", "fit": "cover", "dim": 0.42 }
+          ]
+        }
+      },
+      "colours": {
+        "text": "#f5f7ff",
+        "secondary": "#cdd6f4",
+        "muted": "#a2aac6",
+        "accent": "#74c7ec",
+        "accent-hover": "#89dceb",
+        "on-accent": "#11111b",
+        "accent-text": "#89dceb",
+        "selection": "#74c7ec48",
+        "focus-ring": "#74c7ec",
+        "composer": "#11111bc2",
+        "composer-focus": "#74c7ec88",
+        "account": "#181825d6",
+        "embed": "#181825bf",
+        "code": "#11111bc8",
+        "members": "#181825ba",
+        "menu": "#181825f0",
+        "actions": "#313244b8",
+        "actions-hover": "#74c7ec36",
+        "row-selected": "#2a384c",
+        "row-selected-text": "#ffffff",
+        "mention-chip": "#89dceb"
+      }
+    },
+    "light": {
+      "base": "chino-latte",
+      "art": {
+        "surfaces": {
+          "window": [
+            { "image": "assets/bg-latte.webp", "fit": "cover", "opacity": 0.34 }
+          ]
+        },
+        "glass": {
+          "opacity": 0.84,
+          "highlight": "#ffffff55",
+          "rim": { "colour": "#209fb54a", "width": 1 }
+        }
+      },
+      "colours": {
+        "text": "#181d2f",
+        "secondary": "#374151",
+        "muted": "#55596d",
+        "accent": "#209fb5",
+        "accent-hover": "#179299",
+        "on-accent": "#eff1f5",
+        "accent-text": "#0b6383",
+        "selection": "#209fb536",
+        "focus-ring": "#209fb5",
+        "composer": "#dce0e8d4",
+        "composer-focus": "#209fb588",
+        "account": "#e6e9efe2",
+        "embed": "#e6e9efd6",
+        "code": "#dce0e8e0",
+        "members": "#e6e9efd8",
+        "menu": "#eff1f5f4",
+        "actions": "#ccd0dad4",
+        "actions-hover": "#209fb528",
+        "row-selected": "#cde6ef",
+        "row-selected-text": "#0b6383",
+        "mention-chip": "#0b6383"
+      }
+    }
+  }
+}

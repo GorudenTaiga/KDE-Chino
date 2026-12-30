@@ -50,7 +50,7 @@ Mode default **Catppuccin Mocha (Dark)** dengan opsi toggle instan **Latte ↔ M
 flowchart LR
     T["chino-theme<br/>(Mocha / Latte)"] --> KDE["KDE Plasma 6<br/>Panel Colorizer · Breeze"]
     T --> TERM["Kitty · Yazi · btop<br/>Fastfetch · Delta · Neovim"]
-    T --> APPS["Code - OSS · Vesktop<br/>Chromium New Tab"]
+    T --> APPS["Code - OSS · Yapfast<br/>Chromium New Tab"]
     T --> WIDGETS["7 Custom Plasmoids<br/>(DevDock, Pomodoro, AI, Mascot...)"]
 
     AI["chino-ai-agent.py<br/>(127.0.0.1:18789)"] --> OLLAMA["Ollama CUDA / BYOK"]
@@ -67,12 +67,12 @@ flowchart LR
 | Kategori | Komponen & Kemampuan |
 | :--- | :--- |
 | **Desktop & Ricing** | KDE Plasma 6 Wayland dengan gaya jendela **Breeze** (Klassy dan Kvantum ikut terpasang, tetapi tidak aktif), **Better Blur DX**, **Panel Colorizer**, **Smart Video Wallpaper Reborn**, **Tela Circle Blue**, font `Nunito` + `JetBrainsMono Nerd Font`, serta tema SDDM kustom [`chino-rabbit-house`](system/usr/share/sddm/themes/chino-rabbit-house/). |
-| **Theme Switcher** | [`chino-theme`](home/.local/bin/chino-theme) menyinkronkan warna **Mocha ↔ Latte** secara live ke KDE, Kvantum, GTK3/4, Kitty (`SIGUSR1`), Code-OSS, Vesktop (`quickCss.css`), Yazi, `btop`, `git-delta`, Neovim, Fastfetch, Chromium New Tab, Dynamic Island, dan semua plasmoid kustom. |
+| **Theme Switcher** | [`chino-theme`](home/.local/bin/chino-theme) menyinkronkan warna **Mocha ↔ Latte** secara live ke KDE, Kvantum, GTK3/4, Kitty (`SIGUSR1`), Code-OSS, Yapfast (`chino-mocha` ↔ `chino-latte`), Yazi, `btop`, `git-delta`, Neovim, Fastfetch, Chromium New Tab, Dynamic Island, dan semua plasmoid kustom. |
 | **Terminal & Zsh Clues** | `Kitty` + terminal turun (`Ctrl + Alt + T`, [`quick-access-terminal.conf`](home/.config/kitty/quick-access-terminal.conf)), `Zellij` ([`dev.kdl`](home/.config/zellij/layouts/dev.kdl)), `Yazi`, `zsh-autocomplete`, `carapace`, `atuin`, `direnv`, `fzf`, `zoxide`, `starship`, `eza`, `bat`, `rg`, `fd`, `delta`, `xh`, `yq`, `just`, plus `clue <cmd>` untuk penjelasan perintah. |
 | **Editor & IDE** | **Neovim 0.13** modular (`lazy.nvim`, Catppuccin, Treesitter, Telescope, Oil, Conform, Gitsigns, Lualine, Which-Key) di [`home/.config/nvim`](home/.config/nvim/init.lua) + **Code - OSS** ([`settings.json`](<home/.config/Code - OSS/User/settings.json>)). |
 | **Chromium Tuning** | Native Wayland + NVDEC/VA-API flags ([`chromium-flags.conf`](home/.config/chromium-flags.conf)), managed privacy/Memory Saver policy ([`chino-chromium.json`](system/etc/chromium/policies/managed/chino-chromium.json)), unpacked Catppuccin themes, dan ekstensi **Chino Rabbit House Home**. |
 | **DevEnv & AI Lokal** | Stack container *on-demand* (`restart: "no"`, terikat ke `127.0.0.1`) via [`devenv`](home/.local/bin/devenv) (PostgreSQL 18, MySQL 8.4, SQL Server 2022, Redis 7, MongoDB 8, Adminer, **Mailpit**), `ollama-cuda`, `open-webui`, bridge AI [`chino-ai-agent.py`](home/.local/bin/chino-ai-agent.py) (mendukung plugin eksternal di `~/.local/share/chino-ai/plugins/`), dan KRunner service. |
-| **Security & Daily** | `firewalld` + `plasma-firewall`, `earlyoom`, `timeshift` + `restic`, `gitleaks`, `dive`, `caddy`, `mkcert`, `tailscale`, `cloudflared`, `gpu-screen-recorder` (NVENC), `satty`, `obsidian`, `libreoffice-fresh`, `amberol`, `vesktop`, dan `LocalSend`. |
+| **Security & Daily** | `firewalld` + `plasma-firewall`, `earlyoom`, `timeshift` + `restic`, `gitleaks`, `dive`, `caddy`, `mkcert`, `tailscale`, `cloudflared`, `gpu-screen-recorder` (NVENC), `satty`, `obsidian`, `libreoffice-fresh`, `amberol`, `yapfast` (Discord-only build), dan `LocalSend`. |
 
 ---
 
@@ -95,7 +95,7 @@ Aturan tampilannya: Nunito untuk kata dan JetBrains Mono untuk angka, teks minim
 - **`local.chino.mascot`** — Maskot interaktif Kafuu Chino & Tippy transparan di desktop (8 kostum cutout yang berganti tiap hari atau mengikuti mode kerja, animasi mengambang, Tippy berkedip, dan balon dialog). Memberi kabar saat RAM hampir penuh, backup tertunda, atau sudah 90 menit tanpa istirahat ([`chino-watch.py`](home/.local/bin/chino-watch.py)).
 - **`local.chino.photocard`** — Kartu Polaroid Chino dengan mode *Follow Now Playing* (`♪`) dan toggle Fit/Crop (`⤢/⊞`).
 - **`local.chino.glasscalendar`** & **`local.chino.glassnote`** — Kalender dan catatan kaca transparan di desktop.
-- **`local.chino.discord-rpc`** ([`chino-discord-rpc.py`](home/.local/bin/chino-discord-rpc.py) / [`chino-rpc`](home/.local/bin/chino-rpc)) — Rich Presence kustom untuk Vesktop (Pomodoro, MPRIS `playerctl`, dan konteks IDE/DevEnv) dengan ikon tematik ([`assets/rpc-icons`](assets/rpc-icons)), kontrol toggle langsung di **DevDock**, preset privasi (`full`, `balanced`, `privacy`, `minimal`), serta dukungan *custom* Discord Application ID.
+- **`local.chino.discord-rpc`** ([`chino-discord-rpc.py`](home/.local/bin/chino-discord-rpc.py) / [`chino-rpc`](home/.local/bin/chino-rpc)) — Rich Presence kustom untuk Yapfast (Pomodoro, MPRIS `playerctl`, dan konteks IDE/DevEnv) dengan ikon tematik ([`assets/rpc-icons`](assets/rpc-icons)), kontrol toggle langsung di **DevDock**, preset privasi (`full`, `balanced`, `privacy`, `minimal`), serta dukungan *custom* Discord Application ID.
 
 ---
 
@@ -113,7 +113,7 @@ Aturan tampilannya: Nunito untuk kata dan JetBrains Mono untuk angka, teks minim
 | `Ctrl + Alt + T` | Terminal yang turun dari atas layar |
 | `Alt + Space` | **Vicinae** Command Palette (Clipboard gambar+teks, Window Switcher, Snippets, Raycast extensions, skrip `chino-bg`) |
 | `Meta + Space` | **Kando** Pie Menu radial *Rabbit House* |
-| `Meta + P` | KRunner (`ai: <tanya>`, `balas: <arahan>`, `ringkas`, `tangkap`, `bg chino\|glass\|solid\|acak`, `formaknot`, `mocha`, `latte`, `devenv`, `vesktop`, `tailscale`, `tunnel stop`, nama mode kerja, `proyek <nama>`, `rekam`, `hentikan ai`, `koleksi <kata>`) |
+| `Meta + P` | KRunner (`ai: <tanya>`, `balas: <arahan>`, `ringkas`, `tangkap`, `bg chino\|glass\|solid\|acak`, `formaknot`, `mocha`, `latte`, `devenv`, `yapfast`, `discord`, `tailscale`, `tunnel stop`, nama mode kerja, `proyek <nama>`, `rekam`, `hentikan ai`, `koleksi <kata>`) |
 
 `proyek <nama>` membuka proyek di `~/Projects` atau `Umum/Projects` ([`chino-proyek`](home/.local/bin/chino-proyek)): editor, terminal, server pengembangannya (`npm run dev` atau `composer run dev`), lalu alamatnya di browser. Partisi `Umum` tetap tertutup sampai proyek di sana dipilih; selama tertutup, namanya dari ingatan terakhir. Kalau paketnya belum dipasang, perintahnya hanya ditulis di terminal dan menunggu Enter. Container, editor, dan server bisa diatur di `~/.config/chino/projects.json`: `{"toko": {"services": ["postgres"], "editor": "code", "dev": false}}`.
 
@@ -227,7 +227,7 @@ theme/palette.json   warna Mocha dan Latte yang dipakai chino-theme
 packages/            inti, aplikasi, nvidia, dan ekstensi Code - OSS
 assets/              wallpaper, sprite, ikon
 stacks/              docker-compose untuk dev-env dan open-webui (tanpa .env)
-tools/               pembuat tema Vesktop dan Chromium, logo, ikon, kursor, dan tema popup
+tools/               pembuat tema Chromium, logo, ikon, kursor, dan tema popup
 docs/ tests/         dokumentasi dan tes
 ```
 
@@ -258,7 +258,7 @@ Jika Plasma belum pernah dibuka, login sekali, lalu jalankan `chino layout apply
 | `chino apply --dry-run --detail` | Lihat perbedaannya saja |
 | `chino layout apply` | Pasang susunan panel dan widget. Widget tambahan Anda dibiarkan, kecuali dengan `--reset` |
 | `chino-update` | Update aman: berita Arch, titik kembali, update, lalu periksa sesudah restart. `lihat` hanya melihat, `kembali` memasang versi lama, `--snapshot` buat snapshot Timeshift saat paket inti berubah |
-| `chino-bg` | Kustomisasi latar kaca blur & sprite/wallpaper Kafuu Chino di Code-OSS, Kitty, Vesktop, Obsidian, Chromium, & KWin (`status`, `list`, `mode chino\|glass\|solid`, `set <app\|all> <gambar>`, `random`, `edit`) |
+| `chino-bg` | Kustomisasi latar kaca blur & sprite/wallpaper Kafuu Chino di Code-OSS, Kitty, Obsidian, Chromium, & KWin (`status`, `list`, `mode chino\|glass\|solid`, `set <app\|all> <gambar>`, `random`, `edit`) |
 | `chino-brankas` | Brankas secret & `.env` terenkripsi `age` + `sops` (`init`, `set`, `get`, `copy`, `list`, `import-env`, `run <profil> -- <cmd>`) |
 | `chino-webapp` | Buka WebUI lokal (`ai`, `adminer`, `mailpit`, `s3`, `dozzle`, `qdrant`) sebagai jendela aplikasi Chromium bersih tanpa bar tab |
 | `chino-dev-mcp` | Server MCP stdio read-only untuk memeriksa status DevEnv, proyek, port aktif, mode kerja, catatan Obsidian, dan `chino doctor` |

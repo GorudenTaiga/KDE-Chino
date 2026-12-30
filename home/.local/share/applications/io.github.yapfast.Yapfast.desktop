@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Yapfast
+GenericName=Discord Chat
+Comment=Klien Discord native ringan dengan tema Kafuu Chino Rabbit House
+Exec=@HOME@/.local/bin/yapfast-launch --open-link %u
+Icon=io.github.yapfast.Yapfast
+Terminal=false
+Categories=Network;InstantMessaging;Chat;
+MimeType=x-scheme-handler/yapfast;x-scheme-handler/discord;
+Keywords=Discord;Chat;Voice;Yapfast;
+StartupWMClass=io.github.yapfast.Yapfast

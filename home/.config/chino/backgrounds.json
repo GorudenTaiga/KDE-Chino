@@ -17,14 +17,6 @@
       "tint": 0.91,
       "layout": "cscaled"
     },
-    "vesktop": {
-      "enabled": true,
-      "blur": true,
-      "image": "chino_2025_maid.png",
-      "opacity": 0.13,
-      "size": "auto 48%",
-      "position": "right 16px bottom 12px"
-    },
     "obsidian": {
       "enabled": true,
       "image": "chino_2023_conductor.webp",

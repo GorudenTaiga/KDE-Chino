@@ -86,8 +86,9 @@ PlasmoidItem {
             anchors.fill: card
             horizontalOffset: 0
             verticalOffset: 6
-            radius: 18
-            samples: 29
+            radius: 12
+            samples: 15
+            cached: true
             color: "#66000000"
             source: card
         }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Configurable Discord IPC Rich Presence daemon & CLI for Vesktop on Arch KDE Wayland.
+"""Configurable Discord IPC Rich Presence daemon & CLI for Yapfast on Arch KDE Wayland.
 
 Priority sources (configurable via ~/.config/chino-rpc-config.json):
   - pomodoro: Rabbit House Pomodoro timer (~/.cache/chino-pomodoro-state.json)
@@ -34,7 +34,7 @@ POMODORO_STATE = Path.home() / ".cache/chino-pomodoro-state.json"
 CONFIG_FILE = Path.home() / ".config/chino-rpc-config.json"
 RUNTIME_FILE = Path.home() / ".cache/chino-rpc-runtime.json"
 TEST_STATE_FILE = Path.home() / ".cache/chino-rpc-test.json"
-TRANSIENT_INSPECT_CLASSES = {"vesktop", "discord", "krunner", "systemsettings", "plasmashell"}
+TRANSIENT_INSPECT_CLASSES = {"yapfast", "io.github.yapfast.yapfast", "discord", "krunner", "systemsettings", "plasmashell"}
 
 # Verified public HTTP 200 image/png URLs (Discord Rich Presence rejects SVGs and local file:// paths)
 EXTERNAL_ASSETS: dict[str, str] = {
@@ -114,7 +114,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "privacy": {
         "redact_project_names": [],
         "redact_keywords": ["secret", "private", "token", "password"],
-        "skip_players": ["vesktop", "discord", "chromium"],
+        "skip_players": ["yapfast", "discord", "chromium"],
         "allowed_dev_apps": [
             "code-oss",
             "code",
@@ -303,7 +303,6 @@ class DiscordIPC:
             f"{runtime}/discord-ipc-*",
             f"/run/user/{uid}/discord-ipc-*",
             "/tmp/discord-ipc-*",
-            f"/run/user/{uid}/app/dev.vencord.Vesktop/discord-ipc-*",
             f"/run/user/{uid}/app/com.discordapp.Discord/discord-ipc-*",
         ]
         seen: list[str] = []
@@ -325,7 +324,7 @@ class DiscordIPC:
         if not sockets:
             self.last_error = (
                 "Tidak ada socket discord-ipc-* (/run/user/*/discord-ipc-*). "
-                "Pastikan Vesktop berjalan dan 'Enable Rich Presence via arRPC' diaktifkan."
+                "Pastikan Yapfast berjalan."
             )
             return False
 
@@ -955,7 +954,7 @@ def cmd_status(cfg: dict[str, Any], as_json: bool = False) -> int:
     else:
         ipc_badge = f"{c_yellow}BELUM ADA TELEMETRI{c_rst} (jalankan: chino-rpc doctor)"
 
-    print(f"{c_cyan}=== Chino Vesktop Rich Presence ==={c_rst}")
+    print(f"{c_cyan}=== Chino Discord Rich Presence ==={c_rst}")
     print(f"Service   : {svc_badge}  |  Master Config: {'ON' if cfg.get('enabled') else 'OFF'}")
     print(f"IPC Status: {ipc_badge}")
     print(f"Client ID : {cfg.get('client_id')}  |  Asset Mode: {cfg['branding'].get('asset_mode')} (GitHub public={cfg['branding'].get('github_repo_public')})")
@@ -977,7 +976,7 @@ def cmd_doctor(cfg: dict[str, Any]) -> int:
     fail_tag = f"{c_red}[ERR]{c_rst}"
     fixes: list[str] = []
 
-    print(f"{c_cyan}=== Chino RPC Doctor (Diagnostik Koneksi Vesktop) ==={c_rst}")
+    print(f"{c_cyan}=== Chino RPC Doctor (Diagnostik Koneksi Yapfast IPC) ==={c_rst}")
 
     # 1. Client ID validation
     cid = str(cfg.get("client_id") or "").strip()
@@ -1006,40 +1005,13 @@ def cmd_doctor(cfg: dict[str, Any]) -> int:
         print(f"{fail_tag} systemd service chino-discord-rpc.service tidak aktif")
         fixes.append("Jalankan: systemctl --user enable --now chino-discord-rpc.service")
 
-    # 4. Vesktop process & arRPC setting
-    vesktop_procs = subprocess.run(["pgrep", "-fa", "vesktop"], capture_output=True, text=True)
-    if vesktop_procs.returncode == 0 and vesktop_procs.stdout.strip():
-        print(f"{ok_tag} Vesktop sedang berjalan")
+    # 4. Yapfast process check (native discord-ipc-* server, no arRPC needed)
+    yap_procs = subprocess.run(["pgrep", "-fa", "yapfast"], capture_output=True, text=True)
+    if yap_procs.returncode == 0 and yap_procs.stdout.strip():
+        print(f"{ok_tag} Yapfast sedang berjalan")
     else:
-        print(f"{fail_tag} Vesktop tidak berjalan")
-        fixes.append("Buka Vesktop terlebih dahulu sebelum menguji Rich Presence")
-
-    v_app_cfg = Path.home() / ".config/vesktop/settings.json"
-    if v_app_cfg.is_file():
-        try:
-            vdata = json.loads(v_app_cfg.read_text(encoding="utf-8"))
-            if vdata.get("arRPC") is True:
-                print(f"{ok_tag} Vesktop settings.json: arRPC = true")
-            else:
-                print(f"{fail_tag} Vesktop settings.json: arRPC belum true ({vdata.get('arRPC')!r})")
-                fixes.append("Di Vesktop -> Settings -> Vesktop Settings -> aktifkan 'Enable Rich Presence via arRPC', lalu restart Vesktop")
-        except Exception as exc:
-            print(f"{warn_tag} Gagal baca {v_app_cfg}: {exc}")
-    else:
-        print(f"{warn_tag} {v_app_cfg} belum ada; cek di UI Vesktop -> Settings -> Vesktop Settings -> Enable Rich Presence via arRPC")
-
-    v_plugin_cfg = Path.home() / ".config/vesktop/settings/settings.json"
-    if v_plugin_cfg.is_file():
-        try:
-            pdata = json.loads(v_plugin_cfg.read_text(encoding="utf-8")).get("plugins", {})
-            wrp = pdata.get("WebRichPresence (arRPC)", {})
-            if wrp.get("enabled") is True:
-                print(f"{warn_tag} Plugin Vencord WebRichPresence (arRPC) aktif — matikan jika memakai arRPC bawaan Vesktop agar tidak bentrok")
-                fixes.append("Matikan plugin 'WebRichPresence' di Settings -> Plugins (cukup pakai 'Enable Rich Presence via arRPC' di Vesktop Settings)")
-            else:
-                print(f"{ok_tag} Plugin Vencord WebRichPresence (arRPC) nonaktif (tidak bentrok dengan arRPC bawaan)")
-        except Exception:
-            pass
+        print(f"{fail_tag} Yapfast tidak berjalan")
+        fixes.append("Buka Yapfast terlebih dahulu sebelum menguji Rich Presence")
 
     # 5. Live IPC socket + SET_ACTIVITY handshake test
     probe = DiscordIPC(cid)
@@ -1048,26 +1020,26 @@ def cmd_doctor(cfg: dict[str, Any]) -> int:
         print(f"{ok_tag} Socket IPC ditemukan: {', '.join(sockets)}")
     else:
         print(f"{fail_tag} Tidak ada socket discord-ipc-* di $XDG_RUNTIME_DIR maupun /tmp")
-        fixes.append("Pastikan bukan memakai Vesktop Flatpak & tidak ada proses discord resmi yang bentrok; hapus sisa socket lama `rm -f $XDG_RUNTIME_DIR/discord-ipc-*` lalu restart Vesktop")
+        fixes.append("Pastikan Yapfast sedang login & berjalan; jika ada sisa socket lama jalankan `rm -f $XDG_RUNTIME_DIR/discord-ipc-*` lalu restart Yapfast")
 
     if probe.connect():
         print(f"{ok_tag} Handshake DISPATCH ke {probe.connected_socket} berhasil!")
         test_act = {
             "type": 0,
             "details": "Chino RPC Diagnostic Probe",
-            "state": "Uji koneksi Vesktop IPC berhasil",
+            "state": "Uji koneksi Yapfast IPC berhasil",
             "assets": build_assets(cfg, "workstation", "Chino Workstation", "arch_kde", "Arch KDE"),
         }
         if probe.set_activity(test_act):
-            print(f"{ok_tag} SET_ACTIVITY diterima oleh Vesktop (tidak ada ERROR)")
+            print(f"{ok_tag} SET_ACTIVITY diterima oleh Yapfast (tidak ada ERROR)")
             probe.set_activity(compute_activity(cfg))
         else:
-            print(f"{fail_tag} SET_ACTIVITY ditolak Vesktop: {probe.last_error}")
-            fixes.append(f"Periksa respon error Vesktop: {probe.last_error}")
+            print(f"{fail_tag} SET_ACTIVITY ditolak Yapfast: {probe.last_error}")
+            fixes.append(f"Periksa respon error Yapfast: {probe.last_error}")
         probe.close()
     elif sockets:
         print(f"{fail_tag} Gagal handshake ke socket IPC: {probe.last_error}")
-        fixes.append("Restart Vesktop (tutup total termasuk tray icon) agar arRPC membuka ulang discord-ipc-0")
+        fixes.append("Restart Yapfast agar membuka ulang discord-ipc-0")
 
     # 6. Asset mode & current activity check
     if cfg.get("branding", {}).get("asset_mode") == "discord_portal":
@@ -1080,13 +1052,13 @@ def cmd_doctor(cfg: dict[str, Any]) -> int:
     else:
         print(f"{ok_tag} Aktivitas aktif siap kirim: {act.get('details')} — {act.get('state')}")
 
-    print(f"\n{warn_tag} Pengingat di Vesktop: Settings -> Activity Privacy -> pastikan 'Share your detected activities with others' = ON!")
+    print(f"\n{warn_tag} Pengingat di Yapfast: pastikan Activity Privacy / Rich Presence diaktifkan di akun Discord-mu!")
     if fixes:
         print(f"\n{c_cyan}Langkah Perbaikan yang Disarankan:{c_rst}")
         for idx, step in enumerate(fixes, 1):
             print(f"  {idx}. {step}")
         return 1
-    print(f"\n{c_green}Semua jalur koneksi Vesktop Rich Presence sehat!{c_rst}")
+    print(f"\n{c_green}Semua jalur koneksi Yapfast Rich Presence sehat!{c_rst}")
     return 0
 
 
@@ -1118,14 +1090,14 @@ def cmd_test(cfg: dict[str, Any], seconds: int = 20) -> int:
         print(f"SET_ACTIVITY ditolak oleh {sock}: {err}", file=sys.stderr)
         return 1
     print(f"OK! Status test dikirim via {sock} untuk {seconds} detik (Client ID: {cfg.get('client_id')}).")
-    print("Cek profil Vesktop kamu sekarang — jika masih belum tampak, cek Settings -> Activity Privacy!")
+    print("Cek profil Discord / Yapfast kamu sekarang!")
     return 0
 
 
 def cmd_setup_interactive(cfg: dict[str, Any]) -> int:
     while True:
         print("\033c", end="")
-        print("=== Konfigurasi Vesktop Rich Presence (KDE-Chino) ===")
+        print("=== Konfigurasi Discord Rich Presence (KDE-Chino) ===")
         print(f"Client ID : {cfg.get('client_id')}  |  Mode Aset: {cfg['branding'].get('asset_mode')}\n")
         for idx, (key, desc) in enumerate(TOGGLE_LABELS, 1):
             mark = "\033[32m[✓]\033[0m" if _get_dotted_bool(cfg, key) else "\033[31m[✗]\033[0m"
@@ -1184,9 +1156,9 @@ Panduan Mengganti Nama App & Ikon Header Discord App (Pengganti Ikon VS Code / D
      lalu verifikasi koneksi langsung dengan:
        chino-rpc doctor && chino-rpc test
 
-Catatan Vesktop:
-  - Pastikan Vesktop -> Settings -> Vesktop Settings -> "Enable Rich Presence via arRPC" = ON (lalu restart Vesktop).
-  - Pastikan Settings -> Activity Privacy -> "Share your detected activities with others" = ON.
+Catatan Yapfast:
+  - Yapfast melayani `discord-ipc-*` secara native tanpa perlu arRPC terpisah.
+  - Pastikan berbagi aktivitas di Discord diaktifkan.
 """.strip())
     return 0
 
@@ -1264,7 +1236,7 @@ def main() -> int:
 
     parser = argparse.ArgumentParser(
         prog="chino-rpc",
-        description="Konfigurasi & monitor Vesktop Rich Presence untuk KDE-Chino.",
+        description="Konfigurasi & monitor Discord Rich Presence untuk KDE-Chino.",
     )
     sub = parser.add_subparsers(dest="cmd")
     sub.add_parser("daemon", help="Jalankan daemon RPC di foreground")
@@ -1284,8 +1256,8 @@ def main() -> int:
 
     sub.add_parser("setup", help="Wizard interaktif di terminal untuk memilih apa saja yang tampil")
     sub.add_parser("setup-app", help="Panduan mengganti Discord App ID & App Icon dengan Kafuu Chino")
-    sub.add_parser("doctor", help="Diagnosa koneksi IPC Vesktop, arRPC, & status service")
-    p_test = sub.add_parser("test", help="Kirim Rich Presence uji langsung ke Vesktop")
+    sub.add_parser("doctor", help="Diagnosa koneksi IPC Yapfast & status service")
+    p_test = sub.add_parser("test", help="Kirim Rich Presence uji langsung ke Yapfast")
     p_test.add_argument("seconds", nargs="?", type=int, default=20, help="Durasi test (detik)")
     sub.add_parser("reset", help="Kembalikan konfigurasi ke default")
 

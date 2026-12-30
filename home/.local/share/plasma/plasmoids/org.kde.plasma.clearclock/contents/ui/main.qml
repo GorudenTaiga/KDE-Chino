@@ -97,7 +97,8 @@ PlasmoidItem {
                     radius: plasmoid.configuration.clockShadowRadius
                     horizontalOffset: plasmoid.configuration.clockShadowXOffset
                     verticalOffset: plasmoid.configuration.clockShadowYOffset
-                    samples: plasmoid.configuration.clockShadowRadius*2
+                    samples: Math.min(15, Math.max(3, plasmoid.configuration.clockShadowRadius * 2))
+                    cached: true
                 }
             }
 
@@ -121,7 +122,8 @@ PlasmoidItem {
                     radius: plasmoid.configuration.dayShadowRadius
                     horizontalOffset: plasmoid.configuration.dayShadowXOffset
                     verticalOffset: plasmoid.configuration.dayShadowYOffset
-                    samples: plasmoid.configuration.dayShadowYOffset*2
+                    samples: Math.min(15, Math.max(3, plasmoid.configuration.dayShadowRadius * 2))
+                    cached: true
                 }
             }
         }
@@ -148,7 +150,8 @@ PlasmoidItem {
                 radius: plasmoid.configuration.dateShadowRadius
                 horizontalOffset: plasmoid.configuration.dateShadowXOffset
                 verticalOffset: plasmoid.configuration.dateShadowYOffset
-                samples: plasmoid.configuration.dateShadowYOffset*2
+                samples: Math.min(15, Math.max(3, plasmoid.configuration.dateShadowRadius * 2))
+                cached: true
             }
         }
     }

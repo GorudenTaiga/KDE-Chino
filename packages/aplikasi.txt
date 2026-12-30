@@ -82,7 +82,6 @@ aur/cachyos-ananicy-rules-git
 aur/claude-desktop-extra
 aur/espanso-wayland
 aur/scooter-bin
-aur/vesktop-bin
 flatpak/com.dbxio.dbx
 flatpak/menu.kando.Kando
 flatpak/org.localsend.localsend_app

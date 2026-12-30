@@ -103,7 +103,7 @@ Item {
     property bool startupComplete: false
     Timer {
         interval: 30000
-        running: true
+        running: !!(monitor.settings && monitor.settings.showAmbient)
         onTriggered: {
             monitor.startupComplete = true
             monitor.sample(false)

@@ -210,18 +210,22 @@ PlasmoidItem {
         onRunningChanged: if (running) root.tippyBlinking = true
     }
 
-    SequentialAnimation on bobY {
-        loops: Animation.Infinite
+    // Throttled idle breathing (~35 FPS) instead of per-vsync 165Hz/260Hz redraws
+    Timer {
+        id: floatTimer
+        interval: 28
+        repeat: true
         running: root.moving
-        NumberAnimation { to: -5; duration: 1900; easing.type: Easing.InOutSine }
-        NumberAnimation { to: 3; duration: 1900; easing.type: Easing.InOutSine }
-    }
-
-    SequentialAnimation on tippyBobY {
-        loops: Animation.Infinite
-        running: root.moving && root.activeCompanion.f1 !== ""
-        NumberAnimation { to: 4; duration: 1500; easing.type: Easing.InOutSine }
-        NumberAnimation { to: -5; duration: 1500; easing.type: Easing.InOutSine }
+        property real elapsedMs: 0
+        onTriggered: {
+            elapsedMs = (elapsedMs + interval) % 57000
+            root.bobY = -1 - 4 * Math.sin(elapsedMs * Math.PI / 1900)
+            if (root.activeCompanion.f1 !== "") {
+                root.tippyBobY = -0.5 + 4.5 * Math.sin(elapsedMs * Math.PI / 1500)
+            } else if (root.tippyBobY !== 0) {
+                root.tippyBobY = 0
+            }
+        }
     }
 
     SequentialAnimation {
@@ -398,8 +402,8 @@ PlasmoidItem {
                 source: root.activeCompanion.f1
                     ? (root.spriteBase + (root.tippyBlinking && root.activeCompanion.f2 ? root.activeCompanion.f2 : root.activeCompanion.f1))
                     : ""
-                sourceSize.width: 192
-                sourceSize.height: 192
+                sourceSize.width: 128
+                sourceSize.height: 128
                 fillMode: Image.PreserveAspectFit
                 smooth: true
                 asynchronous: true
@@ -410,7 +414,8 @@ PlasmoidItem {
                     horizontalOffset: 0
                     verticalOffset: 3
                     radius: 8
-                    samples: 17
+                    samples: 11
+                    cached: true
                     color: "#4411111b"
                 }
 
@@ -427,8 +432,8 @@ PlasmoidItem {
                 anchors.fill: parent
                 anchors.rightMargin: root.activeCompanion.f1 !== "" ? 18 : 0
                 source: root.spriteBase + root.activeCostume.file
-                sourceSize.width: 480
-                sourceSize.height: 480
+                sourceSize.width: 320
+                sourceSize.height: 320
                 fillMode: Image.PreserveAspectFit
                 smooth: true
                 asynchronous: true
@@ -449,8 +454,9 @@ PlasmoidItem {
                 layer.effect: DropShadow {
                     horizontalOffset: 0
                     verticalOffset: 5
-                    radius: 12
-                    samples: 21
+                    radius: 10
+                    samples: 13
+                    cached: true
                     color: "#4811111b"
                 }
 

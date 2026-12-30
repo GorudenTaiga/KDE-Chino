@@ -194,7 +194,7 @@ TOOLS = [
         "type": "function",
         "function": {
             "name": "find_package_or_binary",
-            "description": "Find the REAL installation directory, executable path, version, and pacman files of any installed app (code, kitty, chromium, vesktop, dolphin, etc.).",
+            "description": "Find the REAL installation directory, executable path, version, and pacman files of any installed app (code, kitty, chromium, yapfast, dolphin, etc.).",
             "parameters": {
                 "type": "object",
                 "properties": {"name": {"type": "string"}},
@@ -280,7 +280,7 @@ TOOLS = [
         "type": "function",
         "function": {
             "name": "open_app_or_url",
-            "description": "Launch a GUI app (kitty, chromium, code, vesktop, dolphin, bruno, dbeaver, opencode), open a folder path, or show a URL to the user in their own browser. You cannot see that page: to read, summarize or operate a website, use browser_open instead.",
+            "description": "Launch a GUI app (kitty, chromium, code, yapfast, dolphin, bruno, dbeaver, opencode), open a folder path, or show a URL to the user in their own browser. You cannot see that page: to read, summarize or operate a website, use browser_open instead.",
             "parameters": {
                 "type": "object",
                 "properties": {"target": {"type": "string"}},
@@ -921,8 +921,8 @@ def exec_tool(name: str, args: dict, confirm: Callable[[str], bool] | None = Non
             return f"Membuka {real}..."
         allowed_apps = {
             "kitty": ["kitty"], "code": ["code"], "code-oss": ["code"], "vscode": ["code"],
-            "chromium": ["chromium"], "browser": ["chromium"], "discord": ["vesktop"],
-            "vesktop": ["vesktop"], "dolphin": ["dolphin"], "bruno": ["bruno"],
+            "chromium": ["chromium"], "browser": ["chromium"], "discord": ["yapfast-launch"],
+            "yapfast": ["yapfast-launch"], "dolphin": ["dolphin"], "bruno": ["bruno"],
             "dbeaver": ["dbeaver"], "opencode": ["opencode-desktop"],
             "opencode-desktop": ["opencode-desktop"], "konsole": ["kitty"],
             "btop": ["kitty", "btop"], "nvtop": ["kitty", "nvtop"],
